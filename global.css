@@ -1,0 +1,28 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+
+@import "nativewind/theme";
+
+@source "./app";
+@source "./src";
+
+/*
+ * Zync cybernetic tokens. `--font-sans` is Satoshi so NativeWind body text
+ * does not fall back to the system UI. Headers use `font-clash`.
+ */
+@theme {
+  --color-obsidian: #12131a;
+  --color-surface: #1c1e26;
+  --color-line: #2c2e3a;
+  --color-ember: #ff453a;
+  --color-steel: #0a84ff;
+  --color-orange: #ff5c00;
+  --color-ink: #ffffff;
+  --color-ghost: #8f9bb3;
+
+  --font-sans: "Satoshi-Medium", ui-sans-serif, system-ui, sans-serif;
+  --font-clash: "ClashDisplay-Bold", ui-sans-serif, system-ui, sans-serif;
+  --font-satoshi: "Satoshi-Medium", ui-sans-serif, system-ui, sans-serif;
+  --font-satoshi-bold: "Satoshi-Bold", ui-sans-serif, system-ui, sans-serif;
+}

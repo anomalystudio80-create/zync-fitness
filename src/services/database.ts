@@ -1,0 +1,203 @@
+import { today } from "@/lib/dates";
+import { FATIGUE, withDecayedFatigue } from "@/lib/fatigue";
+import type { MuscleGroup } from "@/lib/muscles";
+import type {
+  Backend,
+  MuscleStatePatch,
+  ProfileDraft,
+  StreakResult,
+  WorkoutDraft,
+} from "@/services/backendTypes";
+import { mockBackend } from "@/services/mockBackend";
+import { isSupabaseConfigured } from "@/services/supabase";
+import { supabaseBackend } from "@/services/supabaseBackend";
+import type {
+  DateString,
+  MuscleState,
+  UserProfile,
+  Workout,
+  WorkoutExercise,
+  WorkoutWithExercises,
+} from "@/types/database";
+
+/**
+ * The single switch between offline and live data. Add Supabase credentials to
+ * `.env` and every function below starts hitting Postgres instead.
+ */
+export const backend: Backend = isSupabaseConfigured
+  ? supabaseBackend
+  : mockBackend;
+
+export const isUsingMockData = backend.isMock;
+
+/** Wipe the offline demo back to its seeded state. No-op on live Supabase. */
+export async function resetMockDatabase(): Promise<void> {
+  if (!backend.isMock) return;
+  await mockBackend.reset();
+}
+
+// --- profile ----------------------------------------------------------------
+
+export function fetchProfile(userId: string): Promise<UserProfile | null> {
+  return backend.getProfile(userId);
+}
+
+export function saveProfile(
+  userId: string,
+  draft: ProfileDraft,
+): Promise<UserProfile> {
+  return backend.saveProfile(userId, draft);
+}
+
+/** Onboarding is complete once we know enough to program a session. */
+export function isProfileComplete(profile: UserProfile | null): boolean {
+  return Boolean(
+    profile && profile.age !== null && profile.weight_kg !== null,
+  );
+}
+
+/** Sports-science protocol needs sex, a goal, and a training level. */
+export function isBioProfileComplete(profile: UserProfile | null): boolean {
+  return Boolean(
+    profile &&
+      profile.biological_sex &&
+      profile.objective &&
+      profile.experience,
+  );
+}
+
+// --- muscle states ----------------------------------------------------------
+
+export type MuscleStateMap = Record<MuscleGroup, MuscleState>;
+
+export type FatigueSnapshot = {
+  states: MuscleState[];
+  /** Keyed lookup for the 3D avatar, which resolves per mesh. */
+  byMuscle: Partial<MuscleStateMap>;
+  /** Above the heatmap threshold (>50): injected into the trainer prompt. */
+  heated: MuscleState[];
+  /** Above the AI avoid threshold (>60): the model must not load these. */
+  fatigued: MuscleState[];
+  /** Between fresh and heatmap: light work only. */
+  recovering: MuscleState[];
+  /** Under the fresh ceiling: safe to load today. */
+  fresh: MuscleState[];
+  /** Mean fatigue across all groups, for the dashboard readiness figure. */
+  averageFatigue: number;
+};
+
+/**
+ * Stored fatigue is a reading from the last session, so every read ages it
+ * forward before anything downstream sees it.
+ */
+export async function fetchMuscleStates(userId: string): Promise<MuscleState[]> {
+  const states = await backend.getMuscleStates(userId);
+  const now = new Date();
+  return states.map((state) => withDecayedFatigue(state, now));
+}
+
+export async function fetchFatigueSnapshot(
+  userId: string,
+): Promise<FatigueSnapshot> {
+  const states = await fetchMuscleStates(userId);
+
+  const byMuscle: Partial<MuscleStateMap> = {};
+  for (const state of states) byMuscle[state.muscle_group] = state;
+
+  const total = states.reduce((sum, state) => sum + state.fatigue_level, 0);
+
+  return {
+    states,
+    byMuscle,
+    heated: states
+      .filter((state) => state.fatigue_level > FATIGUE.HEATMAP)
+      .sort((a, b) => b.fatigue_level - a.fatigue_level),
+    fatigued: states
+      .filter((state) => state.fatigue_level > FATIGUE.AI_AVOID)
+      .sort((a, b) => b.fatigue_level - a.fatigue_level),
+    recovering: states
+      .filter(
+        (state) =>
+          state.fatigue_level > FATIGUE.FRESH_MAX &&
+          state.fatigue_level <= FATIGUE.HEATMAP,
+      )
+      .sort((a, b) => b.fatigue_level - a.fatigue_level),
+    fresh: states
+      .filter((state) => state.fatigue_level <= FATIGUE.FRESH_MAX)
+      .sort((a, b) => a.fatigue_level - b.fatigue_level),
+    averageFatigue: states.length > 0 ? total / states.length : 0,
+  };
+}
+
+export function patchMuscleStates(
+  userId: string,
+  patches: MuscleStatePatch[],
+): Promise<MuscleState[]> {
+  return backend.patchMuscleStates(userId, patches);
+}
+
+// --- workouts ---------------------------------------------------------------
+
+export function fetchWorkoutForDate(
+  userId: string,
+  date: DateString = today(),
+): Promise<WorkoutWithExercises | null> {
+  return backend.getWorkoutForDate(userId, date);
+}
+
+export function fetchTodayWorkout(
+  userId: string,
+): Promise<WorkoutWithExercises | null> {
+  return backend.getWorkoutForDate(userId, today());
+}
+
+export function fetchRecentWorkouts(
+  userId: string,
+  limit = 14,
+): Promise<WorkoutWithExercises[]> {
+  return backend.getRecentWorkouts(userId, limit);
+}
+
+export function fetchWorkoutsInRange(
+  userId: string,
+  from: DateString,
+  to: DateString,
+): Promise<WorkoutWithExercises[]> {
+  return backend.getWorkoutsInRange(userId, from, to);
+}
+
+export function createWorkout(
+  userId: string,
+  draft: WorkoutDraft,
+): Promise<WorkoutWithExercises> {
+  return backend.createWorkout(userId, draft);
+}
+
+export function updateWorkout(
+  workoutId: string,
+  patch: Partial<Pick<Workout, "status" | "user_feedback">>,
+): Promise<Workout> {
+  return backend.updateWorkout(workoutId, patch);
+}
+
+export function updateExercise(
+  exerciseId: string,
+  patch: Partial<
+    Pick<WorkoutExercise, "sets" | "reps" | "weight_used" | "time_minutes">
+  >,
+): Promise<WorkoutExercise> {
+  return backend.updateExercise(exerciseId, patch);
+}
+
+// --- streaks ----------------------------------------------------------------
+
+/**
+ * Called for a completed workout *and* for a checked-in rest day. That shared
+ * path is the entire smart-streak feature: see `lib/streaks`.
+ */
+export function recordStreakCheckin(
+  userId: string,
+  date: DateString = today(),
+): Promise<StreakResult> {
+  return backend.recordStreakCheckin(userId, date);
+}

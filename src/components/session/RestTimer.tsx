@@ -1,0 +1,210 @@
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
+
+import { TYPE } from "@/lib/fonts";
+import { ZYNC } from "@/lib/theme";
+
+const REST_DEFAULT = 90;
+const PULSE_MS = 900;
+
+type RestTimerProps = {
+  onDismiss: () => void;
+};
+
+/**
+ * Docked rest clock. Parent remounts this (via `key`) to restart at 90s after
+ * each logged set. Finish Session sets the parent nonce to 0 so this unmounts
+ * and the interval is cleared — it never stays alive across tabs.
+ */
+export function RestTimer({ onDismiss }: RestTimerProps) {
+  const [left, setLeft] = useState(REST_DEFAULT);
+  const [closing, setClosing] = useState(false);
+  const dismissed = useRef(false);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const scale = useSharedValue(1);
+
+  const stopTick = () => {
+    if (tickRef.current) {
+      clearInterval(tickRef.current);
+      tickRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (closing) return;
+    tickRef.current = setInterval(() => {
+      setLeft((current) => Math.max(0, current - 1));
+    }, 1000);
+    return stopTick;
+  }, [closing]);
+
+  useEffect(() => {
+    return () => {
+      dismissed.current = true;
+      stopTick();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (left > 0 || closing || dismissed.current) return;
+    setClosing(true);
+    scale.value = withSequence(
+      withTiming(1.14, { duration: 160, easing: Easing.out(Easing.quad) }),
+      withTiming(0.94, { duration: 160 }),
+      withTiming(1.1, { duration: 160 }),
+      withTiming(1, { duration: 160 }),
+    );
+    const hide = setTimeout(() => {
+      if (dismissed.current) return;
+      dismissed.current = true;
+      onDismiss();
+    }, PULSE_MS);
+    return () => clearTimeout(hide);
+  }, [closing, left, onDismiss, scale]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const skip = () => {
+    if (dismissed.current) return;
+    dismissed.current = true;
+    stopTick();
+    onDismiss();
+  };
+
+  const nudge = (delta: number) => {
+    if (closing) return;
+    setLeft((current) => Math.max(0, current + delta));
+  };
+
+  return (
+    <View pointerEvents="box-none" style={styles.dock}>
+      <View style={styles.bar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Subtract 30 seconds"
+          onPress={() => nudge(-30)}
+          style={styles.nudge}
+        >
+          <Text style={styles.nudgeLabel}>−30s</Text>
+        </Pressable>
+
+        <Animated.View style={[styles.ring, ringStyle]}>
+          <Text style={styles.clock}>{formatClock(left)}</Text>
+          <Text style={styles.caption}>{left === 0 ? "Go" : "Rest"}</Text>
+        </Animated.View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add 30 seconds"
+          onPress={() => nudge(30)}
+          style={styles.nudge}
+        >
+          <Text style={styles.nudgeLabel}>+30s</Text>
+        </Pressable>
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Skip rest"
+        onPress={skip}
+        style={styles.skip}
+      >
+        <Text style={styles.skipLabel}>Skip</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function formatClock(total: number): string {
+  const safe = Math.max(0, Math.round(total));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+const styles = StyleSheet.create({
+  dock: {
+    position: "absolute",
+    right: 16,
+    bottom: 10,
+    left: 16,
+    alignItems: "center",
+    zIndex: 40,
+    elevation: 20,
+  },
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: ZYNC.line,
+    backgroundColor: ZYNC.obsidian,
+  },
+  ring: {
+    height: 88,
+    width: 88,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 44,
+    borderWidth: 3,
+    borderColor: ZYNC.orange,
+    backgroundColor: ZYNC.surface,
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
+  },
+  clock: {
+    ...TYPE.clash,
+    fontSize: 22,
+    letterSpacing: -0.4,
+    color: ZYNC.ink,
+  },
+  caption: {
+    ...TYPE.satoshiBold,
+    marginTop: 1,
+    fontSize: 9,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: ZYNC.ghost,
+  },
+  nudge: {
+    minWidth: 56,
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: ZYNC.line,
+    backgroundColor: ZYNC.surface,
+  },
+  nudgeLabel: {
+    ...TYPE.satoshiBold,
+    fontSize: 13,
+    color: ZYNC.ink,
+  },
+  skip: {
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+  },
+  skipLabel: {
+    ...TYPE.satoshi,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    color: ZYNC.ghost,
+  },
+});

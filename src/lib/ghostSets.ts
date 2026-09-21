@@ -1,0 +1,99 @@
+import {
+  clampExerciseValue,
+  EXERCISE_LIMITS,
+  type ExerciseLog,
+} from "@/lib/exerciseLog";
+import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+
+export type GhostLoad = {
+  reps: number | null;
+  weightKg: number | null;
+};
+
+export type SetDraft = {
+  reps: number | null;
+  weightKg: number | null;
+  confirmed: boolean;
+};
+
+/**
+ * Most recent completed log for this lift, read from the persisted workout
+ * history (AsyncStorage in mock mode). Today's pending row is skipped so a
+ * queued session cannot ghost itself.
+ */
+export function lastLoggedLoad(
+  history: WorkoutWithExercises[],
+  exerciseName: string,
+  currentWorkoutId: string,
+): GhostLoad | null {
+  const needle = exerciseName.trim().toLowerCase();
+  if (!needle) return null;
+
+  for (const workout of history) {
+    if (workout.id === currentWorkoutId) continue;
+    if (workout.status !== "Completed") continue;
+    const match = workout.exercises.find(
+      (exercise) => exercise.exercise_name.trim().toLowerCase() === needle,
+    );
+    if (!match) continue;
+    if ((match.reps ?? 0) <= 0 && (match.weight_used ?? 0) <= 0) continue;
+    return { reps: match.reps, weightKg: match.weight_used };
+  }
+  return null;
+}
+
+export function ghostForExercise(
+  exercise: WorkoutExercise,
+  history: WorkoutWithExercises[],
+  currentWorkoutId: string,
+): GhostLoad {
+  const logged = lastLoggedLoad(history, exercise.exercise_name, currentWorkoutId);
+  return {
+    reps: logged?.reps ?? exercise.reps,
+    weightKg: logged?.weightKg ?? exercise.weight_used,
+  };
+}
+
+export function plannedSetCount(exercise: WorkoutExercise): number {
+  const planned = exercise.sets ?? 0;
+  return Math.min(EXERCISE_LIMITS.sets.max, Math.max(1, planned || 3));
+}
+
+export function emptySets(count: number): SetDraft[] {
+  return Array.from({ length: count }, () => ({
+    reps: null,
+    weightKg: null,
+    confirmed: false,
+  }));
+}
+
+export function confirmSet(set: SetDraft, ghost: GhostLoad): SetDraft {
+  return {
+    reps: set.reps ?? ghost.reps,
+    weightKg: set.weightKg ?? ghost.weightKg,
+    confirmed: true,
+  };
+}
+
+/** Collapse per-set checkmarks into the exercise row the database stores. */
+export function foldConfirmedSets(
+  exercise: WorkoutExercise,
+  sets: SetDraft[],
+  ghost: GhostLoad,
+): ExerciseLog {
+  const done = sets.filter((set) => set.confirmed);
+  const last = done[done.length - 1];
+  const reps = last?.reps ?? ghost.reps ?? exercise.reps;
+  const weight = last?.weightKg ?? ghost.weightKg ?? exercise.weight_used;
+
+  return {
+    id: exercise.id,
+    sets: clampExerciseValue(
+      done.length > 0 ? done.length : exercise.sets,
+      EXERCISE_LIMITS.sets,
+    ),
+    reps: clampExerciseValue(reps, EXERCISE_LIMITS.reps),
+    weight_used: clampExerciseValue(weight, EXERCISE_LIMITS.weight, 1),
+    time_minutes: clampExerciseValue(exercise.time_minutes, EXERCISE_LIMITS.time),
+  };
+}

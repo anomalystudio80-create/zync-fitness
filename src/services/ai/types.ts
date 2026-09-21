@@ -1,0 +1,129 @@
+import { today } from "@/lib/dates";
+import type { MuscleGroup } from "@/lib/muscles";
+import type { ExerciseDraft, WorkoutDraft } from "@/services/backendTypes";
+import type {
+  BiologicalSex,
+  DateString,
+  Equipment,
+  ExperienceLevel,
+  Objective,
+  SessionMinutes,
+  WorkoutStatus,
+  WorkoutType,
+} from "@/types/database";
+
+/**
+ * The JSON body the trainer endpoint accepts — today from the app, tomorrow
+ * from a Supabase Edge Function. The server rebuilds the system prompt from
+ * `context`; the client never sends a system prompt, so a compromised build
+ * cannot rewrite the fatigue rules.
+ */
+export type TrainerRequest = {
+  context: TrainerContext;
+  messages: TrainerTurn[];
+};
+
+export type TrainerTurn = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type TrainerMuscle = {
+  muscle_group: MuscleGroup;
+  fatigue_level: number;
+  growth_level: number;
+  /** Hours until this group drops back under the heatmap. Zero if already there. */
+  hours_until_recovered: number;
+};
+
+export type TrainerSessionLift = {
+  exercise_name: string;
+  sets: number | null;
+  reps: number | null;
+  weight_used: number | null;
+  time_minutes: number | null;
+};
+
+export type TrainerRecentSession = {
+  date: DateString;
+  type: WorkoutType;
+  status: string;
+  exercise_names: string[];
+  exercises: TrainerSessionLift[];
+  user_feedback: string | null;
+};
+
+/** Today's workout row, or none if nothing is queued or logged. */
+export type TodaySessionStatus = WorkoutStatus | "none";
+
+export type TrainerContext = {
+  objective: Objective;
+  /** Programming brief from `OBJECTIVE_META` — hidden from the user. */
+  ai_brief: string;
+  biological_sex: BiologicalSex | null;
+  /** Cached 3-day sports-science protocol, already summarised. */
+  training_protocol: string | null;
+  /** Muscles the current protocol day wants to load. */
+  protocol_focus_muscles: MuscleGroup[];
+  age: number | null;
+  weight_kg: number | null;
+  height_cm: number | null;
+  experience: ExperienceLevel;
+  equipment: Equipment[];
+  session_minutes: SessionMinutes;
+  /** Groups the user tapped as a session target. Does not imply they are fresh. */
+  target_muscles: MuscleGroup[];
+  current_streak: number;
+  last_streak_date: DateString | null;
+  /** Mean fatigue 0–100, after decay. */
+  average_fatigue: number;
+  muscles: TrainerMuscle[];
+  recent_sessions: TrainerRecentSession[];
+  /** Pending = queued on Today. Completed = already checked in. */
+  today_status: TodaySessionStatus;
+};
+
+/**
+ * Structured reply. `message` is what the user sees; everything else drives
+ * the proposal card and the workout row that gets persisted.
+ */
+export type TrainerResponse = {
+  message: string;
+  type: WorkoutType;
+  exercises: TrainerExercise[];
+  quick_replies: string[];
+};
+
+export type TrainerExercise = {
+  exercise_name: string;
+  sets: number | null;
+  reps: number | null;
+  time_minutes: number | null;
+  target_muscles: MuscleGroup[];
+};
+
+export type TrainerEngine = "mock" | "edge";
+
+export function toWorkoutDraft(response: TrainerResponse): WorkoutDraft {
+  return {
+    type: response.type,
+    status: "Pending",
+    date: today(),
+    exercises: response.exercises.map(toExerciseDraft),
+  };
+}
+
+/** Conversational replies must not grow an empty session card. */
+export function hasTrainingProposal(response: TrainerResponse): boolean {
+  return response.exercises.length > 0;
+}
+
+export function toExerciseDraft(exercise: TrainerExercise): ExerciseDraft {
+  return {
+    exercise_name: exercise.exercise_name,
+    sets: exercise.sets,
+    reps: exercise.reps,
+    time_minutes: exercise.time_minutes,
+    target_muscles: exercise.target_muscles,
+  };
+}

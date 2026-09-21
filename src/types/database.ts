@@ -1,0 +1,197 @@
+import type { MuscleGroup } from "@/lib/muscles";
+
+/** `YYYY-MM-DD`, matching Postgres `date`. */
+export type DateString = string;
+/** ISO-8601 timestamp, matching Postgres `timestamptz`. */
+export type TimestampString = string;
+
+export const OBJECTIVES = [
+  "Hypertrophy",
+  "Strength",
+  "Marathon",
+  "Fat Loss",
+  "General Health",
+] as const;
+
+export type Objective = (typeof OBJECTIVES)[number];
+
+export const EXPERIENCE_LEVELS = [
+  "beginner",
+  "intermediate",
+  "advanced",
+] as const;
+
+export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
+
+export const BIOLOGICAL_SEXES = ["male", "female"] as const;
+export type BiologicalSex = (typeof BIOLOGICAL_SEXES)[number];
+
+export const EQUIPMENT_OPTIONS = [
+  "full_gym",
+  "dumbbells",
+  "bodyweight",
+] as const;
+
+export type Equipment = (typeof EQUIPMENT_OPTIONS)[number];
+
+export const SESSION_MINUTES = [30, 45, 60] as const;
+export type SessionMinutes = (typeof SESSION_MINUTES)[number];
+
+export const WORKOUT_TYPES = ["Workout", "Active Recovery"] as const;
+export type WorkoutType = (typeof WORKOUT_TYPES)[number];
+
+export const WORKOUT_STATUSES = ["Pending", "Completed", "Skipped"] as const;
+export type WorkoutStatus = (typeof WORKOUT_STATUSES)[number];
+
+export type UserProfile = {
+  id: string;
+  objective: Objective;
+  biological_sex: BiologicalSex | null;
+  weight_kg: number | null;
+  height_cm: number | null;
+  age: number | null;
+  display_name: string | null;
+  experience: ExperienceLevel;
+  equipment: Equipment[];
+  session_minutes: SessionMinutes;
+  current_streak: number;
+  last_streak_date: DateString | null;
+  created_at: TimestampString;
+};
+
+export type MuscleState = {
+  id: string;
+  user_id: string;
+  muscle_group: MuscleGroup;
+  /** 0 = fresh, 100 = fully cooked. Drives the avatar heatmap. */
+  fatigue_level: number;
+  /** 1.0 = baseline size. Drives the avatar mesh scale. */
+  growth_level: number;
+  last_updated: TimestampString;
+};
+
+export type Workout = {
+  id: string;
+  user_id: string;
+  type: WorkoutType;
+  status: WorkoutStatus;
+  date: DateString;
+  user_feedback: string | null;
+  created_at: TimestampString;
+};
+
+export type WorkoutExercise = {
+  id: string;
+  workout_id: string;
+  exercise_name: string;
+  sets: number | null;
+  reps: number | null;
+  weight_used: number | null;
+  time_minutes: number | null;
+  target_muscles: MuscleGroup[];
+  /** Display order within the workout; batch inserts tie on created_at. */
+  position: number;
+};
+
+/** A workout joined with its exercises, which is how the UI consumes it. */
+export type WorkoutWithExercises = Workout & {
+  exercises: WorkoutExercise[];
+};
+
+type Relationship = {
+  foreignKeyName: string;
+  columns: string[];
+  isOneToOne?: boolean;
+  referencedRelation: string;
+  referencedColumns: string[];
+};
+
+/**
+ * Minimal hand-written equivalent of `supabase gen types`. The `Relationships`
+ * arrays are required by postgrest-js's generic schema, and are what let it
+ * type-check embedded selects. Regenerate with the CLI once the project is
+ * linked (see supabase/README.md).
+ */
+export type Database = {
+  public: {
+    Tables: {
+      users: {
+        Row: UserProfile;
+        // Everything except `id` has a database default or is nullable.
+        Insert: { id: string } & Partial<Omit<UserProfile, "id">>;
+        Update: Partial<Omit<UserProfile, "id">>;
+        Relationships: [
+          {
+            foreignKeyName: "users_id_fkey";
+            columns: ["id"];
+            isOneToOne: true;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      muscle_states: {
+        Row: MuscleState;
+        Insert: Omit<MuscleState, "id" | "last_updated"> & {
+          id?: string;
+          last_updated?: TimestampString;
+        };
+        Update: Partial<Omit<MuscleState, "id" | "user_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "muscle_states_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workouts: {
+        Row: Workout;
+        Insert: Omit<Workout, "id" | "created_at"> & {
+          id?: string;
+          created_at?: TimestampString;
+        };
+        Update: Partial<Omit<Workout, "id" | "user_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "workouts_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workout_exercises: {
+        Row: WorkoutExercise;
+        Insert: Omit<WorkoutExercise, "id" | "position"> & {
+          id?: string;
+          position?: number;
+        };
+        Update: Partial<Omit<WorkoutExercise, "id" | "workout_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "workout_exercises_workout_id_fkey";
+            columns: ["workout_id"];
+            isOneToOne: false;
+            referencedRelation: "workouts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      record_streak_checkin: {
+        Args: { p_user_id: string; p_date: DateString };
+        Returns: { current_streak: number; last_streak_date: DateString }[];
+      };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
+
+export type { Relationship };

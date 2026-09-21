@@ -1,0 +1,462 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
+
+import { useUserProfile } from "@/hooks/UserProfileProvider";
+import {
+  clearCoachThread,
+  COACH_HISTORY_MAX,
+  newDayNotice,
+  newDayTurn,
+  readCoachThread,
+  writeCoachThread,
+} from "@/lib/coachThread";
+import { today } from "@/lib/dates";
+import { createId } from "@/lib/id";
+import { NEGOTIATE } from "@/lib/negotiate";
+import { hasCheckedInOn } from "@/lib/streaks";
+import {
+  buildTrainerContext,
+  completeCheckIn,
+  currentTrainerEngine,
+  toWorkoutDraft,
+  TrainerError,
+} from "@/services/ai";
+import { rememberLoggedSession } from "@/services/ai/loggedTurn";
+import type { TrainerRequest, TrainerResponse, TrainerTurn } from "@/services/ai/types";
+import { hasTrainingProposal } from "@/services/ai/types";
+import {
+  createWorkout,
+  fetchRecentWorkouts,
+  type FatigueSnapshot,
+} from "@/services/database";
+import {
+  finishSession,
+  SESSION_HISTORY_LIMIT,
+  type LoggedSession,
+} from "@/services/sessionLog";
+import type { ChatController, ChatMessage } from "@/types/chat";
+import type { UserProfile, WorkoutWithExercises } from "@/types/database";
+import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
+
+export type CheckInHandlers = {
+  /** Pending training session — Today shows the finish card. */
+  onSessionStarted?: (workout: WorkoutWithExercises) => void;
+  /** Workout or rest day actually counted. Today syncs streak + heatmap. */
+  onSessionLogged?: (result: LoggedSession) => void;
+};
+
+/**
+ * Daily check-in. Accepting a workout queues it; finishing (or checking in
+ * rest) is what calls `recordStreakCheckin`.
+ */
+export function useCheckInChat(
+  snapshot: FatigueSnapshot | null,
+  profile: UserProfile | null,
+  handlers: CheckInHandlers = {},
+  sessionPending = false,
+  targetMuscles: MuscleGroup[] = [],
+  boardReady = false,
+): ChatController {
+  const { protocol } = useUserProfile();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [quickReplies, setQuickReplies] = useState<string[]>([]);
+  const [isThinking, setIsThinking] = useState(true);
+  const [isLogging, setIsLogging] = useState(false);
+  const [threadKey, setThreadKey] = useState(0);
+  const [threadReady, setThreadReady] = useState(false);
+  const history = useRef<TrainerTurn[]>([]);
+  const opened = useRef(false);
+  const inflight = useRef(false);
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+
+  useEffect(() => {
+    let cancelled = false;
+    setMessages([]);
+    setQuickReplies([]);
+    history.current = [];
+    opened.current = false;
+    if (!profile) {
+      setThreadReady(true);
+      return;
+    }
+    setThreadReady(false);
+    void readCoachThread(profile.id).then((stored) => {
+      if (cancelled) return;
+      if (stored && stored.messages.length > 0) {
+        const rolled = stored.date !== today();
+        setMessages(rolled ? [...stored.messages, newDayNotice()] : stored.messages);
+        history.current = rolled
+          ? [...stored.history, newDayTurn()].slice(-COACH_HISTORY_MAX)
+          : stored.history;
+        opened.current = true;
+        setQuickReplies(stored.quickReplies);
+        setIsThinking(false);
+      }
+      setThreadReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id, threadKey]);
+
+  useEffect(() => {
+    if (!profile || !threadReady) return;
+    void writeCoachThread(profile.id, {
+      messages,
+      history: history.current,
+      quickReplies,
+    });
+  }, [profile?.id, messages, quickReplies, threadReady]);
+
+  const run = useCallback(
+    async (userText: string | null) => {
+      if (!snapshot || !profile || inflight.current) return;
+      inflight.current = true;
+      setIsThinking(true);
+
+      try {
+        const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
+        const spoken = userText ?? null;
+        const request: TrainerRequest = {
+          context: buildTrainerContext(
+            profile,
+            snapshot,
+            recent,
+            targetMuscles,
+            protocol,
+          ),
+          messages: spoken
+            ? [...history.current, { role: "user", content: withTargetContext(spoken, targetMuscles) }]
+            : [],
+        };
+
+        const response = await completeCheckIn(request);
+        commitTurn(spoken ? withTargetContext(spoken, targetMuscles) : null, response, setMessages, setQuickReplies, history);
+      } catch (error) {
+        const detail =
+          error instanceof TrainerError
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : "unknown error";
+        setMessages((current) => [
+          ...current,
+          errorNotice(`Couldn't reach trainer: ${detail}`),
+        ]);
+      } finally {
+        inflight.current = false;
+        setIsThinking(false);
+      }
+    },
+    [profile, protocol, snapshot, targetMuscles],
+  );
+
+  useEffect(() => {
+    if (!threadReady || !boardReady || !snapshot || !profile || opened.current) return;
+    opened.current = true;
+    if (sessionPending) {
+      setIsThinking(false);
+      setQuickReplies([
+        "Looks good, let's go",
+        "Swap the main lift",
+        "I need a rest day",
+      ]);
+      setMessages([queuedOpener(snapshot, targetMuscles)]);
+      return;
+    }
+    void run(null);
+  }, [boardReady, profile, run, sessionPending, snapshot, targetMuscles, threadKey, threadReady]);
+
+  useEffect(() => {
+    if (!sessionPending || !snapshot || !opened.current) return;
+    setMessages((current) => {
+      if (current.length !== 1) return current;
+      const [first] = current;
+      if (!first || first.role !== "assistant" || first.proposal) return current;
+      return [queuedOpener(snapshot, targetMuscles)];
+    });
+  }, [sessionPending, snapshot, targetMuscles]);
+
+  useEffect(() => {
+    if (!opened.current) return;
+    if (targetMuscles.length === 0) return;
+    const line = `You pinned ${joinAnd(targetMuscles.map((muscle) => muscleLabel(muscle).toLowerCase()))} on the avatar. I'll load those on the next plan unless they're still cooked.`;
+    setMessages((current) => {
+      const without = current.filter((message) => !message.text.startsWith("You pinned "));
+      const last = without[without.length - 1];
+      if (last?.text === line) return current;
+      return [...without, notice(line)];
+    });
+  }, [targetMuscles]);
+
+  const send = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || isThinking || isLogging) return;
+
+    setMessages((current) => [...current, visibleUser(trimmed)]);
+
+    if (
+      sessionPending &&
+      /\blooks good\b|\blet'?s go\b/i.test(trimmed)
+    ) {
+      setMessages((current) => [
+        ...current,
+        notice(
+          "It's on Today. Finish is the check-in — that's when the streak and the Flex Card land.",
+        ),
+      ]);
+      return;
+    }
+
+    void run(trimmed);
+  };
+
+  const acceptProposal = async (message: ChatMessage) => {
+    if (!profile || !message.proposal || isLogging) return;
+    if ((message.proposalState ?? "open") !== "open") return;
+
+    setIsLogging(true);
+    try {
+      if (hasCheckedInOn(profile)) {
+        setMessages((current) => [
+          ...current,
+          notice("Already logged today. The streak is safe — no need to check in twice."),
+        ]);
+        return;
+      }
+
+      const workout = await createWorkout(profile.id, {
+        ...message.proposal,
+        date: today(),
+        status: "Pending",
+      });
+
+      if (message.proposal.type === "Active Recovery") {
+        const result = await finishSession(profile.id, workout);
+        history.current = rememberLoggedSession(history.current, result);
+        setMessages((current) => [
+          ...withoutQueued(markAllProposals(current, message.id, "logged")),
+          loggedNotice(result),
+        ]);
+        handlersRef.current.onSessionLogged?.(result);
+        return;
+      }
+
+      setMessages((current) => [
+        ...withoutQueued(markAllProposals(current, message.id, "started")),
+        queuedNotice(sessionPending),
+      ]);
+      handlersRef.current.onSessionStarted?.(workout);
+    } catch (error) {
+      setMessages((current) => [
+        ...current,
+        notice(
+          error instanceof Error
+            ? `I couldn't save that session: ${error.message}`
+            : "I couldn't save that session. Try again.",
+        ),
+      ]);
+    } finally {
+      setIsLogging(false);
+    }
+  };
+
+  const declineProposal = (message: ChatMessage) => {
+    if (isThinking || isLogging || (message.proposalState ?? "open") !== "open") {
+      return;
+    }
+    send(NEGOTIATE.notThis);
+  };
+
+  const noteLogged: ChatController["noteLogged"] = (result) => {
+    history.current = rememberLoggedSession(history.current, result);
+    const { streak, workout } = result;
+    const rest = workout.type === "Active Recovery";
+    const day = `Day ${streak.current_streak}`;
+    const text = rest
+      ? streak.incremented
+        ? `Rest day counted. ${day}. That's the whole point — rest isn't a break in the chain.`
+        : `Rest day logged. ${day} was already counted — checking in twice doesn't inflate it.`
+      : streak.incremented
+        ? `Logged. ${day}. That's the Flex Card — share it if you want.`
+        : `Logged. ${day} was already counted today.`;
+
+    setMessages((current) => [
+      ...withoutQueued(
+        current.map((message) =>
+          message.proposal ? { ...message, proposalState: "logged" as const } : message,
+        ),
+      ),
+      notice(text),
+    ]);
+  };
+
+  const resetThread = () => {
+    const userId = profile?.id;
+    opened.current = false;
+    inflight.current = false;
+    history.current = [];
+    setMessages([]);
+    setQuickReplies([]);
+    setIsThinking(true);
+    setIsLogging(false);
+    void (async () => {
+      if (userId) await clearCoachThread(userId);
+      setThreadKey((current) => current + 1);
+    })();
+  };
+
+  return {
+    messages,
+    isThinking,
+    isLogging,
+    quickReplies,
+    send,
+    acceptProposal,
+    declineProposal,
+    noteLogged,
+    resetThread,
+    sessionPending,
+    checkedInToday: hasCheckedInOn(profile),
+    engine: currentTrainerEngine(),
+  };
+}
+
+function commitTurn(
+  userText: string | null,
+  response: TrainerResponse,
+  setMessages: Dispatch<SetStateAction<ChatMessage[]>>,
+  setQuickReplies: Dispatch<SetStateAction<string[]>>,
+  history: MutableRefObject<TrainerTurn[]>,
+) {
+  const assistantJson = JSON.stringify(response);
+  history.current = userText
+    ? [
+        ...history.current,
+        { role: "user" as const, content: userText },
+        { role: "assistant" as const, content: assistantJson },
+      ].slice(-COACH_HISTORY_MAX)
+    : [{ role: "assistant" as const, content: assistantJson }];
+
+  setQuickReplies(response.quick_replies);
+  setMessages((current) => [...current, visibleAssistant(response)]);
+}
+
+function markAllProposals(
+  messages: ChatMessage[],
+  acceptedId: string,
+  acceptedState: NonNullable<ChatMessage["proposalState"]>,
+): ChatMessage[] {
+  return messages.map((message) => {
+    if (!message.proposal) return message;
+    if (message.id === acceptedId) return { ...message, proposalState: acceptedState };
+    if (message.proposalState === "logged") return message;
+    return { ...message, proposalState: "replaced" as const };
+  });
+}
+
+function withoutQueued(messages: ChatMessage[]): ChatMessage[] {
+  return messages.filter((message) => message.kind !== "queued");
+}
+
+function queuedNotice(replacing: boolean): ChatMessage {
+  return {
+    ...notice(
+      replacing
+        ? "Replaced. Finish on Today — that's the Flex Card."
+        : "Queued. Finish on Today — that's when the streak and the Flex Card land.",
+    ),
+    kind: "queued",
+  };
+}
+
+function queuedOpener(
+  snapshot: FatigueSnapshot,
+  targets: MuscleGroup[],
+): ChatMessage {
+  const hot = snapshot.heated
+    .slice(0, 2)
+    .map((state) => muscleLabel(state.muscle_group).toLowerCase());
+  const asked = targets
+    .slice(0, 3)
+    .map((muscle) => muscleLabel(muscle).toLowerCase());
+  const heat = hot.length
+    ? `${joinAnd(hot)} ${hot.length > 1 ? "are" : "is"} still red.`
+    : "You're looking recovered.";
+  const plan = asked.length
+    ? ` You asked for ${joinAnd(asked)} — they're queued, cooked groups stay off.`
+    : " Legs and core are already queued so you can train around the heat.";
+  return notice(
+    `${heat}${plan} Finish on Today when you're done — that's the Flex Card.`,
+  );
+}
+
+function joinAnd(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function visibleUser(text: string): ChatMessage {
+  return {
+    id: createId(),
+    role: "user",
+    text,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function visibleAssistant(response: TrainerResponse): ChatMessage {
+  return {
+    id: createId(),
+    role: "assistant",
+    text: response.message,
+    createdAt: new Date().toISOString(),
+    proposal: hasTrainingProposal(response) ? toWorkoutDraft(response) : undefined,
+    proposalState: hasTrainingProposal(response) ? "open" : undefined,
+  };
+}
+
+function withTargetContext(text: string, targets: MuscleGroup[]): string {
+  if (targets.length === 0) return text;
+  const names = targets.map((muscle) => muscleLabel(muscle)).join(", ");
+  return `${text}\n\n[App state — the athlete did not type this. Avatar targets today: ${names}. You already know these groups. Never say you cannot see the avatar.]`;
+}
+
+function notice(text: string): ChatMessage {
+  return {
+    id: createId(),
+    role: "assistant",
+    text,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function errorNotice(text: string): ChatMessage {
+  return {
+    ...notice(text),
+    kind: "error",
+  };
+}
+
+function loggedNotice(result: LoggedSession): ChatMessage {
+  const { streak, workout } = result;
+  const rest = workout.type === "Active Recovery";
+  const day = `Day ${streak.current_streak}`;
+  const text = rest
+    ? streak.incremented
+      ? `Rest day counted. ${day}. That's the whole point — rest isn't a break in the chain.`
+      : `Rest day logged. ${day} was already counted — checking in twice doesn't inflate it.`
+    : streak.incremented
+      ? `Logged. ${day}. That's the Flex Card — share it if you want.`
+      : `Logged. ${day} was already counted today.`;
+
+  return notice(text);
+}

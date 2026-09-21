@@ -1,0 +1,191 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { Body, Heading, Label } from "@/components/ui/Typography";
+import {
+  addMonths,
+  dayNumber,
+  formatMonthTitle,
+  isSameMonth,
+  monthGrid,
+  startOfMonth,
+  sundayWeekdayLetters,
+  today,
+} from "@/lib/dates";
+import { TYPE } from "@/lib/fonts";
+import { ZYNC } from "@/lib/theme";
+import type { DateString, WorkoutWithExercises } from "@/types/database";
+
+const WEEKDAYS = sundayWeekdayLetters();
+
+export function statusMark(workout: WorkoutWithExercises | null): string {
+  if (workout?.status === "Completed") {
+    return workout.type === "Active Recovery" ? ZYNC.steel : ZYNC.ember;
+  }
+  if (workout?.status === "Pending") return "rgba(255,92,0,0.45)";
+  return ZYNC.line;
+}
+
+export function MonthCalendar({
+  cursor,
+  selected,
+  byDate,
+  onCursor,
+  onSelect,
+  onCollapse,
+}: {
+  cursor: DateString;
+  selected: DateString | null;
+  byDate: Map<string, WorkoutWithExercises>;
+  onCursor: (next: DateString) => void;
+  onSelect: (date: DateString) => void;
+  onCollapse: () => void;
+}) {
+  const thisMonth = startOfMonth(today());
+  const canNext = cursor < thisMonth;
+  const cells = monthGrid(cursor);
+
+  return (
+    <View>
+      <View className="flex-row items-center justify-between">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous month"
+          onPress={() => onCursor(addMonths(cursor, -1))}
+          hitSlop={8}
+          style={styles.nav}
+        >
+          <MaterialCommunityIcons name="chevron-left" size={22} color={ZYNC.ink} />
+        </Pressable>
+        <Heading style={styles.monthTitle}>{formatMonthTitle(cursor)}</Heading>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next month"
+          accessibilityState={{ disabled: !canNext }}
+          disabled={!canNext}
+          onPress={() => onCursor(addMonths(cursor, 1))}
+          hitSlop={8}
+          style={[styles.nav, !canNext && styles.navOff]}
+        >
+          <MaterialCommunityIcons name="chevron-right" size={22} color={ZYNC.ink} />
+        </Pressable>
+      </View>
+
+      <View className="mt-3 flex-row">
+        {WEEKDAYS.map((letter, index) => (
+          <View key={`${letter}-${index}`} style={styles.cell}>
+            <Label style={styles.dow}>{letter}</Label>
+          </View>
+        ))}
+      </View>
+
+      <View className="flex-row flex-wrap">
+        {cells.map((date) => {
+          const inMonth = isSameMonth(date, cursor);
+          const isToday = date === today();
+          const isSelected = date === selected;
+          return (
+            <Pressable
+              key={date}
+              accessibilityRole="button"
+              accessibilityLabel={date}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => onSelect(date)}
+              style={styles.cell}
+            >
+              <View
+                style={[
+                  styles.dayHit,
+                  isToday && styles.dayToday,
+                  isSelected && styles.daySelected,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.dayNumber,
+                    !inMonth && styles.dayMuted,
+                    isSelected && styles.dayNumberOn,
+                  ]}
+                >
+                  {dayNumber(date)}
+                </Text>
+              </View>
+              <View
+                className="mt-1 h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: inMonth
+                    ? statusMark(byDate.get(date) ?? null)
+                    : "transparent",
+                }}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Show last 7 days"
+        onPress={onCollapse}
+        className="mt-3 flex-row items-center justify-center gap-1 py-1"
+      >
+        <MaterialCommunityIcons name="view-week-outline" size={14} color={ZYNC.ghost} />
+        <Body style={{ fontSize: 12, color: ZYNC.ghost }}>Last 7 days</Body>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  nav: {
+    height: 36,
+    width: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  navOff: {
+    opacity: 0.28,
+  },
+  monthTitle: {
+    fontSize: 16,
+    letterSpacing: 0.3,
+    textTransform: "capitalize",
+  },
+  cell: {
+    width: "14.2857%",
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  dow: {
+    fontSize: 9,
+    letterSpacing: 1,
+  },
+  dayHit: {
+    height: 28,
+    width: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
+  },
+  dayToday: {
+    borderWidth: 1,
+    borderColor: ZYNC.orange,
+    backgroundColor: "rgba(255,92,0,0.12)",
+  },
+  daySelected: {
+    backgroundColor: ZYNC.orange,
+    borderWidth: 0,
+  },
+  dayNumber: {
+    ...TYPE.satoshiBold,
+    fontSize: 11,
+    color: ZYNC.ink,
+  },
+  dayNumberOn: {
+    color: ZYNC.obsidian,
+  },
+  dayMuted: {
+    color: ZYNC.ghost,
+    opacity: 0.45,
+  },
+});

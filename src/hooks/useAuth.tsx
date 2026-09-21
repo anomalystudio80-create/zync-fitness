@@ -1,0 +1,236 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { resolveCurrentSession } from "@/services/authSession";
+import type { Session, StreakResult } from "@/services/backendTypes";
+import { backend, fetchProfile, isProfileComplete } from "@/services/database";
+import {
+  adoptPendingOnboardingPrefs,
+  PENDING_ONBOARDING_ID,
+  readLocalPrefs,
+  writeLocalPrefs,
+} from "@/services/localPrefs";
+import { DEMO_EMAIL } from "@/services/mockBackend";
+import type { UserProfile } from "@/types/database";
+
+type AuthStatus = "loading" | "signedOut" | "onboarding" | "ready";
+
+type AuthContextValue = {
+  status: AuthStatus;
+  session: Session | null;
+  profile: UserProfile | null;
+  error: string | null;
+  isMock: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
+  /** One-tap entry into the seeded demo account. */
+  signInAsDemo: () => Promise<void>;
+  signOut: () => Promise<void>;
+  /** Re-reads the profile, e.g. after onboarding or a streak check-in. */
+  refreshProfile: () => Promise<UserProfile | null>;
+  /** Instant streak paint after a check-in; `refreshProfile` still follows. */
+  applyStreak: (result: StreakResult) => void;
+  /** Persist the welcome-flow completion so the next cold start skips it. */
+  markOnboarded: (userId?: string) => Promise<void>;
+  /** Attach a session recovered from getUser() when React state is still empty. */
+  adoptSession: (next: Session) => Promise<UserProfile | null>;
+  /** Profile testing helper — shows the welcome flow without wiping data. */
+  replayOnboarding: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isResolving, setIsResolving] = useState(true);
+
+  const loadProfile = useCallback(async (userId: string) => {
+    const next = await fetchProfile(userId);
+    setProfile(next);
+    return next;
+  }, []);
+
+  const syncOnboarding = useCallback(async (userId: string, nextProfile: UserProfile | null) => {
+    const prefs = await readLocalPrefs(userId);
+    let flag = prefs.hasOnboarded;
+    if (flag === null) {
+      // Returning installs from before this flag existed already filled a profile.
+      flag = isProfileComplete(nextProfile);
+      await writeLocalPrefs(userId, { hasOnboarded: flag });
+    }
+    setOnboarded(flag);
+    return flag;
+  }, []);
+
+  // Restore a persisted session + mock database on cold start, then follow auth changes.
+  useEffect(() => {
+    let active = true;
+
+    const bootstrap = async () => {
+      try {
+        const restored = await backend.getSession();
+        if (!active) return;
+
+        setSession(restored);
+        if (restored) {
+          const nextProfile = await loadProfile(restored.userId);
+          if (!active) return;
+          await syncOnboarding(restored.userId, nextProfile);
+        } else {
+          setOnboarded(null);
+        }
+      } catch (bootstrapError) {
+        if (active) setError(toMessage(bootstrapError));
+      } finally {
+        if (active) setIsResolving(false);
+      }
+    };
+
+    void bootstrap();
+
+    const unsubscribe = backend.onAuthStateChange((next) => {
+      if (!active) return;
+      setSession(next);
+      if (next) {
+        void loadProfile(next.userId);
+      } else {
+        setProfile(null);
+        setOnboarded(null);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [loadProfile, syncOnboarding]);
+
+  const runAuthAction = useCallback(
+    async (action: () => Promise<Session>) => {
+      setError(null);
+      setIsResolving(true);
+      try {
+        const next = await action();
+        setSession(next);
+        const nextProfile = await loadProfile(next.userId);
+        await syncOnboarding(next.userId, nextProfile);
+      } catch (actionError) {
+        setError(toMessage(actionError));
+        throw actionError;
+      } finally {
+        setIsResolving(false);
+      }
+    },
+    [loadProfile, syncOnboarding],
+  );
+
+  const value = useMemo<AuthContextValue>(() => {
+    const status: AuthStatus = isResolving
+      ? "loading"
+      : !session
+        ? "signedOut"
+        : onboarded === null
+          ? "loading"
+          : onboarded
+            ? "ready"
+            : "onboarding";
+
+    return {
+      status,
+      session,
+      profile,
+      error,
+      isMock: backend.isMock,
+      signIn: (email, password) =>
+        runAuthAction(() => backend.signIn(email, password)),
+      signUp: (email, password) =>
+        runAuthAction(async () => {
+          const next = await backend.signUp(email, password);
+          await writeLocalPrefs(next.userId, { hasOnboarded: false });
+          return next;
+        }),
+      signInAsDemo: () =>
+        runAuthAction(async () => {
+          const next = await backend.signIn(DEMO_EMAIL, "demo-password");
+          await writeLocalPrefs(next.userId, { hasOnboarded: true });
+          return next;
+        }),
+      signOut: async () => {
+        setError(null);
+        await backend.signOut();
+        setSession(null);
+        setProfile(null);
+        setOnboarded(null);
+      },
+      refreshProfile: async () => {
+        const active = await resolveCurrentSession(session);
+        return active ? loadProfile(active.userId) : null;
+      },
+      adoptSession: async (next) => {
+        setSession(next);
+        await adoptPendingOnboardingPrefs(next.userId);
+        return loadProfile(next.userId);
+      },
+      applyStreak: (result) => {
+        setProfile((current) =>
+          current
+            ? {
+                ...current,
+                current_streak: result.current_streak,
+                last_streak_date: result.last_streak_date,
+              }
+            : current,
+        );
+      },
+      markOnboarded: async (userId) => {
+        const id = userId ?? session?.userId;
+        if (!id) {
+          await writeLocalPrefs(PENDING_ONBOARDING_ID, { hasOnboarded: true });
+          return;
+        }
+        await writeLocalPrefs(id, { hasOnboarded: true });
+        setOnboarded(true);
+      },
+      replayOnboarding: async () => {
+        if (!session) return;
+        await writeLocalPrefs(session.userId, { hasOnboarded: false });
+        setOnboarded(false);
+      },
+    };
+  }, [error, isResolving, loadProfile, onboarded, profile, runAuthAction, session]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used inside an <AuthProvider>");
+  }
+  return context;
+}
+
+/**
+ * Convenience for screens that only render behind a session; throws rather than
+ * forcing every caller to null-check.
+ */
+export function useRequiredSession(): Session {
+  const { session } = useAuth();
+  if (!session) throw new Error("No active session");
+  return session;
+}
+
+function toMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return "Something went wrong. Please try again.";
+}
