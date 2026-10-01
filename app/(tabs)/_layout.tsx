@@ -71,6 +71,20 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
+          name="fuel"
+          options={{
+            title: "Fuel",
+            tabBarActiveTintColor: ZYNC.steel,
+            tabBarIcon: ({ color, size }) => (
+              <MaterialCommunityIcons
+                name="food-apple-outline"
+                color={color}
+                size={size}
+              />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="profile"
           options={{
             title: "Profile",

@@ -19,6 +19,8 @@ export type ChatMessage = {
   createdAt: string;
   proposal?: WorkoutDraft;
   proposalState?: ProposalState;
+  /** Ease is a local volume cut. Declining it must not ask the model for a new day. */
+  proposalKind?: "ease";
   /** System status lines that should vanish once the session is actually logged. */
   kind?: "queued" | "error";
 };
@@ -38,6 +40,8 @@ export type ChatController = {
   acceptProposal?: (message: ChatMessage) => void;
   /** Ask for a different plan without persisting the current proposal. */
   declineProposal?: (message: ChatMessage) => void;
+  /** Athlete asked to ease a rough night. Shows a confirm card; does not write the session. */
+  offerEasierPlan?: (draft: WorkoutDraft) => void;
   /** Called when Today finishes a queued session outside the chat. */
   noteLogged?: (result: LoggedSession) => void;
   /** Wipe the thread so Reset demo data can re-open on the queued session. */

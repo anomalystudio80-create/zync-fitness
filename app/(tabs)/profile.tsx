@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -10,7 +11,6 @@ import {
   View,
 } from "react-native";
 
-import { SexSelectCards } from "@/components/onboarding/SexSelectCards";
 import { Button } from "@/components/ui/Button";
 import { MetricField } from "@/components/ui/MetricField";
 import { ObjectiveOption } from "@/components/ui/ObjectiveOption";
@@ -19,8 +19,9 @@ import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
+import { TRAINING_DISCLAIMER } from "@/content/legal";
 import { confirmDestructive } from "@/lib/confirm";
-import { objectiveToPrimaryGoal } from "@/lib/bioProfile";
+import { objectiveToPrimaryGoal, sexLabel } from "@/lib/bioProfile";
 import { FONTS, TYPE } from "@/lib/fonts";
 import { inProfileRange, PROFILE_LIMITS } from "@/lib/profileLimits";
 import {
@@ -39,7 +40,6 @@ import {
   EXPERIENCE_LEVELS,
   OBJECTIVES,
   SESSION_MINUTES,
-  type BiologicalSex,
   type Equipment,
   type ExperienceLevel,
   type Objective,
@@ -55,9 +55,6 @@ export default function ProfileScreen() {
   const [name, setName] = useState(profile?.display_name ?? "");
   const [objective, setObjective] = useState<Objective>(
     profile?.objective ?? "General Health",
-  );
-  const [sex, setSex] = useState<BiologicalSex | null>(
-    profile?.biological_sex ?? null,
   );
   const [experience, setExperience] = useState<ExperienceLevel>(
     profile?.experience ?? DEFAULT_EXPERIENCE,
@@ -93,7 +90,6 @@ export default function ProfileScreen() {
     if (!profile) return;
     setName(profile.display_name ?? "");
     setObjective(profile.objective);
-    setSex(profile.biological_sex);
     setExperience(profile.experience ?? DEFAULT_EXPERIENCE);
     setEquipment(profile.equipment?.length ? profile.equipment : [...DEFAULT_EQUIPMENT]);
     setMinutes(profile.session_minutes ?? DEFAULT_SESSION_MINUTES);
@@ -104,7 +100,6 @@ export default function ProfileScreen() {
     profile?.id,
     profile?.display_name,
     profile?.objective,
-    profile?.biological_sex,
     profile?.experience,
     profile?.equipment,
     profile?.session_minutes,
@@ -129,7 +124,6 @@ export default function ProfileScreen() {
     profile !== null &&
     (storedName !== (profile.display_name ?? null) ||
       objective !== profile.objective ||
-      sex !== profile.biological_sex ||
       experience !== profile.experience ||
       minutes !== profile.session_minutes ||
       age !== profile.age ||
@@ -161,7 +155,6 @@ export default function ProfileScreen() {
     try {
       const draft = {
         objective,
-        biological_sex: sex,
         age,
         weight_kg: weight,
         height_cm: height,
@@ -171,14 +164,14 @@ export default function ProfileScreen() {
         session_minutes: minutes,
       };
       const bioChanged =
-        sex !== profile.biological_sex ||
         objective !== profile.objective ||
-        experience !== profile.experience;
+        experience !== profile.experience ||
+        !sameList(equipment, profile.equipment);
 
-      if (bioChanged && sex) {
+      if (bioChanged && profile.biological_sex) {
         await saveBioProfile(
           {
-            biologicalSex: sex,
+            biologicalSex: profile.biological_sex,
             primaryGoal: objectiveToPrimaryGoal(objective),
             fitnessLevel: experience,
           },
@@ -268,14 +261,19 @@ export default function ProfileScreen() {
               />
             </View>
 
-            <Text style={styles.sexHeading}>BIOLOGICAL SEX</Text>
-            <SexSelectCards
-              value={sex}
-              onChange={(next) => {
-                setSex(next);
-                setSaved(false);
-              }}
-            />
+            <Text style={styles.sexHeading}>Biological sex</Text>
+            <View className="rounded-2xl border border-line bg-surface px-5 py-4">
+              <Text
+                style={[
+                  TYPE.satoshiBold,
+                  { fontSize: 18, color: ZYNC.ink },
+                ]}
+              >
+                {profile?.biological_sex
+                  ? sexLabel(profile.biological_sex)
+                  : "Set when you create your account"}
+              </Text>
+            </View>
 
             <Label style={{ marginBottom: 8, marginTop: 24, fontSize: 11, letterSpacing: 1.4 }}>
               Goal
@@ -460,10 +458,32 @@ export default function ProfileScreen() {
             ) : null}
 
             <View className="mt-8">
+              <Body style={{ fontSize: 13, lineHeight: 18, color: ZYNC.ghost }}>
+                {TRAINING_DISCLAIMER}
+              </Body>
+              <View className="mt-3 flex-row gap-4">
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel="Privacy policy"
+                  onPress={() => router.push("/privacy")}
+                  className="py-2 active:opacity-70"
+                >
+                  <Text style={styles.legalLink}>Privacy</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel="Terms"
+                  onPress={() => router.push("/terms")}
+                  className="py-2 active:opacity-70"
+                >
+                  <Text style={styles.legalLink}>Terms</Text>
+                </Pressable>
+              </View>
               <Button
                 label="Sign out"
                 variant="ghost"
                 onPress={() => void signOut()}
+                className="mt-4"
               />
             </View>
           </View>
@@ -526,6 +546,12 @@ function sameList(a: readonly string[], b: readonly string[] | undefined): boole
 }
 
 const styles = StyleSheet.create({
+  legalLink: {
+    fontFamily: FONTS.satoshiBold,
+    fontSize: 15,
+    color: ZYNC.steel,
+    fontWeight: "700",
+  },
   sexHeading: {
     marginTop: 24,
     marginBottom: 10,

@@ -8,6 +8,8 @@ import {
   formatMonthTitle,
   isSameMonth,
   monthGrid,
+  PLAN_HORIZON_MONTHS,
+  planHorizonEnd,
   startOfMonth,
   sundayWeekdayLetters,
   today,
@@ -42,7 +44,9 @@ export function MonthCalendar({
   onCollapse: () => void;
 }) {
   const thisMonth = startOfMonth(today());
-  const canNext = cursor < thisMonth;
+  const horizon = addMonths(thisMonth, PLAN_HORIZON_MONTHS);
+  const lastPlanable = planHorizonEnd();
+  const canNext = startOfMonth(cursor) < horizon;
   const cells = monthGrid(cursor);
 
   return (
@@ -90,7 +94,10 @@ export function MonthCalendar({
               accessibilityRole="button"
               accessibilityLabel={date}
               accessibilityState={{ selected: isSelected }}
-              onPress={() => onSelect(date)}
+              onPress={() => {
+                if (date > lastPlanable) return;
+                onSelect(date);
+              }}
               style={styles.cell}
             >
               <View

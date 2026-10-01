@@ -26,6 +26,7 @@ type BioProfile = {
   biologicalSex?: string;
   primaryGoal?: string;
   fitnessLevel?: string;
+  equipment?: string[];
 };
 
 type WorkoutData = {
@@ -45,6 +46,8 @@ const PROTOCOL_SYSTEM = [
   `target_muscles must use only these ids: ${MUSCLE_IDS}.`,
   "Hypertrophy: 8-12 reps, moderate-high volume. Strength: 3-6 reps, heavier compounds. Endurance: denser sets, 12-20 reps or aerobic work.",
   "Beginners get fewer exercises and more technique margin. Advanced athletes get more volume.",
+  "Only programme movements the athlete can do with the listed equipment.",
+  "full_gym may use barbells and machines. dumbbells without full_gym means dumbbells and bodyweight only. bodyweight alone means no external load.",
   "JSON shape:",
   "{",
   '  "split": [',
@@ -148,11 +151,19 @@ function protocolUserMessage(data: Record<string, unknown>): string {
   const profile = (data.profile && typeof data.profile === "object"
     ? data.profile
     : data) as BioProfile;
+  const listed = Array.isArray(data.equipment)
+    ? data.equipment.filter((item) => typeof item === "string")
+    : Array.isArray(profile.equipment)
+      ? profile.equipment
+      : [];
+  const gear = listed.length > 0 ? listed.join(", ") : "full_gym, dumbbells, bodyweight";
   return [
     `Biological sex: ${profile.biologicalSex ?? "unspecified"}.`,
     `Primary goal: ${profile.primaryGoal ?? "unspecified"}.`,
     `Fitness level: ${profile.fitnessLevel ?? "unspecified"}.`,
+    `Equipment: ${gear}.`,
     "Write a custom 3-day workout split with specific rep ranges and a targeted recovery strategy.",
+    "Every exercise must be possible with that equipment.",
   ].join(" ");
 }
 

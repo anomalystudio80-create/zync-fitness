@@ -1,9 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { formatHudDate, today } from "@/lib/dates";
+import { formatHudDate, toDateString, today } from "@/lib/dates";
 import type { TrainerTurn } from "@/services/ai/types";
 import type { ChatMessage, ProposalState } from "@/types/chat";
-import type { DateString } from "@/types/database";
+import type { CoachMessage, DateString } from "@/types/database";
 
 const KEY = (userId: string) => `zync.coachThread.v1.${userId}`;
 
@@ -55,6 +55,33 @@ export async function writeCoachThread(
 
 export async function clearCoachThread(userId: string): Promise<void> {
   await AsyncStorage.removeItem(KEY(userId));
+}
+
+export function rowsToChatMessages(rows: CoachMessage[]): ChatMessage[] {
+  return rows.map((row) => ({
+    id: row.id,
+    role: row.role,
+    text: row.content,
+    createdAt: row.created_at,
+  }));
+}
+
+export function rowsToTrainerTurns(rows: CoachMessage[]): TrainerTurn[] {
+  return rows.map((row) => ({
+    role: row.role,
+    content: row.content,
+  }));
+}
+
+/** True when the last persisted turn belongs to a previous local calendar day. */
+export function chatHistoryRolledOver(rows: CoachMessage[]): boolean {
+  const last = rows[rows.length - 1];
+  if (!last) return false;
+  return toDateString(new Date(last.created_at)) !== today();
+}
+
+export function persistableThreadMessages(messages: ChatMessage[]): ChatMessage[] {
+  return messages.filter((message) => !message.kind && message.text.trim().length > 0);
 }
 
 export function newDayNotice(date: DateString = today()): ChatMessage {

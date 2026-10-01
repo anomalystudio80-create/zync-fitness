@@ -24,6 +24,10 @@ export function currentTrainerEngine(): TrainerEngine {
  * Daily check-in. Live calls go through a Supabase Edge Function (never a
  * public OpenAI key). Offline / missing credentials use the mock trainer.
  * Network and parse failures throw — they must not become a fake recovery day.
+ *
+ * `request.messages` is the full Coach thread (persisted history plus the
+ * in-flight user turn). The Edge Function rebuilds the system prompt from
+ * `context` and appends that thread — never a single isolated bubble.
  */
 export async function completeCheckIn(
   request: TrainerRequest,

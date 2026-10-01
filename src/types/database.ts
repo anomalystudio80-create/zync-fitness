@@ -98,6 +98,67 @@ export type WorkoutWithExercises = Workout & {
   exercises: WorkoutExercise[];
 };
 
+export const CHAT_ROLES = ["user", "assistant"] as const;
+export type ChatRole = (typeof CHAT_ROLES)[number];
+
+/** One row in `public.messages` — the persistent Coach thread. */
+export type CoachMessage = {
+  id: string;
+  user_id: string;
+  role: ChatRole;
+  content: string;
+  created_at: TimestampString;
+};
+
+export const FUEL_SLOTS = [
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "pre_workout",
+  "post_workout",
+] as const;
+export type FuelSlot = (typeof FUEL_SLOTS)[number];
+
+export const FUEL_SOURCES = ["text", "template", "manual"] as const;
+export type FuelSource = (typeof FUEL_SOURCES)[number];
+
+/** Saved custom target. A missing row means the app still computes from profile. */
+export type FuelTarget = {
+  user_id: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  updated_at: TimestampString;
+};
+
+export const SLEEP_NIGHTS = ["well", "ok", "rough"] as const;
+export type SleepNight = (typeof SLEEP_NIGHTS)[number];
+
+/** One local-day sleep tap. Missing row means the athlete has not answered. */
+export type SleepCheck = {
+  user_id: string;
+  date: DateString;
+  night: SleepNight;
+  updated_at: TimestampString;
+};
+
+export type FuelEntry = {
+  id: string;
+  user_id: string;
+  date: DateString;
+  slot: FuelSlot;
+  name: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  grams: number | null;
+  source: FuelSource;
+  created_at: TimestampString;
+};
+
 type Relationship = {
   foreignKeyName: string;
   columns: string[];
@@ -177,6 +238,70 @@ export type Database = {
             columns: ["workout_id"];
             isOneToOne: false;
             referencedRelation: "workouts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      messages: {
+        Row: CoachMessage;
+        Insert: Omit<CoachMessage, "id" | "created_at"> & {
+          id?: string;
+          created_at?: TimestampString;
+        };
+        Update: Partial<Omit<CoachMessage, "id" | "user_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "messages_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fuel_targets: {
+        Row: FuelTarget;
+        Insert: Omit<FuelTarget, "updated_at"> & { updated_at?: TimestampString };
+        Update: Partial<Omit<FuelTarget, "user_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "fuel_targets_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sleep_checks: {
+        Row: SleepCheck;
+        Insert: Omit<SleepCheck, "updated_at"> & { updated_at?: TimestampString };
+        Update: Partial<Omit<SleepCheck, "user_id" | "date">>;
+        Relationships: [
+          {
+            foreignKeyName: "sleep_checks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fuel_entries: {
+        Row: FuelEntry;
+        Insert: Omit<FuelEntry, "id" | "created_at" | "grams" | "source"> & {
+          id?: string;
+          created_at?: TimestampString;
+          grams?: number | null;
+          source?: FuelSource;
+        };
+        Update: Partial<Omit<FuelEntry, "id" | "user_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "fuel_entries_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
             referencedColumns: ["id"];
           },
         ];

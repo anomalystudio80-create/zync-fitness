@@ -56,11 +56,12 @@ export function BioProfileGate() {
     <Modal visible transparent animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <Text style={styles.kicker}>Sports science</Text>
+          <Text style={styles.kicker}>Profile</Text>
           <Text style={styles.title}>Finish your athlete profile</Text>
           <Text style={styles.body}>
             The coach needs biological sex, a primary goal, and your training
-            level before it can write a protocol.
+            level before it can write a protocol. This is for programming, not
+            a medical assessment.
           </Text>
 
           <Text style={styles.section}>Biological sex</Text>

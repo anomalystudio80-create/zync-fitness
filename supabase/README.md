@@ -5,8 +5,8 @@ exist, so this is optional until you want real persistence.
 
 ## 1. Apply the schema
 
-Either paste `migrations/0001_init.sql` into the Supabase SQL editor, or link
-the project and push:
+Either paste every file in `migrations/` into the Supabase SQL editor (in
+order: `0001`, `0002`, `0003`, `0004`, `0005`, `0006`), or link the project and push:
 
 ```bash
 npx supabase link --project-ref <your-project-ref>
@@ -43,14 +43,18 @@ and the check-in hook uses the mock trainer.
 
 | Object | Purpose |
 | --- | --- |
-| `users` | Profile mirroring `auth.users`, plus streak counters |
+| `users` | Profile mirroring `auth.users`, plus sex, prefs, and streak counters |
 | `muscle_states` | One row per user per muscle group; drives the 3D avatar |
 | `workouts` | One per day, including checked-in rest days |
 | `workout_exercises` | Prescribed movements with a `target_muscles` array |
+| `messages` | Persistent Coach thread (`user` / `assistant` turns) |
+| `fuel_targets` | Optional custom calorie and macro target. Missing row means the app computes one |
+| `fuel_entries` | Today's food log, including pre- and post-workout slots |
+| `sleep_checks` | Well / Okay / Rough for a local date. The device keeps a same-day cache |
 | `on_auth_user_created` | Creates the profile and seeds all 12 muscle states |
 | `record_streak_checkin()` | Smart-streak logic, safe against double check-ins |
 
-Row level security is enabled on all four tables. `workout_exercises` has no
+Row level security is enabled on all eight tables. `workout_exercises` has no
 `user_id`, so its policy proves ownership through the parent workout.
 
 ## Regenerating types

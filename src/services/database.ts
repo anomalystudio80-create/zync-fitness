@@ -3,6 +3,8 @@ import { FATIGUE, withDecayedFatigue } from "@/lib/fatigue";
 import type { MuscleGroup } from "@/lib/muscles";
 import type {
   Backend,
+  FuelEntryDraft,
+  FuelTargetDraft,
   MuscleStatePatch,
   ProfileDraft,
   StreakResult,
@@ -18,6 +20,10 @@ import type {
   Workout,
   WorkoutExercise,
   WorkoutWithExercises,
+  CoachMessage,
+  FuelEntry,
+  FuelTarget,
+  SleepNight,
 } from "@/types/database";
 
 /**
@@ -200,4 +206,81 @@ export function recordStreakCheckin(
   date: DateString = today(),
 ): Promise<StreakResult> {
   return backend.recordStreakCheckin(userId, date);
+}
+
+// --- coach thread -----------------------------------------------------------
+
+export function fetchChatHistory(
+  userId: string,
+  limit?: number,
+): Promise<CoachMessage[]> {
+  return backend.fetchChatHistory(userId, limit);
+}
+
+export function saveMessage(
+  userId: string,
+  role: CoachMessage["role"],
+  content: string,
+): Promise<CoachMessage> {
+  return backend.saveMessage(userId, role, content);
+}
+
+export function clearChatHistory(userId: string): Promise<void> {
+  return backend.clearChatHistory(userId);
+}
+
+export function fetchFuelTarget(userId: string): Promise<FuelTarget | null> {
+  return backend.getFuelTarget(userId);
+}
+
+export function saveFuelTarget(
+  userId: string,
+  draft: FuelTargetDraft,
+): Promise<FuelTarget> {
+  return backend.saveFuelTarget(userId, draft);
+}
+
+export function fetchFuelEntries(
+  userId: string,
+  date: DateString,
+): Promise<FuelEntry[]> {
+  return backend.getFuelEntries(userId, date);
+}
+
+export function fetchFuelEntriesInRange(
+  userId: string,
+  from: DateString,
+  to: DateString,
+): Promise<FuelEntry[]> {
+  return backend.getFuelEntriesInRange(userId, from, to);
+}
+
+export function addFuelEntry(
+  userId: string,
+  draft: FuelEntryDraft,
+): Promise<FuelEntry> {
+  return backend.addFuelEntry(userId, draft);
+}
+
+export function deleteFuelEntry(entryId: string): Promise<void> {
+  return backend.deleteFuelEntry(entryId);
+}
+
+export function fetchSleepCheck(
+  userId: string,
+  date: DateString,
+): Promise<SleepNight | null> {
+  return backend.getSleepCheck(userId, date);
+}
+
+export function saveSleepCheck(
+  userId: string,
+  date: DateString,
+  night: SleepNight,
+): Promise<void> {
+  return backend.saveSleepCheck(userId, date, night);
+}
+
+export function clearSleepChecks(userId: string): Promise<void> {
+  return backend.clearSleepChecks(userId);
 }

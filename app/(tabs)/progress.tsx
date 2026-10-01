@@ -9,9 +9,11 @@ import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
+import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
   dayNumber,
   formatSessionDate,
+  isPlanableDate,
   isSameMonth,
   monthGrid,
   recentDates,
@@ -20,23 +22,32 @@ import {
   weekdayLetter,
 } from "@/lib/dates";
 import { formatExerciseVolume } from "@/lib/exerciseLog";
+import { FATIGUE } from "@/lib/fatigue";
 import { TYPE } from "@/lib/fonts";
 import { formatLoadKg, indexByDate, volumeByMuscle } from "@/lib/progress";
+import {
+  matchingProtocolDay,
+  protocolDayMuscles,
+  retargetProtocolDraft,
+} from "@/lib/protocolSession";
 import { describeStreak } from "@/lib/streaks";
 import { ZYNC } from "@/lib/theme";
-import { fetchWorkoutsInRange } from "@/services/database";
+import type { ProtocolDay, TrainingProtocol } from "@/services/aiCoach";
+import { createWorkout, fetchWorkoutsInRange } from "@/services/database";
 import type { DateString, WorkoutWithExercises } from "@/types/database";
 
 const CALENDAR_DAYS = 7;
 
 export default function ProgressScreen() {
   const { session, profile } = useAuth();
-  const { refreshBoard } = useTodayBoard();
+  const { refreshBoard, snapshot } = useTodayBoard();
+  const { protocol } = useUserProfile();
   const [expanded, setExpanded] = useState(false);
   const [cursor, setCursor] = useState(() => startOfMonth(today()));
   const [selected, setSelected] = useState<DateString | null>(null);
   const [weekWorkouts, setWeekWorkouts] = useState<WorkoutWithExercises[]>([]);
   const [monthWorkouts, setMonthWorkouts] = useState<WorkoutWithExercises[]>([]);
+  const [planning, setPlanning] = useState(false);
 
   const loadHistory = useCallback(async () => {
     if (!session) {
@@ -79,6 +90,10 @@ export default function ProgressScreen() {
   }, [cursor, expanded, monthWorkouts, weekDates, weekWorkouts]);
 
   const selectedWorkout = selected ? (monthByDate.get(selected) ?? null) : null;
+  const canPlanSelected =
+    Boolean(selected) &&
+    isPlanableDate(selected!) &&
+    selectedWorkout?.status !== "Completed";
   const restDays = scoped.filter((workout) => workout.type === "Active Recovery").length;
   const trainingDays = scoped.length - restDays;
   const volume = useMemo(() => volumeByMuscle(scoped).slice(0, 6), [scoped]);
@@ -92,6 +107,25 @@ export default function ProgressScreen() {
         : []
       : scoped
     : scoped;
+
+  const planSession = async (day: ProtocolDay) => {
+    if (!session || !selected || planning) return;
+    setPlanning(true);
+    try {
+      const avoid =
+        snapshot?.states
+          .filter((state) => state.fatigue_level > FATIGUE.AI_AVOID)
+          .map((state) => state.muscle_group) ?? [];
+      await createWorkout(
+        session.userId,
+        retargetProtocolDraft(day, [], avoid, selected),
+      );
+      await loadHistory();
+      if (selected === today()) await refreshBoard();
+    } finally {
+      setPlanning(false);
+    }
+  };
 
   return (
     <Screen edges={{ bottom: false }}>
@@ -214,7 +248,17 @@ export default function ProgressScreen() {
           <Label style={[styles.section, { marginBottom: 8 }]}>
             {expanded && selected ? formatSessionDate(selected) : "Sessions"}
           </Label>
-          {sessionList.length === 0 ? (
+          {expanded && selected && canPlanSelected ? (
+            <View className="gap-2">
+              {selectedWorkout ? <SessionRow workout={selectedWorkout} /> : null}
+              <PlanSessionCard
+                protocol={protocol}
+                planned={selectedWorkout}
+                planning={planning}
+                onPlan={planSession}
+              />
+            </View>
+          ) : sessionList.length === 0 ? (
             <SurfaceCard className="items-center px-6 py-8">
               <MaterialCommunityIcons
                 name="calendar-blank-outline"
@@ -240,6 +284,93 @@ export default function ProgressScreen() {
         </View>
       </ScrollView>
     </Screen>
+  );
+}
+
+function PlanSessionCard({
+  protocol,
+  planned,
+  planning,
+  onPlan,
+}: {
+  protocol: TrainingProtocol | null;
+  planned: WorkoutWithExercises | null;
+  planning: boolean;
+  onPlan: (day: ProtocolDay) => void;
+}) {
+  const match = planned && protocol ? matchingProtocolDay(planned, protocol) : null;
+
+  return (
+    <SurfaceCard className="px-4 py-4">
+      <Label style={styles.section}>
+        {planned ? "Swap protocol day" : "Plan a session"}
+      </Label>
+      {!protocol ? (
+        <Body style={[styles.empty, { textAlign: "left" }]}>
+          Finish onboarding so protocol days can land on this date.
+        </Body>
+      ) : (
+        <>
+          <Body style={{ marginTop: 6, fontSize: 13, color: ZYNC.ghost }}>
+            {planned
+              ? "Replace the planned lifts with another split day."
+              : "Lock a protocol day onto this date. Today still follows the active split until you change it."}
+          </Body>
+          <View className="mt-3 gap-2">
+            {protocol.split.map((day) => {
+              const active = match?.day === day.day;
+              return (
+                <Pressable
+                  key={day.day}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: planning, selected: active }}
+                  disabled={planning}
+                  onPress={() => onPlan(day)}
+                  className="flex-row items-center gap-2.5 rounded-2xl border px-3 py-2.5 active:opacity-80"
+                  style={{
+                    borderColor: active ? "rgba(255,92,0,0.55)" : ZYNC.line,
+                    backgroundColor: ZYNC.obsidian,
+                    opacity: planning ? 0.45 : 1,
+                  }}
+                >
+                  <View
+                    style={{
+                      borderRadius: 999,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      backgroundColor: active ? ZYNC.orange : "rgba(143,155,179,0.12)",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        ...TYPE.satoshiBold,
+                        fontSize: 9,
+                        letterSpacing: 0.6,
+                        textTransform: "uppercase",
+                        color: active ? ZYNC.ink : ZYNC.ghost,
+                      }}
+                    >
+                      Day {day.day}
+                    </Text>
+                  </View>
+                  <View className="min-w-0 flex-1">
+                    <Body numberOfLines={1} style={{ fontSize: 13 }}>
+                      {day.title}
+                    </Body>
+                    <Body numberOfLines={1} style={{ fontSize: 11, color: ZYNC.ghost }}>
+                      {protocolDayMuscles(day)}
+                    </Body>
+                  </View>
+                  <Body style={{ fontSize: 11, color: active ? ZYNC.orange : ZYNC.ghost }}>
+                    {active ? "Planned" : "Plan"}
+                  </Body>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </SurfaceCard>
   );
 }
 
@@ -343,6 +474,7 @@ function VolumeRow({
 
 function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
   const rest = workout.type === "Active Recovery";
+  const pending = workout.status === "Pending";
   const lines = workout.exercises.slice(0, 4);
 
   return (
@@ -350,9 +482,9 @@ function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
       <View className="flex-row items-start gap-3">
         <View style={styles.sessionIcon}>
           <MaterialCommunityIcons
-            name={rest ? "spa-outline" : "dumbbell"}
+            name={rest ? "spa-outline" : pending ? "calendar-month-outline" : "dumbbell"}
             size={16}
-            color={rest ? ZYNC.steel : ZYNC.ember}
+            color={rest ? ZYNC.steel : pending ? ZYNC.orange : ZYNC.ember}
           />
         </View>
         <View className="min-w-0 flex-1">
@@ -360,7 +492,7 @@ function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
             {formatSessionDate(workout.date)}
           </Body>
           <Heading style={{ fontSize: 14, marginTop: 2 }}>
-            {rest ? "Active recovery" : "Workout"}
+            {rest ? "Active recovery" : pending ? "Planned workout" : "Workout"}
           </Heading>
           {lines.map((exercise) => (
             <View

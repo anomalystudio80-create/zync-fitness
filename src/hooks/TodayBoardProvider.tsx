@@ -9,10 +9,11 @@ import { toFlexCardData, type FlexCardData } from "@/lib/flexCard";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 import {
   activeProtocolDay,
-  pendingMatchesOlderProtocolDay,
+  matchingProtocolDay,
   retargetProtocolDraft,
 } from "@/lib/protocolSession";
 import { readTodayTargets, writeTodayTargets } from "@/lib/todayTargets";
+import { clearSleepCheck, readSleepCheck, writeSleepCheck, type SleepNight } from "@/lib/sleepCheck";
 import { generateFlexCardInsight, type ProtocolDay } from "@/services/aiCoach";
 import {
   createWorkout,
@@ -58,6 +59,8 @@ type TodayBoardValue = {
   selectProtocolDay: (day: ProtocolDay) => void;
   selectedProtocolDay: number;
   loggedToday: boolean;
+  sleep: SleepNight | null;
+  setSleep: (night: SleepNight) => void;
 };
 
 const TodayBoardContext = createContext<TodayBoardValue | null>(null);
@@ -81,7 +84,9 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   const [restNonce, setRestNonce] = useState(0);
   const [sessionStarted, setSessionStarted] = useState(false);
   const [selectedProtocolDay, setSelectedProtocolDay] = useState(1);
+  const [sleep, setSleepState] = useState<SleepNight | null>(null);
   const queueing = useRef(false);
+  const pickingDay = useRef(false);
 
   const clearRest = useCallback(() => {
     setRestNonce(0);
@@ -97,19 +102,22 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       setTodaySession(null);
       setRecentWorkouts([]);
       setTargetMuscles([]);
+      setSleepState(null);
       setBoardReady(false);
       return;
     }
-    const [nextSnapshot, nextToday, nextHistory, pins] = await Promise.all([
+    const [nextSnapshot, nextToday, nextHistory, pins, night] = await Promise.all([
       fetchFatigueSnapshot(session.userId),
       fetchTodayWorkout(session.userId),
       fetchRecentWorkouts(session.userId, SESSION_HISTORY_LIMIT),
       readTodayTargets(session.userId),
+      readSleepCheck(session.userId),
     ]);
     setSnapshot(nextSnapshot);
     setTodaySession(nextToday);
     setRecentWorkouts(nextHistory);
     setTargetMuscles(pins);
+    setSleepState(night);
     if (nextToday?.status !== "Pending") {
       setSessionStarted(false);
     }
@@ -121,16 +129,18 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   }, [refreshBoard]);
 
   useEffect(() => {
-    if (!session || !boardReady || !protocol || queueing.current) return;
+    if (
+      !session ||
+      !boardReady ||
+      !protocol ||
+      queueing.current ||
+      pickingDay.current ||
+      todaySession
+    ) {
+      return;
+    }
 
     const day = activeProtocolDay(protocol, recentWorkouts);
-    const needsQueue = !todaySession;
-    const needsReplace =
-      Boolean(todaySession) &&
-      pendingMatchesOlderProtocolDay(todaySession!, protocol, day);
-
-    if (!needsQueue && !needsReplace) return;
-
     const avoid =
       snapshot?.states
         .filter((state) => state.fatigue_level > FATIGUE.AI_AVOID)
@@ -150,6 +160,25 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       });
   }, [boardReady, protocol, recentWorkouts, session, snapshot, targetMuscles, todaySession]);
 
+  useEffect(() => {
+    if (!protocol || pickingDay.current) return;
+    if (!todaySession) {
+      setSelectedProtocolDay(activeProtocolDay(protocol, recentWorkouts).day);
+      return;
+    }
+    const match = matchingProtocolDay(todaySession, protocol);
+    if (match) setSelectedProtocolDay(match.day);
+  }, [protocol, recentWorkouts, todaySession]);
+
+  const setSleep = useCallback(
+    (night: SleepNight) => {
+      setSleepState(night);
+      if (!session) return;
+      void writeSleepCheck(session.userId, night);
+    },
+    [session],
+  );
+
   const applyLogged = useCallback(
     async (result: LoggedSession) => {
       applyStreak(result.streak);
@@ -160,6 +189,13 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     },
     [applyStreak, refreshProfile],
   );
+
+  const protocolDayNumber =
+    protocol && selectedProtocolDay >= 1 && selectedProtocolDay <= 3
+      ? selectedProtocolDay
+      : protocol
+        ? activeProtocolDay(protocol, recentWorkouts).day
+        : 1;
 
   const chat = useCheckInChat(
     snapshot,
@@ -176,6 +212,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     todaySession?.status === "Pending",
     targetMuscles,
     boardReady,
+    todaySession,
+    protocolDayNumber,
   );
 
   const patchFatigue = useCallback(
@@ -211,7 +249,9 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       void writeTodayTargets(session.userId, next);
       if (!protocol || todaySession?.status !== "Pending") return;
 
-      const day = activeProtocolDay(protocol, recentWorkouts);
+      const day =
+        protocol.split.find((entry) => entry.day === selectedProtocolDay) ??
+        activeProtocolDay(protocol, recentWorkouts);
       const avoid =
         snapshot?.states
           .filter((state) => state.fatigue_level > FATIGUE.AI_AVOID)
@@ -223,7 +263,15 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
         setTodaySession(workout);
       });
     },
-    [protocol, recentWorkouts, session, snapshot, targetMuscles, todaySession],
+    [
+      protocol,
+      recentWorkouts,
+      selectedProtocolDay,
+      session,
+      snapshot,
+      targetMuscles,
+      todaySession,
+    ],
   );
 
   const clearTargets = useCallback(() => {
@@ -238,8 +286,12 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
 
   const selectProtocolDay = useCallback(
     (day: ProtocolDay) => {
+      pickingDay.current = true;
       setSelectedProtocolDay(day.day);
-      if (!session || todaySession?.status === "Completed") return;
+      if (!session || todaySession?.status === "Completed") {
+        pickingDay.current = false;
+        return;
+      }
       const avoid =
         snapshot?.states
           .filter((state) => state.fatigue_level > FATIGUE.AI_AVOID)
@@ -247,10 +299,14 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       void createWorkout(
         session.userId,
         retargetProtocolDraft(day, targetMuscles, avoid),
-      ).then((workout) => {
-        setTodaySession(workout);
-        setSessionStarted(false);
-      });
+      )
+        .then((workout) => {
+          setTodaySession(workout);
+          setSessionStarted(false);
+        })
+        .finally(() => {
+          pickingDay.current = false;
+        });
     },
     [session, snapshot, targetMuscles, todaySession],
   );
@@ -309,7 +365,10 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     setFlexCard(null);
     setTargetMuscles([]);
     setSessionStarted(false);
-    if (session) await writeTodayTargets(session.userId, []);
+    if (session) {
+      await writeTodayTargets(session.userId, []);
+      await clearSleepCheck(session.userId);
+    }
     await resetMockDatabase();
     await refreshProfile();
     await refreshBoard();
@@ -335,12 +394,6 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   const readiness = snapshot ? Math.round(100 - snapshot.averageFatigue) : null;
   const pending = todaySession?.status === "Pending" ? todaySession : null;
   const loggedToday = todaySession?.status === "Completed";
-  const protocolDayNumber =
-    protocol && selectedProtocolDay >= 1 && selectedProtocolDay <= 3
-      ? selectedProtocolDay
-      : protocol
-        ? activeProtocolDay(protocol, recentWorkouts).day
-        : 1;
 
   const value = useMemo<TodayBoardValue>(
     () => ({
@@ -370,6 +423,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       selectProtocolDay,
       selectedProtocolDay: protocolDayNumber,
       loggedToday,
+      sleep,
+      setSleep,
     }),
     [
       caption,
@@ -398,6 +453,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       sessionStarted,
       startProtocolSession,
       selectProtocolDay,
+      sleep,
+      setSleep,
     ],
   );
 

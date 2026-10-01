@@ -13,6 +13,12 @@ import type {
   WorkoutStatus,
   WorkoutType,
   WorkoutWithExercises,
+  CoachMessage,
+  FuelEntry,
+  FuelSlot,
+  FuelSource,
+  FuelTarget,
+  SleepNight,
 } from "@/types/database";
 
 export type Session = {
@@ -55,6 +61,25 @@ export type WorkoutDraft = {
   date?: DateString;
   user_feedback?: string | null;
   exercises: ExerciseDraft[];
+};
+
+export type FuelTargetDraft = {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+};
+
+export type FuelEntryDraft = {
+  date: DateString;
+  slot: FuelSlot;
+  name: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  grams?: number | null;
+  source?: FuelSource;
 };
 
 export type StreakResult = {
@@ -120,4 +145,30 @@ export type Backend = {
 
   // --- streaks --------------------------------------------------------------
   recordStreakCheckin(userId: string, date: DateString): Promise<StreakResult>;
+
+  // --- coach thread ---------------------------------------------------------
+  fetchChatHistory(userId: string, limit?: number): Promise<CoachMessage[]>;
+  saveMessage(
+    userId: string,
+    role: CoachMessage["role"],
+    content: string,
+  ): Promise<CoachMessage>;
+  clearChatHistory(userId: string): Promise<void>;
+
+  // --- fuel -----------------------------------------------------------------
+  getFuelTarget(userId: string): Promise<FuelTarget | null>;
+  saveFuelTarget(userId: string, draft: FuelTargetDraft): Promise<FuelTarget>;
+  getFuelEntries(userId: string, date: DateString): Promise<FuelEntry[]>;
+  getFuelEntriesInRange(
+    userId: string,
+    from: DateString,
+    to: DateString,
+  ): Promise<FuelEntry[]>;
+  addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry>;
+  deleteFuelEntry(entryId: string): Promise<void>;
+
+  // --- sleep ----------------------------------------------------------------
+  getSleepCheck(userId: string, date: DateString): Promise<SleepNight | null>;
+  saveSleepCheck(userId: string, date: DateString, night: SleepNight): Promise<void>;
+  clearSleepChecks(userId: string): Promise<void>;
 };

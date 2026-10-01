@@ -11,16 +11,22 @@ import {
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
   clearCoachThread,
+  chatHistoryRolledOver,
   COACH_HISTORY_MAX,
+  COACH_MESSAGES_MAX,
   newDayNotice,
   newDayTurn,
+  persistableThreadMessages,
   readCoachThread,
-  writeCoachThread,
+  rowsToChatMessages,
+  rowsToTrainerTurns,
 } from "@/lib/coachThread";
 import { today } from "@/lib/dates";
 import { createId } from "@/lib/id";
 import { NEGOTIATE } from "@/lib/negotiate";
 import { hasCheckedInOn } from "@/lib/streaks";
+import { loadFuelPrompt } from "@/lib/fuel/summary";
+import { readSleepCheck } from "@/lib/sleepCheck";
 import {
   buildTrainerContext,
   completeCheckIn,
@@ -29,11 +35,18 @@ import {
   TrainerError,
 } from "@/services/ai";
 import { rememberLoggedSession } from "@/services/ai/loggedTurn";
-import type { TrainerRequest, TrainerResponse, TrainerTurn } from "@/services/ai/types";
+import {
+  describeTodayPlan,
+  groundTrainerReply,
+} from "@/services/ai/todayPlan";
+import type { TrainerContext, TrainerRequest, TrainerResponse, TrainerTurn } from "@/services/ai/types";
 import { hasTrainingProposal } from "@/services/ai/types";
 import {
+  clearChatHistory,
   createWorkout,
+  fetchChatHistory,
   fetchRecentWorkouts,
+  saveMessage,
   type FatigueSnapshot,
 } from "@/services/database";
 import {
@@ -41,8 +54,10 @@ import {
   SESSION_HISTORY_LIMIT,
   type LoggedSession,
 } from "@/services/sessionLog";
+import type { WorkoutDraft } from "@/services/backendTypes";
 import type { ChatController, ChatMessage } from "@/types/chat";
-import type { UserProfile, WorkoutWithExercises } from "@/types/database";
+import type { CoachMessage, UserProfile, WorkoutWithExercises } from "@/types/database";
+import type { ProtocolDay } from "@/services/aiCoach";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 
 export type CheckInHandlers = {
@@ -63,6 +78,8 @@ export function useCheckInChat(
   sessionPending = false,
   targetMuscles: MuscleGroup[] = [],
   boardReady = false,
+  todayWorkout: WorkoutWithExercises | null = null,
+  selectedProtocolDay = 1,
 ): ChatController {
   const { protocol } = useUserProfile();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -88,16 +105,21 @@ export function useCheckInChat(
       return;
     }
     setThreadReady(false);
-    void readCoachThread(profile.id).then((stored) => {
+    void loadPersistedHistory(profile.id).then((rows) => {
       if (cancelled) return;
-      if (stored && stored.messages.length > 0) {
-        const rolled = stored.date !== today();
-        setMessages(rolled ? [...stored.messages, newDayNotice()] : stored.messages);
-        history.current = rolled
-          ? [...stored.history, newDayTurn()].slice(-COACH_HISTORY_MAX)
-          : stored.history;
+      if (rows.length > 0) {
+        const rolled = chatHistoryRolledOver(rows);
+        setMessages(
+          rolled
+            ? [...rowsToChatMessages(rows), newDayNotice()]
+            : rowsToChatMessages(rows),
+        );
+        history.current = (
+          rolled
+            ? [...rowsToTrainerTurns(rows), newDayTurn()]
+            : rowsToTrainerTurns(rows)
+        ).slice(-COACH_HISTORY_MAX);
         opened.current = true;
-        setQuickReplies(stored.quickReplies);
         setIsThinking(false);
       }
       setThreadReady(true);
@@ -107,39 +129,50 @@ export function useCheckInChat(
     };
   }, [profile?.id, threadKey]);
 
-  useEffect(() => {
-    if (!profile || !threadReady) return;
-    void writeCoachThread(profile.id, {
-      messages,
-      history: history.current,
-      quickReplies,
-    });
-  }, [profile?.id, messages, quickReplies, threadReady]);
-
   const run = useCallback(
     async (userText: string | null) => {
       if (!snapshot || !profile || inflight.current) return;
       inflight.current = true;
       setIsThinking(true);
+      let context: TrainerContext | null = null;
 
       try {
         const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
+        const [fuel, night] = await Promise.all([
+          loadFuelPrompt(profile),
+          readSleepCheck(profile.id),
+        ]);
         const spoken = userText ?? null;
+        const outgoing: TrainerTurn[] = [...history.current];
+        if (spoken) {
+          outgoing.push({
+            role: "user",
+            content: withTargetContext(spoken, targetMuscles),
+          });
+        }
+        context = buildTrainerContext(
+          profile,
+          snapshot,
+          recent,
+          targetMuscles,
+          protocol,
+          fuel,
+          night,
+          selectedProtocolDay,
+        );
         const request: TrainerRequest = {
-          context: buildTrainerContext(
-            profile,
-            snapshot,
-            recent,
-            targetMuscles,
-            protocol,
-          ),
-          messages: spoken
-            ? [...history.current, { role: "user", content: withTargetContext(spoken, targetMuscles) }]
-            : [],
+          context,
+          // Full persisted thread — never just the latest bubble.
+          messages: outgoing.slice(-COACH_HISTORY_MAX),
         };
 
-        const response = await completeCheckIn(request);
-        commitTurn(spoken ? withTargetContext(spoken, targetMuscles) : null, response, setMessages, setQuickReplies, history);
+        const response = groundTrainerReply(
+          await completeCheckIn(request),
+          spoken,
+          context.today_plan,
+        );
+        commitTurn(spoken, response, setMessages, setQuickReplies, history);
+        void persistTurn(profile.id, "assistant", response.message);
       } catch (error) {
         const detail =
           error instanceof TrainerError
@@ -147,16 +180,22 @@ export function useCheckInChat(
             : error instanceof Error
               ? error.message
               : "unknown error";
+        const fallback = context ? describeTodayPlan(context.today_plan) : "";
+        const parseFail = /missing a message|did not contain JSON|non-object/i.test(
+          detail,
+        );
         setMessages((current) => [
           ...current,
-          errorNotice(`Couldn't reach trainer: ${detail}`),
+          parseFail && fallback
+            ? notice(fallback)
+            : errorNotice(`Couldn't reach trainer: ${detail}`),
         ]);
       } finally {
         inflight.current = false;
         setIsThinking(false);
       }
     },
-    [profile, protocol, snapshot, targetMuscles],
+    [profile, protocol, selectedProtocolDay, snapshot, targetMuscles],
   );
 
   useEffect(() => {
@@ -169,11 +208,25 @@ export function useCheckInChat(
         "Swap the main lift",
         "I need a rest day",
       ]);
-      setMessages([queuedOpener(snapshot, targetMuscles)]);
+      setMessages([
+        queuedOpener(snapshot, targetMuscles, todayWorkout, protocol, selectedProtocolDay),
+      ]);
       return;
     }
     void run(null);
-  }, [boardReady, profile, run, sessionPending, snapshot, targetMuscles, threadKey, threadReady]);
+  }, [
+    boardReady,
+    profile,
+    protocol,
+    run,
+    selectedProtocolDay,
+    sessionPending,
+    snapshot,
+    targetMuscles,
+    threadKey,
+    threadReady,
+    todayWorkout,
+  ]);
 
   useEffect(() => {
     if (!sessionPending || !snapshot || !opened.current) return;
@@ -181,9 +234,17 @@ export function useCheckInChat(
       if (current.length !== 1) return current;
       const [first] = current;
       if (!first || first.role !== "assistant" || first.proposal) return current;
-      return [queuedOpener(snapshot, targetMuscles)];
+      const next = queuedOpener(
+        snapshot,
+        targetMuscles,
+        todayWorkout,
+        protocol,
+        selectedProtocolDay,
+      );
+      if (first.text === next.text) return current;
+      return [next];
     });
-  }, [sessionPending, snapshot, targetMuscles]);
+  }, [protocol, selectedProtocolDay, sessionPending, snapshot, targetMuscles, todayWorkout]);
 
   useEffect(() => {
     if (!opened.current) return;
@@ -202,6 +263,7 @@ export function useCheckInChat(
     if (!trimmed || isThinking || isLogging) return;
 
     setMessages((current) => [...current, visibleUser(trimmed)]);
+    if (profile) void persistTurn(profile.id, "user", trimmed);
 
     if (
       sessionPending &&
@@ -273,8 +335,37 @@ export function useCheckInChat(
     if (isThinking || isLogging || (message.proposalState ?? "open") !== "open") {
       return;
     }
+    if (message.proposalKind === "ease") {
+      setMessages((current) =>
+        current.map((row) =>
+          row.id === message.id ? { ...row, proposalState: "replaced" as const } : row,
+        ),
+      );
+      return;
+    }
     send(NEGOTIATE.notThis);
   };
+
+  const offerEasierPlan = useCallback((draft: WorkoutDraft) => {
+    if (draft.exercises.length === 0) return;
+    const message: ChatMessage = {
+      id: createId(),
+      role: "assistant",
+      text: "Rough night. One set comes off the first lift. Same exercises, same day.",
+      createdAt: new Date().toISOString(),
+      proposal: draft,
+      proposalState: "open",
+      proposalKind: "ease",
+    };
+    setMessages((current) => [
+      ...current.map((row) =>
+        row.proposal && (row.proposalState ?? "open") === "open"
+          ? { ...row, proposalState: "replaced" as const }
+          : row,
+      ),
+      message,
+    ]);
+  }, []);
 
   const noteLogged: ChatController["noteLogged"] = (result) => {
     history.current = rememberLoggedSession(history.current, result);
@@ -309,7 +400,12 @@ export function useCheckInChat(
     setIsThinking(true);
     setIsLogging(false);
     void (async () => {
-      if (userId) await clearCoachThread(userId);
+      if (userId) {
+        await Promise.all([
+          clearChatHistory(userId).catch(() => undefined),
+          clearCoachThread(userId),
+        ]);
+      }
       setThreadKey((current) => current + 1);
     })();
   };
@@ -322,6 +418,7 @@ export function useCheckInChat(
     send,
     acceptProposal,
     declineProposal,
+    offerEasierPlan,
     noteLogged,
     resetThread,
     sessionPending,
@@ -337,14 +434,11 @@ function commitTurn(
   setQuickReplies: Dispatch<SetStateAction<string[]>>,
   history: MutableRefObject<TrainerTurn[]>,
 ) {
-  const assistantJson = JSON.stringify(response);
-  history.current = userText
-    ? [
-        ...history.current,
-        { role: "user" as const, content: userText },
-        { role: "assistant" as const, content: assistantJson },
-      ].slice(-COACH_HISTORY_MAX)
-    : [{ role: "assistant" as const, content: assistantJson }];
+  const assistantText = response.message;
+  const next: TrainerTurn[] = [];
+  if (userText) next.push({ role: "user", content: userText });
+  next.push({ role: "assistant", content: assistantText });
+  history.current = [...history.current, ...next].slice(-COACH_HISTORY_MAX);
 
   setQuickReplies(response.quick_replies);
   setMessages((current) => [...current, visibleAssistant(response)]);
@@ -381,6 +475,9 @@ function queuedNotice(replacing: boolean): ChatMessage {
 function queuedOpener(
   snapshot: FatigueSnapshot,
   targets: MuscleGroup[],
+  workout: WorkoutWithExercises | null,
+  protocol: { split: ProtocolDay[] } | null,
+  selectedDay: number,
 ): ChatMessage {
   const hot = snapshot.heated
     .slice(0, 2)
@@ -391,11 +488,27 @@ function queuedOpener(
   const heat = hot.length
     ? `${joinAnd(hot)} ${hot.length > 1 ? "are" : "is"} still red.`
     : "You're looking recovered.";
-  const plan = asked.length
-    ? ` You asked for ${joinAnd(asked)} — they're queued, cooked groups stay off.`
-    : " Legs and core are already queued so you can train around the heat.";
+  const day = protocol?.split.find((entry) => entry.day === selectedDay) ?? null;
+  const title = day ? `Day ${day.day} ${day.title}` : null;
+  const lifts = (workout?.exercises ?? [])
+    .map((exercise) => exercise.exercise_name)
+    .filter(Boolean)
+    .slice(0, 6);
+  let plan: string;
+  if (lifts.length > 0) {
+    const listed = joinAnd(lifts);
+    plan = title ? ` ${title} is on Today: ${listed}.` : ` ${listed} is on Today.`;
+  } else if (title) {
+    plan = ` ${title} is the plan on Today.`;
+  } else if (asked.length > 0) {
+    plan = ` You asked for ${joinAnd(asked)}.`;
+  } else {
+    plan = " Today's session is on the Today tab.";
+  }
+  const pins =
+    asked.length > 0 && lifts.length > 0 ? ` You pinned ${joinAnd(asked)}.` : "";
   return notice(
-    `${heat}${plan} Finish on Today when you're done — that's the Flex Card.`,
+    `${heat}${plan}${pins} Finish on Today when you're done — that's the Flex Card.`,
   );
 }
 
@@ -459,4 +572,55 @@ function loggedNotice(result: LoggedSession): ChatMessage {
       : `Logged. ${day} was already counted today.`;
 
   return notice(text);
+}
+
+async function loadPersistedHistory(userId: string): Promise<CoachMessage[]> {
+  try {
+    const rows = await fetchChatHistory(userId, COACH_MESSAGES_MAX);
+    if (rows.length > 0) return rows;
+  } catch {
+    // `messages` missing until 0004 is applied — use the local thread.
+  }
+
+  const stored = await readCoachThread(userId);
+  if (!stored || stored.messages.length === 0) return [];
+
+  const persistable = persistableThreadMessages(stored.messages);
+  for (const message of persistable) {
+    try {
+      await saveMessage(userId, message.role, message.text);
+    } catch {
+      break;
+    }
+  }
+
+  try {
+    const migrated = await fetchChatHistory(userId, COACH_MESSAGES_MAX);
+    if (migrated.length > 0) {
+      await clearCoachThread(userId);
+      return migrated;
+    }
+  } catch {
+    // Keep serving the local thread until the table exists.
+  }
+
+  return persistable.map((message) => ({
+    id: message.id,
+    user_id: userId,
+    role: message.role,
+    content: message.text,
+    created_at: message.createdAt,
+  }));
+}
+
+async function persistTurn(
+  userId: string,
+  role: CoachMessage["role"],
+  content: string,
+): Promise<void> {
+  try {
+    await saveMessage(userId, role, content);
+  } catch {
+    // The bubble is already on screen; persistence retries on the next turn.
+  }
 }

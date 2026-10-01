@@ -9,13 +9,17 @@ import { BIOLOGICAL_SEXES, type BiologicalSex } from "@/types/database";
 export function SexSelectCards({
   value,
   onChange,
+  locked = false,
 }: {
   value: BiologicalSex | null;
   onChange: (sex: BiologicalSex) => void;
+  /** Set once the account already has a sex. The card stays visible and does not write. */
+  locked?: boolean;
 }) {
+  const options = locked && value ? [value] : [...BIOLOGICAL_SEXES];
   return (
     <View style={styles.stack} accessibilityRole="radiogroup">
-      {BIOLOGICAL_SEXES.map((option) => {
+      {options.map((option) => {
         const selected = value === option;
         const iconColor = option === "female" ? ONBOARD.steel : ONBOARD.orange;
         return (
@@ -25,7 +29,10 @@ export function SexSelectCards({
             accent="orange"
             accessibilityRole="radio"
             accessibilityLabel={sexLabel(option)}
-            onPress={() => onChange(option)}
+            onPress={() => {
+              if (locked) return;
+              onChange(option);
+            }}
           >
             <View style={styles.row}>
               <View

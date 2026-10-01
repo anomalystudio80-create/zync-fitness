@@ -42,19 +42,26 @@ export function activeProtocolDay(
   return protocol.split[completedTrainingCount(recent, onDate) % 3];
 }
 
-export function protocolDayMuscles(day: ProtocolDay): string {
-  const labels = normalizeMuscleGroups(
+export function protocolDayMuscleGroups(day: ProtocolDay): MuscleGroup[] {
+  return normalizeMuscleGroups(
     day.exercises.flatMap((exercise) => exercise.target_muscles),
-  ).map((muscle) => muscleLabel(muscle));
+  );
+}
+
+export function protocolDayMuscles(day: ProtocolDay): string {
+  const labels = protocolDayMuscleGroups(day).map((muscle) => muscleLabel(muscle));
   if (labels.length > 0) return labels.join(" · ");
   return day.focus;
 }
 
-export function protocolToWorkoutDraft(day: ProtocolDay): WorkoutDraft {
+export function protocolToWorkoutDraft(
+  day: ProtocolDay,
+  date: DateString = today(),
+): WorkoutDraft {
   return {
     type: "Workout",
     status: "Pending",
-    date: today(),
+    date,
     exercises: day.exercises.map((exercise) => ({
       exercise_name: exercise.name,
       sets: exercise.sets,
@@ -72,6 +79,23 @@ function fingerprint(names: readonly string[]): string {
     .join("|");
 }
 
+/** Protocol split day whose lifts match this workout, if any. */
+export function matchingProtocolDay(
+  workout: WorkoutWithExercises,
+  protocol: TrainingProtocol,
+): ProtocolDay | null {
+  if (workout.type !== "Workout") return null;
+  const pendingFp = fingerprint(
+    workout.exercises.map((exercise) => exercise.exercise_name),
+  );
+  if (!pendingFp) return null;
+  return (
+    protocol.split.find(
+      (day) => fingerprint(day.exercises.map((exercise) => exercise.name)) === pendingFp,
+    ) ?? null
+  );
+}
+
 /** True when the pending plan is an unmodified older protocol day. */
 export function pendingMatchesOlderProtocolDay(
   workout: WorkoutWithExercises,
@@ -79,16 +103,8 @@ export function pendingMatchesOlderProtocolDay(
   activeDay: ProtocolDay,
 ): boolean {
   if (workout.status !== "Pending" || workout.type !== "Workout") return false;
-  const pendingFp = fingerprint(
-    workout.exercises.map((exercise) => exercise.exercise_name),
-  );
-  const activeFp = fingerprint(activeDay.exercises.map((exercise) => exercise.name));
-  if (!pendingFp || pendingFp === activeFp) return false;
-  return protocol.split.some(
-    (day) =>
-      day.day !== activeDay.day &&
-      fingerprint(day.exercises.map((exercise) => exercise.name)) === pendingFp,
-  );
+  const match = matchingProtocolDay(workout, protocol);
+  return Boolean(match && match.day !== activeDay.day);
 }
 
 /**
@@ -98,10 +114,11 @@ export function retargetProtocolDraft(
   day: ProtocolDay,
   targets: MuscleGroup[],
   avoid: MuscleGroup[],
+  date: DateString = today(),
 ): WorkoutDraft {
   const avoidSet = new Set(avoid);
   const safeTargets = targets.filter((muscle) => !avoidSet.has(muscle));
-  const base = protocolToWorkoutDraft(day);
+  const base = protocolToWorkoutDraft(day, date);
   const kept = base.exercises.filter(
     (exercise) => !exercise.target_muscles.some((muscle) => avoidSet.has(muscle)),
   );
@@ -124,7 +141,7 @@ export function retargetProtocolDraft(
   const exercises = [...extras, ...kept].slice(0, 5);
   return {
     ...base,
-    date: today(),
+    date,
     exercises: exercises.length > 0 ? exercises : base.exercises.slice(0, 5),
   };
 }

@@ -6,6 +6,8 @@ import { normalizeMuscleGroups } from "@/lib/muscles";
 import { hydrateProfile } from "@/lib/profilePrefs";
 import type {
   Backend,
+  FuelEntryDraft,
+  FuelTargetDraft,
   MuscleStatePatch,
   ProfileDraft,
   Session,
@@ -20,6 +22,10 @@ import type {
   Workout,
   WorkoutExercise,
   WorkoutWithExercises,
+  CoachMessage,
+  FuelEntry,
+  FuelTarget,
+  SleepNight,
 } from "@/types/database";
 
 function toSession(session: AuthSession | null): Session | null {
@@ -105,21 +111,13 @@ class SupabaseBackend implements Backend {
   }
 
   async saveProfile(userId: string, draft: ProfileDraft): Promise<UserProfile> {
-    // biological_sex is not on the live users table yet — keep it on the
-    // returned row so the client store can persist it in local prefs.
-    const { biological_sex, ...safeDraft } = draft;
     const { data, error } = await getSupabase()
       .from("users")
-      .upsert({ id: userId, ...safeDraft }, { onConflict: "id" })
+      .upsert({ id: userId, ...draft }, { onConflict: "id" })
       .select("*")
       .single();
 
-    const saved = hydrateProfile(unwrap(data, error, "Failed to save profile"));
-    return {
-      ...saved,
-      biological_sex:
-        biological_sex !== undefined ? biological_sex : saved.biological_sex,
-    };
+    return hydrateProfile(unwrap(data, error, "Failed to save profile"));
   }
 
   // --- muscle states --------------------------------------------------------
@@ -354,6 +352,190 @@ class SupabaseBackend implements Backend {
       last_streak_date: result.last_streak_date,
       incremented: before?.last_streak_date !== date,
     };
+  }
+
+  // --- coach thread ---------------------------------------------------------
+
+  async fetchChatHistory(
+    userId: string,
+    limit = 80,
+  ): Promise<CoachMessage[]> {
+    const { data, error } = await getSupabase()
+      .from("messages")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    const rows = unwrap(data, error, "Failed to load chat history");
+    return [...rows].reverse();
+  }
+
+  async saveMessage(
+    userId: string,
+    role: CoachMessage["role"],
+    content: string,
+  ): Promise<CoachMessage> {
+    const trimmed = content.trim();
+    if (!trimmed) {
+      throw new Error("Cannot save an empty coach message");
+    }
+
+    const { data, error } = await getSupabase()
+      .from("messages")
+      .insert({
+        user_id: userId,
+        role,
+        content: trimmed,
+      })
+      .select("*")
+      .single();
+
+    return unwrap(data, error, "Failed to save message");
+  }
+
+  async clearChatHistory(userId: string): Promise<void> {
+    const { error } = await getSupabase()
+      .from("messages")
+      .delete()
+      .eq("user_id", userId);
+
+    if (error) throw new Error(`Failed to clear chat history: ${error.message}`);
+  }
+
+  // --- fuel -----------------------------------------------------------------
+
+  async getFuelTarget(userId: string): Promise<FuelTarget | null> {
+    const { data, error } = await getSupabase()
+      .from("fuel_targets")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to load fuel target: ${error.message}`);
+    return data;
+  }
+
+  async saveFuelTarget(
+    userId: string,
+    draft: FuelTargetDraft,
+  ): Promise<FuelTarget> {
+    const { data, error } = await getSupabase()
+      .from("fuel_targets")
+      .upsert(
+        {
+          user_id: userId,
+          calories: draft.calories,
+          protein_g: draft.protein_g,
+          carbs_g: draft.carbs_g,
+          fat_g: draft.fat_g,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      )
+      .select("*")
+      .single();
+
+    return unwrap(data, error, "Failed to save fuel target");
+  }
+
+  async getFuelEntries(userId: string, date: DateString): Promise<FuelEntry[]> {
+    const { data, error } = await getSupabase()
+      .from("fuel_entries")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("date", date)
+      .order("created_at", { ascending: true });
+
+    return unwrap(data, error, "Failed to load fuel log");
+  }
+
+  async getFuelEntriesInRange(
+    userId: string,
+    from: DateString,
+    to: DateString,
+  ): Promise<FuelEntry[]> {
+    const { data, error } = await getSupabase()
+      .from("fuel_entries")
+      .select("*")
+      .eq("user_id", userId)
+      .gte("date", from)
+      .lte("date", to)
+      .order("date", { ascending: true })
+      .order("created_at", { ascending: true });
+
+    return unwrap(data, error, "Failed to load fuel range");
+  }
+
+  async addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry> {
+    const { data, error } = await getSupabase()
+      .from("fuel_entries")
+      .insert({
+        user_id: userId,
+        date: draft.date,
+        slot: draft.slot,
+        name: draft.name.trim(),
+        calories: Math.max(0, Math.round(draft.calories)),
+        protein_g: Math.max(0, Math.round(draft.protein_g)),
+        carbs_g: Math.max(0, Math.round(draft.carbs_g)),
+        fat_g: Math.max(0, Math.round(draft.fat_g)),
+        grams: draft.grams ?? null,
+        source: draft.source ?? "text",
+      })
+      .select("*")
+      .single();
+
+    return unwrap(data, error, "Failed to log food");
+  }
+
+  async deleteFuelEntry(entryId: string): Promise<void> {
+    const { error } = await getSupabase()
+      .from("fuel_entries")
+      .delete()
+      .eq("id", entryId);
+
+    if (error) throw new Error(`Failed to remove food: ${error.message}`);
+  }
+
+  async getSleepCheck(userId: string, date: DateString): Promise<SleepNight | null> {
+    const { data, error } = await getSupabase()
+      .from("sleep_checks")
+      .select("night")
+      .eq("user_id", userId)
+      .eq("date", date)
+      .maybeSingle();
+
+    if (error) throw new Error(`Failed to load sleep check: ${error.message}`);
+    const night = data?.night;
+    if (night === "well" || night === "ok" || night === "rough") return night;
+    return null;
+  }
+
+  async saveSleepCheck(
+    userId: string,
+    date: DateString,
+    night: SleepNight,
+  ): Promise<void> {
+    const { error } = await getSupabase().from("sleep_checks").upsert(
+      {
+        user_id: userId,
+        date,
+        night,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,date" },
+    );
+
+    if (error) throw new Error(`Failed to save sleep check: ${error.message}`);
+  }
+
+  async clearSleepChecks(userId: string): Promise<void> {
+    const { error } = await getSupabase()
+      .from("sleep_checks")
+      .delete()
+      .eq("user_id", userId);
+
+    if (error) throw new Error(`Failed to clear sleep checks: ${error.message}`);
   }
 }
 

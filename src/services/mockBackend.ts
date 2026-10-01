@@ -12,6 +12,8 @@ import {
 } from "@/lib/profilePrefs";
 import type {
   Backend,
+  FuelEntryDraft,
+  FuelTargetDraft,
   MuscleStatePatch,
   ProfileDraft,
   Session,
@@ -25,6 +27,11 @@ import type {
   Workout,
   WorkoutExercise,
   WorkoutWithExercises,
+  CoachMessage,
+  FuelEntry,
+  FuelTarget,
+  SleepCheck,
+  SleepNight,
 } from "@/types/database";
 
 const STORAGE_KEY = "kinetic.mock.db.v2";
@@ -38,6 +45,10 @@ type MockDb = {
   muscle_states: MuscleState[];
   workouts: Workout[];
   workout_exercises: WorkoutExercise[];
+  messages: CoachMessage[];
+  fuel_targets: FuelTarget[];
+  fuel_entries: FuelEntry[];
+  sleep_checks: SleepCheck[];
 };
 
 function createId(): string {
@@ -234,6 +245,10 @@ function buildSeed(): MockDb {
     muscle_states: muscleStates,
     workouts,
     workout_exercises: exercises,
+    messages: [],
+    fuel_targets: [],
+    fuel_entries: [],
+    sleep_checks: [],
   };
 }
 
@@ -279,6 +294,10 @@ class MockBackend implements Backend {
       muscle_states: db.muscle_states ?? [],
       workouts: db.workouts ?? [],
       workout_exercises: db.workout_exercises ?? [],
+      messages: db.messages ?? [],
+      fuel_targets: db.fuel_targets ?? [],
+      fuel_entries: db.fuel_entries ?? [],
+      sleep_checks: db.sleep_checks ?? [],
     };
   }
 
@@ -625,6 +644,174 @@ class MockBackend implements Backend {
       last_streak_date: date,
       incremented: true,
     };
+  }
+
+  // --- coach thread ---------------------------------------------------------
+
+  async fetchChatHistory(
+    userId: string,
+    limit = 80,
+  ): Promise<CoachMessage[]> {
+    const db = await this.load();
+    return db.messages
+      .filter((message) => message.user_id === userId)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .slice(-limit)
+      .map((message) => ({ ...message }));
+  }
+
+  async saveMessage(
+    userId: string,
+    role: CoachMessage["role"],
+    content: string,
+  ): Promise<CoachMessage> {
+    const trimmed = content.trim();
+    if (!trimmed) throw new Error("Cannot save an empty coach message");
+
+    const db = await this.load();
+    const message: CoachMessage = {
+      id: createId(),
+      user_id: userId,
+      role,
+      content: trimmed,
+      created_at: new Date().toISOString(),
+    };
+    db.messages.push(message);
+    await this.persist();
+    return { ...message };
+  }
+
+  async clearChatHistory(userId: string): Promise<void> {
+    const db = await this.load();
+    db.messages = db.messages.filter((message) => message.user_id !== userId);
+    await this.persist();
+  }
+
+  // --- fuel -----------------------------------------------------------------
+
+  async getFuelTarget(userId: string): Promise<FuelTarget | null> {
+    const db = await this.load();
+    const row = db.fuel_targets.find((target) => target.user_id === userId);
+    return row ? { ...row } : null;
+  }
+
+  async saveFuelTarget(
+    userId: string,
+    draft: FuelTargetDraft,
+  ): Promise<FuelTarget> {
+    const db = await this.load();
+    const existing = db.fuel_targets.find((target) => target.user_id === userId);
+    if (existing) {
+      existing.calories = draft.calories;
+      existing.protein_g = draft.protein_g;
+      existing.carbs_g = draft.carbs_g;
+      existing.fat_g = draft.fat_g;
+      existing.updated_at = new Date().toISOString();
+      await this.persist();
+      return { ...existing };
+    }
+    const created: FuelTarget = {
+      user_id: userId,
+      calories: draft.calories,
+      protein_g: draft.protein_g,
+      carbs_g: draft.carbs_g,
+      fat_g: draft.fat_g,
+      updated_at: new Date().toISOString(),
+    };
+    db.fuel_targets.push(created);
+    await this.persist();
+    return { ...created };
+  }
+
+  async getFuelEntries(userId: string, date: DateString): Promise<FuelEntry[]> {
+    const db = await this.load();
+    return db.fuel_entries
+      .filter((entry) => entry.user_id === userId && entry.date === date)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((entry) => ({ ...entry }));
+  }
+
+  async getFuelEntriesInRange(
+    userId: string,
+    from: DateString,
+    to: DateString,
+  ): Promise<FuelEntry[]> {
+    const db = await this.load();
+    return db.fuel_entries
+      .filter(
+        (entry) =>
+          entry.user_id === userId && entry.date >= from && entry.date <= to,
+      )
+      .sort((a, b) =>
+        a.date === b.date
+          ? a.created_at.localeCompare(b.created_at)
+          : a.date.localeCompare(b.date),
+      )
+      .map((entry) => ({ ...entry }));
+  }
+
+  async addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry> {
+    const db = await this.load();
+    const entry: FuelEntry = {
+      id: createId(),
+      user_id: userId,
+      date: draft.date,
+      slot: draft.slot,
+      name: draft.name.trim(),
+      calories: Math.max(0, Math.round(draft.calories)),
+      protein_g: Math.max(0, Math.round(draft.protein_g)),
+      carbs_g: Math.max(0, Math.round(draft.carbs_g)),
+      fat_g: Math.max(0, Math.round(draft.fat_g)),
+      grams: draft.grams ?? null,
+      source: draft.source ?? "text",
+      created_at: new Date().toISOString(),
+    };
+    db.fuel_entries.push(entry);
+    await this.persist();
+    return { ...entry };
+  }
+
+  async deleteFuelEntry(entryId: string): Promise<void> {
+    const db = await this.load();
+    db.fuel_entries = db.fuel_entries.filter((entry) => entry.id !== entryId);
+    await this.persist();
+  }
+
+  async getSleepCheck(userId: string, date: DateString): Promise<SleepNight | null> {
+    const db = await this.load();
+    const row = db.sleep_checks.find(
+      (check) => check.user_id === userId && check.date === date,
+    );
+    return row?.night ?? null;
+  }
+
+  async saveSleepCheck(
+    userId: string,
+    date: DateString,
+    night: SleepNight,
+  ): Promise<void> {
+    const db = await this.load();
+    const existing = db.sleep_checks.find(
+      (check) => check.user_id === userId && check.date === date,
+    );
+    if (existing) {
+      existing.night = night;
+      existing.updated_at = new Date().toISOString();
+    } else {
+      db.sleep_checks.push({
+        user_id: userId,
+        date,
+        night,
+        updated_at: new Date().toISOString(),
+      });
+    }
+    await this.persist();
+  }
+
+  async clearSleepChecks(userId: string): Promise<void> {
+    const db = await this.load();
+    db.sleep_checks = db.sleep_checks.filter((check) => check.user_id !== userId);
+    await this.persist();
   }
 
   /** Wipe persisted demo rows, then restore the seeded heatmap / streak / history. */

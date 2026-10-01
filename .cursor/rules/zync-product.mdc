@@ -1,0 +1,44 @@
+---
+description: Zync product ground truth for every session
+alwaysApply: true
+---
+
+# Zync product
+
+Zync is an Expo SDK 57 fitness app: a 3-day protocol, a muscle heatmap, smart streaks (workout and active recovery both count), and a Coach thread stored in `public.messages`.
+
+## Today
+
+- Readiness chip = `100 - mean fatigue` across 12 groups. 100 means nothing is still sore, not peak fitness. A user with no completed sessions and ~0 fatigue is **Baseline**.
+- Tapping the chip opens `ReadinessSheet`: CLEAR / TRAIN AROUND / HOLD / BASELINE, plus Load / Wait / Avoid. A three-tap sleep check (Well / Okay / Rough) lives in that sheet for the local day. Rough pulls Clear or Baseline down to Train around. Okay keeps the plan and softens the headline. Well leaves the muscle verdict alone. Never increment the streak from that sheet. The tap is cached on device and stored in `sleep_checks` for that date. Rough plus a pending, unstarted session can offer Ease today's plan: one set off the first lift, confirmed on a proposal card. The sleep tap itself does not rewrite the session.
+- Protocol muscles paint Steel. Recovering is orange. Cooked is ember. Fatigue wins over a target pin.
+- Protocol day selection sticks. Do not auto-replace a pending plan that is a different split day.
+- Equipment is part of protocol generation. Full gym may use barbells. Dumbbells without a full gym, or bodyweight alone, must not be handed a barbell plan. Changing the equipment list rebuilds the 3-day protocol the same way experience does. Body weight changes Fuel targets, not the lifts.
+- Coach quotes the session Today is showing. "What's today's plan" and "what did I do" use that saved list. A proposal card appears only when the athlete asks to swap or replace it. The opener names that session.
+- Biological sex is chosen while creating the account. Profile shows the label. Later profile saves omit `biological_sex`. The bio gate still asks when the field is empty.
+
+## Fuel
+
+- Fifth tab, between Progress and Profile. Fitia-light: text log, four meal slots, Mifflin–St Jeor targets from profile. No photo, voice, or barcode in v1.
+- A missing `fuel_targets` row means the app computes the target. A saved row is custom and must not be overwritten when profile math changes.
+- Pre-workout and post-workout cards read the pending session, logged session, and readiness verdict. Logging those slots hides the card. Finish does not auto-insert food.
+- Coach gets today's fuel totals and the logged food names only after something is logged. A light meal does not rewrite the session.
+
+## Tokens and stack
+
+Obsidian `#12131A`, surface `#1C1E26`, line `#2C2E3A`, ember `#FF453A`, steel `#0A84FF`, orange `#FF5C00`, ink `#FFFFFF`, ghost `#8F9BB3`. No green. NativeWind + Clash Display / Satoshi. Read https://docs.expo.dev/versions/v57.0.0/ before writing Expo code.
+
+## Migrations the user must apply
+
+- `0003` biological sex
+- `0004` coach messages
+- `0005` fuel targets and entries
+- `0006` sleep checks
+
+## Legal
+
+- Privacy and Terms live in the app at `/privacy` and `/terms`, linked from account creation and Profile. Zync is a training log, not medical advice. Readiness is soreness, and food targets are estimates. No cookie banner, analytics SDK, or refund policy until the app has those.
+
+## Still deferred
+
+Lift rotation, extra content under the body map, App Store submission.

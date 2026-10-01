@@ -8,6 +8,7 @@ import {
   heatedMuscles,
 } from "@/services/ai/context";
 import { parseTrainerResponse } from "@/services/ai/schema";
+import { describeTodayPlan, quoteWhatTheyDid } from "@/services/ai/todayPlan";
 import type {
   TrainerContext,
   TrainerExercise,
@@ -96,10 +97,38 @@ function compose(context: TrainerContext, intent: Intent): TrainerResponse {
 
   if (context.today_status === "Completed" || context.today_status === "Skipped") {
     return {
-      message: restAfterLogMessage(context),
+      message:
+        context.today_plan.status === "Completed"
+          ? quoteWhatTheyDid(context.today_plan)
+          : restAfterLogMessage(context),
       type: "Workout",
       exercises: [],
       quick_replies: ["How did that session look?", "What's sore?", "What's tomorrow's focus?"],
+    };
+  }
+
+  if (
+    context.today_plan.exercises.length > 0 &&
+    !intent.swap &&
+    !intent.wantsRest &&
+    !intent.tooHard
+  ) {
+    const queued = context.today_status === "Pending";
+    return {
+      message: describeTodayPlan(context.today_plan),
+      type: context.today_plan.type === "Active Recovery" ? "Active Recovery" : "Workout",
+      exercises: queued
+        ? []
+        : context.today_plan.exercises.slice(0, 5).map((exercise) => ({
+            exercise_name: exercise.exercise_name,
+            sets: exercise.sets,
+            reps: exercise.reps,
+            time_minutes: exercise.time_minutes,
+            target_muscles: exercise.target_muscles,
+          })),
+      quick_replies: queued
+        ? ["Looks good, let's go", "Swap the main lift", "I need a rest day"]
+        : repliesFor(hot, intent),
     };
   }
 

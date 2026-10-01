@@ -1,5 +1,6 @@
 import { normalizeMuscleGroups } from "@/lib/muscles";
 import { getSupabase, isSupabaseConfigured } from "@/services/supabase";
+import type { Equipment } from "@/types/database";
 
 export const BIOLOGICAL_SEXES = ["male", "female"] as const;
 export type BiologicalSex = (typeof BIOLOGICAL_SEXES)[number];
@@ -66,12 +67,16 @@ type ZyncAiAction = "generateProtocol" | "generateInsight";
  */
 export async function generateTrainingProtocol(
   userProfile: BioProfile,
+  equipment: Equipment[] = [],
 ): Promise<TrainingProtocol> {
   try {
-    const payload = await invokeZyncAi("generateProtocol", userProfile);
+    const payload = await invokeZyncAi("generateProtocol", {
+      profile: userProfile,
+      equipment,
+    });
     return parseTrainingProtocol(asJsonString(payload));
   } catch {
-    return fallbackTrainingProtocol(userProfile);
+    return fallbackTrainingProtocol(userProfile, equipment);
   }
 }
 
@@ -137,7 +142,40 @@ export function summarizeProtocol(protocol: TrainingProtocol): string {
   return `${days} Recovery: ${protocol.recovery.strategy} ${protocol.recovery.restDays}`;
 }
 
-export function fallbackTrainingProtocol(userProfile: BioProfile): TrainingProtocol {
+type ProtocolGear = "gym" | "dumbbell" | "bodyweight";
+
+/** Full gym wins. Dumbbells beat a bodyweight-only list. Empty means the gym default. */
+export function protocolGear(equipment: Equipment[] | undefined): ProtocolGear {
+  if (!equipment || equipment.length === 0 || equipment.includes("full_gym")) return "gym";
+  if (equipment.includes("dumbbells")) return "dumbbell";
+  return "bodyweight";
+}
+
+const GEAR_LIFTS: Record<
+  ProtocolGear,
+  { push: [string, string, string]; pull: [string, string, string]; lower: [string, string, string] }
+> = {
+  gym: {
+    push: ["Bench press", "Overhead press", "Triceps accessory"],
+    pull: ["Row", "Pulldown or pull-up", "Biceps accessory"],
+    lower: ["Squat pattern", "Hinge pattern", "Calf work"],
+  },
+  dumbbell: {
+    push: ["Dumbbell bench press", "Dumbbell overhead press", "Dumbbell triceps extension"],
+    pull: ["Dumbbell row", "Dumbbell pullover", "Dumbbell curl"],
+    lower: ["Goblet squat", "Dumbbell Romanian deadlift", "Dumbbell calf raise"],
+  },
+  bodyweight: {
+    push: ["Push-up", "Pike push-up", "Close-grip push-up"],
+    pull: ["Inverted row", "Pull-up", "Chin-up"],
+    lower: ["Bodyweight squat", "Single-leg hip hinge", "Calf raise"],
+  },
+};
+
+export function fallbackTrainingProtocol(
+  userProfile: BioProfile,
+  equipment: Equipment[] = [],
+): TrainingProtocol {
   const range =
     userProfile.primaryGoal === "Strength"
       ? "3-6"
@@ -145,6 +183,7 @@ export function fallbackTrainingProtocol(userProfile: BioProfile): TrainingProto
         ? "12-18"
         : "8-12";
   const sets = userProfile.fitnessLevel === "beginner" ? 3 : 4;
+  const lifts = GEAR_LIFTS[protocolGear(equipment)];
 
   return {
     split: [
@@ -155,19 +194,19 @@ export function fallbackTrainingProtocol(userProfile: BioProfile): TrainingProto
         repRange: range,
         exercises: [
           {
-            name: "Bench press",
+            name: lifts.push[0],
             sets,
             reps: range,
             target_muscles: ["chest", "triceps", "shoulders"],
           },
           {
-            name: "Overhead press",
+            name: lifts.push[1],
             sets,
             reps: range,
             target_muscles: ["shoulders", "triceps"],
           },
           {
-            name: "Triceps accessory",
+            name: lifts.push[2],
             sets: 3,
             reps: range,
             target_muscles: ["triceps"],
@@ -181,19 +220,19 @@ export function fallbackTrainingProtocol(userProfile: BioProfile): TrainingProto
         repRange: range,
         exercises: [
           {
-            name: "Row",
+            name: lifts.pull[0],
             sets,
             reps: range,
             target_muscles: ["back", "lats", "biceps"],
           },
           {
-            name: "Pulldown or pull-up",
+            name: lifts.pull[1],
             sets,
             reps: range,
             target_muscles: ["lats", "biceps"],
           },
           {
-            name: "Biceps accessory",
+            name: lifts.pull[2],
             sets: 3,
             reps: range,
             target_muscles: ["biceps"],
@@ -207,19 +246,19 @@ export function fallbackTrainingProtocol(userProfile: BioProfile): TrainingProto
         repRange: range,
         exercises: [
           {
-            name: "Squat pattern",
+            name: lifts.lower[0],
             sets,
             reps: range,
             target_muscles: ["quads", "glutes", "core"],
           },
           {
-            name: "Hinge pattern",
+            name: lifts.lower[1],
             sets,
             reps: range,
             target_muscles: ["hamstrings", "glutes"],
           },
           {
-            name: "Calf work",
+            name: lifts.lower[2],
             sets: 3,
             reps: range,
             target_muscles: ["calves"],

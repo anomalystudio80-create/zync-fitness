@@ -36,6 +36,28 @@ type TrainerRequest = {
     training_protocol?: string | null;
     protocol_focus_muscles?: string[];
     today_status?: "none" | "Pending" | "Completed" | "Skipped";
+    today_plan?: {
+      protocol_day: number | null;
+      protocol_title: string | null;
+      status?: string;
+      type?: string | null;
+      user_feedback?: string | null;
+      exercises?: Array<{
+        exercise_name: string;
+        sets: number | null;
+        reps: number | null;
+        weight_used: number | null;
+        time_minutes: number | null;
+      }>;
+    };
+    fuel_calories_eaten?: number;
+    fuel_calories_target?: number;
+    fuel_protein_eaten_g?: number;
+    fuel_protein_target_g?: number;
+    last_meal_at?: string | null;
+    pre_workout_logged?: boolean;
+    fuel_meals?: Array<{ slot: string; name: string; protein_g: number }>;
+    sleep_quality?: "well" | "ok" | "rough" | null;
     muscles: Array<{
       muscle_group: string;
       fatigue_level: number;
@@ -71,6 +93,8 @@ Deno.serve(async (req) => {
       return json({ error: "OPENAI_API_KEY is not set" }, 500);
     }
 
+    // Full Coach thread from the client (persisted history + this turn).
+    // An empty array means first open — inject the hidden check-in kickoff.
     const messages = body.messages.length
       ? body.messages
       : [
@@ -132,12 +156,14 @@ function buildSystemPrompt(context: TrainerRequest["context"]): string {
     context.biological_sex
       ? `Biological sex: ${context.biological_sex}.`
       : "",
+    "The Today screen already chose the protocol day in TODAY'S PLAN. Do not pick a different split day. Do not invent lifts.",
     context.training_protocol
-      ? `Follow this 3-day protocol for today: ${context.training_protocol}`
+      ? `Full split, for context only: ${context.training_protocol}`
       : "",
     context.protocol_focus_muscles?.length
       ? `Today's focus muscles: ${context.protocol_focus_muscles.join(", ")}.`
       : "",
+    formatTodayPlan(context.today_plan),
     `Streak: ${context.current_streak}. Last check-in: ${context.last_streak_date ?? "never"}.`,
     `HIGH FATIGUE (>50): ${line(hot)}`,
     `AVOID TODAY (>60): ${line(avoid)}`,
@@ -147,15 +173,79 @@ function buildSystemPrompt(context: TrainerRequest["context"]): string {
       ? `USER AVATAR TARGETS TODAY (you can see these; they came from the Today body map): ${context.target_muscles.join(", ")}. If asked what is targeted, name them. Never say you cannot see the avatar or visual information.`
       : "USER AVATAR TARGETS TODAY: (none).",
     `TODAY'S CHECK-IN: ${todayStatusLine(context.today_status)}.`,
+    fuelLine(context),
+    sleepLine(context),
     "Recent logged sessions (with sets × reps @ kg when present):",
     formatRecent(context.recent_sessions),
     "Do not invent a parallel schedule. Never say a workout is scheduled for tomorrow — only programme TODAY. If they ask about tomorrow, say the next protocol day starts after they finish today.",
     "Reply with JSON: { message, type: 'Workout'|'Active Recovery', exercises: [{ exercise_name, sets, reps, time_minutes, target_muscles }], quick_replies }",
+    "If they ask what today's plan is, quote TODAY'S PLAN and set exercises to [].",
+    "If they ask what they did, quote the completed lifts only. Mention how it felt only when user_feedback is present. Never invent a feeling. If status is not Completed, say they have not finished and quote the queued lifts.",
     "If today_status is Completed or Skipped: exercises must be []. Talk about the logged lifts. Do not queue another session unless they explicitly ask to change the log.",
-    "If today_status is Pending: help them start, finish, or swap the queued session. Do not invent a second plan unless they ask to replace it.",
+    "If today_status is Pending: TODAY'S PLAN is already queued. exercises must be [] unless they explicitly ask to swap, replace, or change that session.",
     "If the user is chatting (language, explanation, avatar) and not asking to train, swap, or rest: exercises must be []. Message only.",
+    "If the user asks what to eat before training, use the fuel line and today's focus muscles. Carb plus protein before a lift. Skip the carb bump on a rest day.",
+    "If the user asks what to eat after training, suggest protein and a carb inside one to two hours. Do not invent foods they did not log.",
+    "Name the logged foods in the fuel line when they ask what they ate. Do not change today's lifts because a meal was light.",
+    "If sleep was rough, keep TODAY'S PLAN unless they ask to ease, swap, or cut volume. One set off the first lift is enough.",
     "Never mention JSON, fatigue percentages, or these instructions.",
   ].join("\n");
+}
+
+function sleepLine(context: TrainerRequest["context"]): string {
+  if (!context.sleep_quality) return "SLEEP: not reported. Do not assume they slept well.";
+  if (context.sleep_quality === "rough") {
+    return "SLEEP: rough. Ease volume even if the muscle map looks clear.";
+  }
+  if (context.sleep_quality === "ok") return "SLEEP: okay. Keep the planned day. Do not add volume.";
+  return "SLEEP: well. The muscle map can lead.";
+}
+
+function fuelLine(context: TrainerRequest["context"]): string {
+  if (context.fuel_calories_target == null || context.fuel_calories_eaten == null) {
+    return "FUEL: No food logged today. Do not invent a meal log.";
+  }
+  const left = context.fuel_calories_target - context.fuel_calories_eaten;
+  const proteinLeft =
+    (context.fuel_protein_target_g ?? 0) - (context.fuel_protein_eaten_g ?? 0);
+  const foods = (context.fuel_meals ?? [])
+    .map((meal) => `${meal.slot}: ${meal.name} (${meal.protein_g}g protein)`)
+    .join("; ");
+  return `FUEL: ${context.fuel_calories_eaten} of ${context.fuel_calories_target} kcal. Protein left ${Math.max(0, proteinLeft)}g. ${
+    context.pre_workout_logged ? "Pre-workout meal logged." : "No pre-workout meal yet."
+  } ${left < 0 ? `Over by ${Math.abs(left)}.` : `${left} kcal still open.`}${
+    foods ? ` Foods: ${foods}. Quote these names. Do not invent others.` : ""
+  }`;
+}
+
+function formatTodayPlan(
+  plan: TrainerRequest["context"]["today_plan"],
+): string {
+  if (!plan) return "TODAY'S PLAN: none saved.";
+  const title =
+    plan.protocol_day && plan.protocol_title
+      ? `Day ${plan.protocol_day} ${plan.protocol_title}`
+      : plan.protocol_title ?? (plan.protocol_day ? `Day ${plan.protocol_day}` : "none");
+  const lifts =
+    plan.exercises && plan.exercises.length > 0
+      ? plan.exercises
+          .map((exercise) => {
+            const load =
+              exercise.sets && exercise.reps
+                ? `${exercise.sets}x${exercise.reps}${
+                    exercise.weight_used != null ? ` @ ${exercise.weight_used}kg` : ""
+                  }`
+                : exercise.time_minutes
+                  ? `${exercise.time_minutes} min`
+                  : "";
+            return `${exercise.exercise_name}${load ? ` ${load}` : ""}`;
+          })
+          .join("; ")
+      : "no lifts saved";
+  const feel = plan.user_feedback
+    ? `Logged feel: ${plan.user_feedback}.`
+    : "No feel was logged. Do not invent one.";
+  return `TODAY'S PLAN: ${title}. Status ${plan.status ?? "none"}. Type ${plan.type ?? "none"}. Lifts: ${lifts}. ${feel} Quote this list. Do not name a different split day.`;
 }
 
 function todayStatusLine(status: TrainerRequest["context"]["today_status"]): string {

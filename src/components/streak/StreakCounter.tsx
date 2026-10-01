@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Body } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
@@ -11,7 +11,13 @@ import type { UserProfile } from "@/types/database";
  * Today header counter: the number plus whether today is already logged.
  * Rest days that have been checked in look the same as a finished workout.
  */
-export function StreakCounter({ profile }: { profile: UserProfile | null }) {
+export function StreakCounter({
+  profile,
+  onPress,
+}: {
+  profile: UserProfile | null;
+  onPress?: () => void;
+}) {
   const view = describeStreak(profile);
   const tint =
     view.status === "checked-in"
@@ -20,12 +26,8 @@ export function StreakCounter({ profile }: { profile: UserProfile | null }) {
         ? ZYNC.ember
         : ZYNC.ghost;
 
-  return (
-    <View
-      accessibilityRole="text"
-      accessibilityLabel={`${view.count} day streak. ${view.hint}`}
-      style={styles.shell}
-    >
+  const body = (
+    <>
       <MaterialCommunityIcons name="fire" size={16} color={tint} />
       <View className="min-w-0 flex-1">
         <Text style={styles.count}>{view.count} day streak</Text>
@@ -36,6 +38,29 @@ export function StreakCounter({ profile }: { profile: UserProfile | null }) {
       <View style={[styles.badge, { backgroundColor: `${tint}26` }]}>
         <Text style={[styles.badgeLabel, { color: tint }]}>{view.badge}</Text>
       </View>
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${view.count} day streak. ${view.hint}. Open streak calendar.`}
+        onPress={onPress}
+        style={styles.shell}
+      >
+        {body}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      accessibilityRole="text"
+      accessibilityLabel={`${view.count} day streak. ${view.hint}`}
+      style={styles.shell}
+    >
+      {body}
     </View>
   );
 }

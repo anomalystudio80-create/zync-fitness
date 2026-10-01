@@ -113,8 +113,8 @@ function Legend() {
     <View style={styles.legend}>
       <LegendRow color="#8B1510" label="Fatigued" />
       <LegendRow color={HEAT_GRADIENT.warm} label="Recovering" />
-      <LegendRow color={HEAT_GRADIENT.cool} label="Fresh" />
-      <LegendRow color={ZYNC.orange} label="Target" />
+      <LegendRow color="rgba(10,132,255,0.4)" label="Fresh" />
+      <LegendRow color={ZYNC.steel} label="Target" />
     </View>
   );
 }

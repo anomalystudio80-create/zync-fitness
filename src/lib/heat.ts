@@ -1,5 +1,5 @@
 import { FATIGUE } from "@/lib/fatigue";
-import { HEAT_GRADIENT } from "@/lib/theme";
+import { HEAT_GRADIENT, ZYNC } from "@/lib/theme";
 
 export type Heat = {
   color: string;
@@ -54,7 +54,7 @@ const COOKED_DEEP = "#5C0A0A";
 
 /**
  * SVG body-map paint. Fatigue still wins over a target pin.
- * Fresh = steel with a glow stroke; recovering/targeted = orange; cooked = dark red.
+ * Fresh = dim steel; targeted = steel; recovering = orange; cooked = dark red.
  */
 export function svgMusclePaint(
   fatigueLevel: number,
@@ -77,16 +77,21 @@ export function svgMusclePaint(
     };
   }
 
-  if (targeted || fatigue > FATIGUE.FRESH_MAX) {
-    const recovering =
-      fatigue > FATIGUE.FRESH_MAX
-        ? mixHex(HEAT_GRADIENT.cool, HEAT_GRADIENT.warm, 0.75)
-        : HEAT_GRADIENT.warm;
+  if (fatigue > FATIGUE.FRESH_MAX) {
     return {
-      fill: targeted ? HEAT_GRADIENT.warm : recovering,
+      fill: mixHex(HEAT_GRADIENT.cool, HEAT_GRADIENT.warm, 0.75),
       fillOpacity: 0.92,
       stroke: HEAT_GRADIENT.warm,
-      strokeWidth: targeted ? 2.2 : 1.4,
+      strokeWidth: 1.4,
+    };
+  }
+
+  if (targeted) {
+    return {
+      fill: ZYNC.steel,
+      fillOpacity: 0.92,
+      stroke: ZYNC.steel,
+      strokeWidth: 2.2,
     };
   }
 

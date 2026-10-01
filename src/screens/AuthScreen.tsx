@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -90,6 +91,10 @@ export function AuthScreen() {
           />
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              mode === "signIn" ? "Create an account" : "Sign in"
+            }
             onPress={() => setMode(mode === "signIn" ? "signUp" : "signIn")}
             className="mt-4 items-center py-2 active:opacity-70"
           >
@@ -99,6 +104,30 @@ export function AuthScreen() {
                 : "Already have an account? Sign in"}
             </Body>
           </Pressable>
+
+          <Text style={styles.legal}>
+            {mode === "signUp"
+              ? "Creating an account means you agree to the "
+              : "Read the "}
+            <Text
+              accessibilityRole="link"
+              accessibilityLabel="Terms"
+              onPress={() => router.push("/terms")}
+              style={styles.legalLink}
+            >
+              Terms
+            </Text>
+            {mode === "signUp" ? " and the " : " and "}
+            <Text
+              accessibilityRole="link"
+              accessibilityLabel="Privacy policy"
+              onPress={() => router.push("/privacy")}
+              style={styles.legalLink}
+            >
+              Privacy Policy
+            </Text>
+            .
+          </Text>
 
           <View className="my-6 flex-row items-center gap-4">
             <View style={styles.rule} />
@@ -196,6 +225,19 @@ const styles = StyleSheet.create({
   switch: {
     fontSize: 14,
     color: ZYNC.ghost,
+  },
+  legal: {
+    ...TYPE.satoshi,
+    marginTop: 8,
+    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 18,
+    color: ZYNC.ghost,
+  },
+  legalLink: {
+    ...TYPE.satoshiBold,
+    color: ZYNC.ink,
+    textDecorationLine: "underline",
   },
   rule: {
     height: 1,

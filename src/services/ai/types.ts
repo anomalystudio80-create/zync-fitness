@@ -56,6 +56,22 @@ export type TrainerRecentSession = {
 /** Today's workout row, or none if nothing is queued or logged. */
 export type TodaySessionStatus = WorkoutStatus | "none";
 
+/** The session Today is showing. Coach quotes this list and does not invent another. */
+export type TodayPlanExercise = TrainerSessionLift & {
+  target_muscles: MuscleGroup[];
+};
+
+export type TodayPlan = {
+  protocol_day: number | null;
+  protocol_title: string | null;
+  /** Titles of the other split days, used to reject a reply that names the wrong day. */
+  other_titles: string[];
+  status: TodaySessionStatus;
+  type: WorkoutType | null;
+  exercises: TodayPlanExercise[];
+  user_feedback: string | null;
+};
+
 export type TrainerContext = {
   objective: Objective;
   /** Programming brief from `OBJECTIVE_META` — hidden from the user. */
@@ -81,6 +97,19 @@ export type TrainerContext = {
   recent_sessions: TrainerRecentSession[];
   /** Pending = queued on Today. Completed = already checked in. */
   today_status: TodaySessionStatus;
+  /** Exact session the Today screen is showing. */
+  today_plan: TodayPlan;
+  /** Present only after the athlete has logged food today. */
+  fuel_calories_eaten?: number;
+  fuel_calories_target?: number;
+  fuel_protein_eaten_g?: number;
+  fuel_protein_target_g?: number;
+  last_meal_at?: string | null;
+  pre_workout_logged?: boolean;
+  /** Logged foods for today. Present only alongside the totals, after a log. */
+  fuel_meals?: Array<{ slot: string; name: string; protein_g: number }>;
+  /** Morning check. Rough pulls a clear muscle map down to an easier session. */
+  sleep_quality?: "well" | "ok" | "rough" | null;
 };
 
 /**

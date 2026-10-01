@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Link, useIsFocused } from "expo-router";
-import { type ComponentProps, useRef } from "react";
+import { Link, router, useIsFocused } from "expo-router";
+import { type ComponentProps, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AvatarStage } from "@/components/avatar/AvatarStage";
@@ -8,7 +8,9 @@ import { ProtocolHud } from "@/components/ProtocolHud";
 import { ActiveSessionCard } from "@/components/session/ActiveSessionCard";
 import { FlexCardModal } from "@/components/session/FlexCardModal";
 import { RestTimer } from "@/components/session/RestTimer";
+import { ReadinessSheet } from "@/components/readiness/ReadinessSheet";
 import { StreakCounter } from "@/components/streak/StreakCounter";
+import { StreakSheet } from "@/components/streak/StreakSheet";
 import { Screen } from "@/components/ui/Screen";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,10 +19,13 @@ import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { TYPE } from "@/lib/fonts";
 import { OBJECTIVE_META } from "@/lib/objectives";
 import { muscleLabel } from "@/lib/muscles";
+import { protocolDayMuscleGroups } from "@/lib/protocolSession";
+import { easePendingWorkout } from "@/lib/easePlan";
+import { describeReadiness } from "@/lib/readiness";
 import { ZYNC } from "@/lib/theme";
 
 export default function TodayScreen() {
-  const { profile } = useAuth();
+  const { session, profile } = useAuth();
   const { bio, protocol } = useUserProfile();
   const {
     snapshot,
@@ -44,6 +49,9 @@ export default function TodayScreen() {
     selectProtocolDay,
     selectedProtocolDay,
     loggedToday,
+    sleep,
+    setSleep,
+    chat,
   } = useTodayBoard();
 
   const objective = profile ? OBJECTIVE_META[profile.objective] : null;
@@ -52,6 +60,27 @@ export default function TodayScreen() {
   const showLogger = Boolean(pending && sessionStarted);
   const scrollRef = useRef<ScrollView>(null);
   const scrolledToLogger = useRef(false);
+  const [streakOpen, setStreakOpen] = useState(false);
+  const [readinessOpen, setReadinessOpen] = useState(false);
+  const readinessView = useMemo(
+    () =>
+      describeReadiness({
+        snapshot,
+        protocol,
+        selectedDay: selectedProtocolDay,
+        recent: recentWorkouts,
+        sleep,
+      }),
+    [protocol, recentWorkouts, selectedProtocolDay, sleep, snapshot],
+  );
+  const easedPlan = pending ? easePendingWorkout(pending) : null;
+  const protocolDay = protocol?.split.find((entry) => entry.day === selectedProtocolDay);
+  const mapTargets = [
+    ...new Set([
+      ...(protocolDay ? protocolDayMuscleGroups(protocolDay) : []),
+      ...targetMuscles,
+    ]),
+  ];
 
   const startAndRevealLogger = () => {
     scrolledToLogger.current = false;
@@ -76,12 +105,13 @@ export default function TodayScreen() {
           </Heading>
 
           <View className="mt-2.5 flex-row gap-2">
-            <StreakCounter profile={profile} />
+            <StreakCounter profile={profile} onPress={() => setStreakOpen(true)} />
             <Chip
               icon="heart-pulse"
               tint={ZYNC.orange}
               label={readiness === null ? "—" : `${readiness}`}
               hint="ready"
+              onPress={() => setReadinessOpen(true)}
             />
           </View>
         </View>
@@ -107,7 +137,7 @@ export default function TodayScreen() {
             states={snapshot?.byMuscle ?? {}}
             caption={caption}
             height={400}
-            targetMuscles={targetMuscles}
+            targetMuscles={mapTargets}
             onMarkSore={markSore}
             onMarkRecovered={markRecovered}
             onTargetToday={targetToday}
@@ -164,6 +194,35 @@ export default function TodayScreen() {
         <RestTimer key={restNonce} onDismiss={clearRest} />
       ) : null}
       <FlexCardModal data={flexCard} onClose={dismissFlexCard} />
+      <StreakSheet
+        open={streakOpen}
+        profile={profile}
+        userId={session?.userId ?? null}
+        onClose={() => setStreakOpen(false)}
+      />
+      <ReadinessSheet
+        open={readinessOpen}
+        view={readinessView}
+        pending={Boolean(pending)}
+        started={sessionStarted}
+        loggedToday={loggedToday}
+        onClose={() => setReadinessOpen(false)}
+        onStart={startAndRevealLogger}
+        onSwitchDay={selectProtocolDay}
+        onAskCoach={() => {
+          setReadinessOpen(false);
+          router.push("/coach");
+        }}
+        onSleep={setSleep}
+        onEase={
+          easedPlan
+            ? () => {
+                chat.offerEasierPlan?.(easedPlan);
+                router.push("/coach");
+              }
+            : undefined
+        }
+      />
       </View>
     </Screen>
   );
@@ -174,18 +233,33 @@ function Chip({
   tint,
   label,
   hint,
+  onPress,
 }: {
   icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
   tint: string;
   label: string;
   hint: string;
+  onPress?: () => void;
 }) {
-  return (
-    <View style={styles.chip}>
+  const body = (
+    <>
       <MaterialCommunityIcons name={icon} size={13} color={tint} />
       <Text style={styles.chipValue}>{label}</Text>
       <Label style={styles.chipHint}>{hint}</Label>
-    </View>
+    </>
+  );
+
+  if (!onPress) return <View style={styles.chip}>{body}</View>;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${hint}. Open readiness.`}
+      onPress={onPress}
+      style={styles.chip}
+    >
+      {body}
+    </Pressable>
   );
 }
 

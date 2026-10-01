@@ -50,11 +50,41 @@ export function recentDates(count: number, end: DateString = today()): DateStrin
 export function formatSessionDate(value: DateString): string {
   if (value === today()) return "Today";
   if (value === addDays(today(), -1)) return "Yesterday";
+  if (value === addDays(today(), 1)) return "Tomorrow";
   return parseDateString(value).toLocaleDateString(undefined, {
     weekday: "short",
     month: "short",
     day: "numeric",
   });
+}
+
+export function isFuture(value: DateString, onDate: DateString = today()): boolean {
+  return value > onDate;
+}
+
+export function isPast(value: DateString, onDate: DateString = today()): boolean {
+  return value < onDate;
+}
+
+/** How far ahead the Progress calendar can page and accept a planned session. */
+export const PLAN_HORIZON_MONTHS = 3;
+
+export function planHorizonEnd(onDate: DateString = today()): DateString {
+  return endOfMonth(addMonths(startOfMonth(onDate), PLAN_HORIZON_MONTHS));
+}
+
+export function isPlanableDate(
+  value: DateString,
+  onDate: DateString = today(),
+): boolean {
+  return value >= onDate && value <= planHorizonEnd(onDate);
+}
+
+/** Four Sunday-first weeks that contain `end` (Duolingo-style streak grid). */
+export function streakGrid(end: DateString = today()): DateString[] {
+  const saturday = addDays(end, 6 - parseDateString(end).getDay());
+  const first = addDays(saturday, -27);
+  return Array.from({ length: 28 }, (_, index) => addDays(first, index));
 }
 
 export function weekdayLetter(value: DateString): string {

@@ -79,15 +79,18 @@ export function OnboardingScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const lockedSex = profile?.biological_sex ?? null;
+  const chosenSex = lockedSex ?? sex;
+
   const canAdvance =
     step === 2
-      ? sex !== null
+      ? chosenSex !== null
       : step < 3 || (objective !== null && equipment.length > 0);
 
   const busy = saving || protocolStatus === "loading";
 
   const startTraining = async () => {
-    if (!objective || !sex) return;
+    if (!objective || !chosenSex) return;
 
     setSaving(true);
     setSaveError(null);
@@ -99,7 +102,7 @@ export function OnboardingScreen() {
 
       await saveBioProfile(
         {
-          biologicalSex: sex,
+          biologicalSex: chosenSex,
           primaryGoal: objectiveToPrimaryGoal(objective),
           fitnessLevel: experience,
         },
@@ -190,7 +193,9 @@ export function OnboardingScreen() {
         >
           {step === 0 ? <WelcomeStep sex={sex} /> : null}
           {step === 1 ? <CoachStep /> : null}
-          {step === 2 ? <SexStep sex={sex} onSex={setSex} /> : null}
+          {step === 2 ? (
+            <SexStep sex={chosenSex} onSex={setSex} locked={lockedSex !== null} />
+          ) : null}
           {step === 3 ? (
             <GoalStep
               objective={objective}
@@ -288,17 +293,23 @@ function CoachStep() {
 function SexStep({
   sex,
   onSex,
+  locked,
 }: {
   sex: BiologicalSex | null;
   onSex: (value: BiologicalSex) => void;
+  locked: boolean;
 }) {
   return (
     <View>
       <StepHeading
         title="Select Biological Sex"
-        subtitle="Used to programme volume and recovery. This is sports science, not a capability rating."
+        subtitle={
+          locked
+            ? "Set when you created your account. Used to programme volume and recovery."
+            : "Used to set volume and recovery. It is not a medical assessment."
+        }
       />
-      <SexSelectCards value={sex} onChange={onSex} />
+      <SexSelectCards value={sex} onChange={onSex} locked={locked} />
     </View>
   );
 }

@@ -29,7 +29,7 @@ function resolveFill(fill: string, prefix: string): string {
 /**
  * High-fidelity anatomical body map. Front and back are cropped from the
  * sex-specific SVG traces. Shading keeps the original brand-blue fills;
- * major muscle bodies take Kinetic Orange / red only when targeted or fatigued.
+ * major muscle bodies take steel when targeted, orange/red when recovering or cooked.
  */
 export function AnatomyAvatar({
   states = {},

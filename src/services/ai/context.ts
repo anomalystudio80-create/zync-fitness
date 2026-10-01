@@ -2,7 +2,7 @@ import { today } from "@/lib/dates";
 import { FATIGUE, hoursUntilRecovered } from "@/lib/fatigue";
 import { muscleLabel, normalizeMuscleGroups, type MuscleGroup } from "@/lib/muscles";
 import { OBJECTIVE_META } from "@/lib/objectives";
-import { activeProtocolDay } from "@/lib/protocolSession";
+import { activeProtocolDay, protocolDayMuscleGroups } from "@/lib/protocolSession";
 import {
   DEFAULT_EQUIPMENT,
   DEFAULT_EXPERIENCE,
@@ -11,7 +11,10 @@ import {
 } from "@/lib/profilePrefs";
 import type { TrainingProtocol } from "@/services/aiCoach";
 import { summarizeProtocol } from "@/services/aiCoach";
+import type { FuelPrompt } from "@/lib/fuel/summary";
+import type { SleepNight } from "@/lib/sleepCheck";
 import type {
+  TodayPlan,
   TrainerContext,
   TrainerMuscle,
   TrainerRecentSession,
@@ -25,7 +28,11 @@ export function buildTrainerContext(
   recent: WorkoutWithExercises[] = [],
   targetMuscles: MuscleGroup[] = [],
   protocol: TrainingProtocol | null = null,
+  fuel: FuelPrompt | null = null,
+  sleep: SleepNight | null = null,
+  selectedProtocolDay: number | null = null,
 ): TrainerContext {
+  const plan = toTodayPlan(recent, protocol, selectedProtocolDay);
   return {
     objective: profile.objective,
     ai_brief: [OBJECTIVE_META[profile.objective].aiBrief, prefsBrief(profile)]
@@ -33,7 +40,7 @@ export function buildTrainerContext(
       .join(" "),
     biological_sex: profile.biological_sex,
     training_protocol: protocol ? summarizeProtocol(protocol) : null,
-    protocol_focus_muscles: protocolFocusMuscles(protocol, recent),
+    protocol_focus_muscles: protocolFocusMuscles(protocol, recent, selectedProtocolDay),
     age: profile.age,
     weight_kg: profile.weight_kg,
     height_cm: profile.height_cm,
@@ -46,28 +53,94 @@ export function buildTrainerContext(
     average_fatigue: snapshot.averageFatigue,
     muscles: snapshot.states.map(toTrainerMuscle),
     recent_sessions: recent.slice(0, 7).map(toRecentSession),
-    today_status: todayStatus(recent),
+    today_status: plan.status,
+    today_plan: plan,
+    ...(fuel
+      ? {
+          fuel_calories_eaten: fuel.caloriesEaten,
+          fuel_calories_target: fuel.caloriesTarget,
+          fuel_protein_eaten_g: fuel.proteinEaten,
+          fuel_protein_target_g: fuel.proteinTarget,
+          last_meal_at: fuel.lastMealAt,
+          pre_workout_logged: fuel.preWorkoutLogged,
+          fuel_meals: fuel.meals,
+        }
+      : {}),
+    ...(sleep ? { sleep_quality: sleep } : {}),
   };
-}
-
-function todayStatus(recent: WorkoutWithExercises[]): TrainerContext["today_status"] {
-  const row = recent.find((workout) => workout.date === today());
-  const status = row?.status;
-  if (status === "Completed" || status === "Pending" || status === "Skipped") {
-    return status;
-  }
-  return "none";
 }
 
 function protocolFocusMuscles(
   protocol: TrainingProtocol | null,
   recent: WorkoutWithExercises[],
+  selectedDay: number | null,
 ): MuscleGroup[] {
-  if (!protocol) return [];
-  const day = activeProtocolDay(protocol, recent);
-  return normalizeMuscleGroups(
-    day.exercises.flatMap((exercise) => exercise.target_muscles),
-  );
+  const day = resolveProtocolDay(protocol, recent, selectedDay);
+  if (!day) return [];
+  return protocolDayMuscleGroups(day);
+}
+
+function resolveProtocolDay(
+  protocol: TrainingProtocol | null,
+  recent: WorkoutWithExercises[],
+  selectedDay: number | null,
+) {
+  if (!protocol) return null;
+  const picked =
+    selectedDay != null
+      ? protocol.split.find((entry) => entry.day === selectedDay)
+      : null;
+  return picked ?? activeProtocolDay(protocol, recent);
+}
+
+function toTodayPlan(
+  recent: WorkoutWithExercises[],
+  protocol: TrainingProtocol | null,
+  selectedDay: number | null,
+): TodayPlan {
+  const day = resolveProtocolDay(protocol, recent, selectedDay);
+  const row = recent.find((workout) => workout.date === today()) ?? null;
+  const exercises = row
+    ? row.exercises.map((exercise) => ({
+        exercise_name: exercise.exercise_name,
+        sets: exercise.sets,
+        reps: exercise.reps,
+        weight_used: exercise.weight_used,
+        time_minutes: exercise.time_minutes,
+        target_muscles: exercise.target_muscles,
+      }))
+    : (day?.exercises ?? []).map((exercise) => ({
+        exercise_name: exercise.name,
+        sets: exercise.sets,
+        reps: leadingInt(exercise.reps),
+        weight_used: null,
+        time_minutes: null,
+        target_muscles: normalizeMuscleGroups(exercise.target_muscles),
+      }));
+  const status = row?.status;
+  return {
+    protocol_day: day?.day ?? null,
+    protocol_title: day?.title ?? null,
+    other_titles: protocol
+      ? protocol.split
+          .filter((entry) => entry.day !== day?.day)
+          .map((entry) => entry.title)
+      : [],
+    status:
+      status === "Completed" || status === "Pending" || status === "Skipped"
+        ? status
+        : "none",
+    type: row?.type ?? (day ? "Workout" : null),
+    exercises,
+    user_feedback: row?.user_feedback ?? null,
+  };
+}
+
+function leadingInt(value: string): number | null {
+  const match = value.match(/\d+/);
+  if (!match) return null;
+  const parsed = Number.parseInt(match[0], 10);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function prefsBrief(profile: UserProfile): string {

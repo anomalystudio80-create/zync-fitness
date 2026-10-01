@@ -14,11 +14,13 @@ import {
   primaryGoalToObjective,
   resolveBioProfile,
 } from "@/lib/bioProfile";
+import { normalizeEquipment } from "@/lib/profilePrefs";
 import {
   AiCoachError,
   fallbackTrainingProtocol,
   generateTrainingProtocol,
   isBioProfileComplete,
+  isBiologicalSex,
   type BioProfile,
   type TrainingProtocol,
 } from "@/services/aiCoach";
@@ -76,7 +78,7 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
     );
     setBio(next);
     if (next && !prefs.trainingProtocol) {
-      const fallback = fallbackTrainingProtocol(next);
+      const fallback = fallbackTrainingProtocol(next, profile.equipment);
       await writeLocalPrefs(session.userId, { trainingProtocol: fallback });
       setProtocol(fallback);
     } else {
@@ -99,9 +101,16 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
             ? await fetchProfile(active.userId)
             : null;
 
+      const storedSex = isBiologicalSex(row?.biological_sex)
+        ? row.biological_sex
+        : null;
+      const sex = storedSex ?? next.biologicalSex;
+      const locked = storedSex !== null;
+      const bio: BioProfile = { ...next, biologicalSex: sex };
+
       const draft: ProfileDraft = {
-        objective: extras.objective ?? primaryGoalToObjective(next.primaryGoal),
-        biological_sex: next.biologicalSex,
+        objective: extras.objective ?? primaryGoalToObjective(bio.primaryGoal),
+        ...(locked ? {} : { biological_sex: sex }),
         age: extras.age !== undefined ? extras.age : row?.age ?? null,
         weight_kg:
           extras.weight_kg !== undefined ? extras.weight_kg : row?.weight_kg ?? null,
@@ -111,7 +120,7 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
           extras.display_name !== undefined
             ? extras.display_name
             : row?.display_name ?? null,
-        experience: extras.experience ?? fitnessLevelToExperience(next.fitnessLevel),
+        experience: extras.experience ?? fitnessLevelToExperience(bio.fitnessLevel),
         equipment: extras.equipment ?? row?.equipment,
         session_minutes: extras.session_minutes ?? row?.session_minutes,
       };
@@ -128,23 +137,24 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
       }
 
       await writeLocalPrefs(userId, {
-        biologicalSex: next.biologicalSex,
-        primaryGoal: next.primaryGoal,
-        fitnessLevel: next.fitnessLevel,
+        biologicalSex: sex,
+        primaryGoal: bio.primaryGoal,
+        fitnessLevel: bio.fitnessLevel,
         hasOnboarded: true,
       });
-      setBio(next);
+      setBio(bio);
       if (active) {
         await refreshProfile();
       }
 
+      const gear = normalizeEquipment(draft.equipment);
       try {
-        const generated = await generateTrainingProtocol(next);
+        const generated = await generateTrainingProtocol(bio, gear);
         await writeLocalPrefs(userId, { trainingProtocol: generated });
         setProtocol(generated);
         setProtocolStatus("idle");
       } catch (error) {
-        const fallback = protocol ?? fallbackTrainingProtocol(next);
+        const fallback = protocol ?? fallbackTrainingProtocol(bio, gear);
         await writeLocalPrefs(userId, { trainingProtocol: fallback });
         setProtocol(fallback);
         setProtocolStatus("error");

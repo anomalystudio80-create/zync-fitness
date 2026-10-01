@@ -1,4 +1,5 @@
 import { swapBlockedExercises } from "@/lib/liftSwaps";
+import { describeTodayPlan } from "@/services/ai/todayPlan";
 import { normalizeMuscleGroups } from "@/lib/muscles";
 import { avoidMuscles } from "@/services/ai/context";
 import type {
@@ -29,7 +30,10 @@ export function parseTrainerResponse(
   }
 
   const record = parsed as Record<string, unknown>;
-  const message = asString(record.message);
+  const message =
+    asString(record.message) ||
+    asString(record.text) ||
+    describeTodayPlan(context.today_plan);
   if (!message) throw new Error("Trainer reply was missing a message");
 
   const type = asWorkoutType(record.type);
