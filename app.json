@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "com.anomaly.zync",
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#12131A",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -46,10 +47,27 @@
             "./assets/fonts/Satoshi-Bold.ttf"
           ]
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0"
+          }
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "b0bf8eef-49a8-4877-8d11-77e1e005d48f"
+      }
+    },
+    "owner": "alwaysflowpedro"
   }
 }

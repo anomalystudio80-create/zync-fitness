@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy — Zync</title>
+    <meta
+      name="description"
+      content="What the Zync app stores, who processes it, and how to ask for your account to be removed."
+    />
+    <link rel="canonical" href="https://zyncprotocol.com/privacy" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="../">ZYNC</a>
+        <nav class="nav" aria-label="Site">
+          <a href="./" aria-current="page">Privacy</a>
+          <a href="../terms/">Terms</a>
+          <a href="../delete-account/">Delete account</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="page">
+      <div class="wrap">
+        <p class="kicker">Zync</p>
+        <h1>Privacy Policy</h1>
+        <p class="updated">Updated October 7, 2026</p>
+
+        <section class="section">
+          <h2>What this covers</h2>
+          <p>This notice describes the data the Zync app stores so it can sign you in, plan training, log food, and run Coach.</p>
+          <p>Zync does not sell personal data. It does not include a payment flow, an analytics tracker, or advertising cookies.</p>
+        </section>
+
+        <section class="section">
+          <h2>Account</h2>
+          <p>Email and password are used to create and open the account. Supabase Auth stores them. The app does not keep a copy of the password.</p>
+        </section>
+
+        <section class="section">
+          <h2>Profile</h2>
+          <p>Display name, biological sex, age, weight, height, goal, experience, equipment, and session length are used to build the protocol and the calorie estimate.</p>
+          <p>Biological sex is chosen when the account is created. Later profile edits do not change it.</p>
+        </section>
+
+        <section class="section">
+          <h2>Training</h2>
+          <p>Workouts, exercises, sets, reps, load, session feel, muscle fatigue, streak, and the generated 3-day protocol are stored for your account.</p>
+        </section>
+
+        <section class="section">
+          <h2>Food and sleep</h2>
+          <p>Food you type in is stored with its calories and macros. A custom calorie target is stored only after you save one. Otherwise the app calculates an estimate from your profile.</p>
+          <p>The sleep check (Well, Okay, or Rough) is stored for that calendar day on your account.</p>
+        </section>
+
+        <section class="section">
+          <h2>Coach</h2>
+          <p>Messages you send and replies you receive are stored so the thread is still there after you reopen the app.</p>
+          <p>A coach request can include your goal, body metrics, fatigue, recent sessions, the session on Today, that day’s sleep, and food totals after you have logged food. OpenAI generates the reply from that request.</p>
+        </section>
+
+        <section class="section">
+          <h2>What stays off the server</h2>
+          <p>The app does not collect photos, voice, barcode scans, contacts, location, payment cards, or usage analytics.</p>
+          <p>A copy of the protocol and a few preferences can remain in storage on the phone. Signing out ends the session on that device.</p>
+        </section>
+
+        <section class="section">
+          <h2>Who processes it</h2>
+          <p>Supabase hosts authentication, the database, and the edge functions. Database rows are limited to your user id.</p>
+          <p>OpenAI receives the coach request described above and returns the text. Zync does not operate a separate advertising or analytics vendor.</p>
+        </section>
+
+        <section class="section">
+          <h2>How long it stays</h2>
+          <p>
+            Account data stays until the account is removed. To ask for removal, email
+            <a href="mailto:hello@zyncprotocol.com">hello@zyncprotocol.com</a>
+            from the address on the account, or follow the steps at
+            <a href="https://zyncprotocol.com/delete-account">https://zyncprotocol.com/delete-account</a>.
+            The request covers the account and the profile, workouts, food, sleep, and Coach messages stored for it.
+          </p>
+          <p>This version of the app has no delete-account button. Signing out only clears the session on the device you are using.</p>
+        </section>
+
+        <section class="section">
+          <h2>Children</h2>
+          <p>Zync is not made for children. Do not create an account for a child.</p>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <a href="mailto:hello@zyncprotocol.com">hello@zyncprotocol.com</a>
+        <nav aria-label="Legal">
+          <a href="../">Home</a>
+          <a href="../terms/">Terms</a>
+          <a href="../delete-account/">Delete account</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
