@@ -1,5 +1,6 @@
 import { daysBetween, today } from "@/lib/dates";
 import type { DateString, UserProfile } from "@/types/database";
+import { t } from "@/i18n";
 
 /**
  * Smart streaks: a completed workout and a checked-in rest day are the same
@@ -48,8 +49,8 @@ export function describeStreak(
       count,
       status,
       checkedInToday: true,
-      badge: "In",
-      hint: count === 1 ? "Checked in today" : `Day ${count} · logged today`,
+      badge: t("streak.badgeIn"),
+      hint: count === 1 ? t("streak.checkedToday") : t("streak.dayLogged", { count }),
     };
   }
 
@@ -58,8 +59,8 @@ export function describeStreak(
       count,
       status,
       checkedInToday: false,
-      badge: "Due",
-      hint: "Due today · rest still counts",
+      badge: t("streak.badgeDue"),
+      hint: t("streak.dueToday"),
     };
   }
 
@@ -67,7 +68,7 @@ export function describeStreak(
     count,
     status,
     checkedInToday: false,
-    badge: "Open",
-    hint: count > 0 ? "Missed a day · check in to restart" : "Check in to start a streak",
+    badge: t("streak.badgeOpen"),
+    hint: count > 0 ? t("streak.missed") : t("streak.start"),
   };
 }

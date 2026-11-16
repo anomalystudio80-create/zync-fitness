@@ -8,6 +8,7 @@ import type { ProtocolDay, TrainingProtocol } from "@/services/aiCoach";
 import type { FatigueSnapshot } from "@/services/database";
 import type { WorkoutWithExercises } from "@/types/database";
 import type { SleepNight } from "@/lib/sleepCheck";
+import { t } from "@/i18n";
 
 export type ReadinessKind = "loading" | "baseline" | "clear" | "around" | "hold";
 
@@ -47,7 +48,7 @@ export function describeReadiness(input: {
   if (!snapshot) {
     return {
       kind: "loading",
-      headline: "Heatmap still loading.",
+      headline: t("readinessLib.loading"),
       score: null,
       load: [],
       wait: [],
@@ -84,13 +85,13 @@ export function describeReadiness(input: {
   const open = focus.filter((muscle) => fatigueOf(snapshot, muscle) <= FATIGUE.FRESH_MAX);
 
   let kind: ReadinessKind = "clear";
-  let headline = "Clear for today's plan.";
+  let headline = t("readinessLib.clear");
   if (baseline) {
     kind = "baseline";
-    headline = "Baseline. Train once and this becomes a map.";
+    headline = t("readinessLib.baseline");
   } else if (focus.length > 0 && cooked.length * 2 > focus.length) {
     kind = "hold";
-    headline = "Those groups are still cooked. Rest still counts.";
+    headline = t("readinessLib.hold");
   } else if (hot.length > 0) {
     kind = "around";
     headline = sentence(aroundHeadline(hot, open));
@@ -108,7 +109,7 @@ export function describeReadiness(input: {
     wait,
     avoid,
     protocolLine: day
-      ? `Day ${day.day} · ${day.title} · ${protocolDayMuscles(day)}`
+      ? `${t("common.day", { n: day.day })} · ${day.title} · ${protocolDayMuscles(day)}`
       : null,
     switchTo:
       kind === "around" && protocol && day
@@ -126,20 +127,20 @@ function applySleep(
   if (!sleep || sleep === "well" || kind === "loading") return { kind, headline };
   if (sleep === "ok") {
     if (kind === "clear") {
-      return { kind, headline: "Sleep was okay. The plan still fits." };
+      return { kind, headline: t("readinessLib.okClear") };
     }
     if (kind === "baseline") {
-      return { kind, headline: "Sleep was okay. Train once and this becomes a map." };
+      return { kind, headline: t("readinessLib.okBaseline") };
     }
     return { kind, headline };
   }
   if (kind === "clear" || kind === "baseline") {
-    return { kind: "around", headline: "Rough night. Ease into today's plan." };
+    return { kind: "around", headline: t("readinessLib.roughClear") };
   }
   if (kind === "hold") {
     return {
       kind,
-      headline: "Rough night, and those groups are still cooked. Rest still counts.",
+      headline: t("readinessLib.roughHold"),
     };
   }
   return { kind, headline };
@@ -164,17 +165,16 @@ function sentence(text: string): string {
 }
 
 function aroundHeadline(hot: MuscleGroup[], open: MuscleGroup[]): string {
-  const hotLine = `${joinLabels(hot)} still hot.`;
+  const hotLine = t("readinessLib.stillHot", { names: joinLabels(hot), count: hot.length });
   if (open.length === 0) return hotLine;
-  const verb = open.length > 1 ? "are" : "is";
-  return `${hotLine} ${joinLabels(open)} ${verb} open.`;
+  return `${hotLine} ${t("readinessLib.open", { names: joinLabels(open), count: open.length })}`;
 }
 
 function joinLabels(muscles: MuscleGroup[]): string {
   const names = muscles.map((muscle) => muscleLabel(muscle).toLowerCase());
-  if (names.length <= 1) return names[0] ?? "Those groups";
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+  if (names.length <= 1) return names[0] ?? t("readinessLib.thoseGroups");
+  if (names.length === 2) return `${names[0]} ${t("common.and")} ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}${t("common.listAnd")}${names[names.length - 1]}`;
 }
 
 function fresherDay(

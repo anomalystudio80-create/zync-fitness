@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
+import { useSubscription } from "@/lib/subscription";
 import { useCheckInChat } from "@/hooks/useCheckInChat";
 import type { ExerciseLog } from "@/lib/exerciseLog";
 import { FATIGUE, TAP_FATIGUE } from "@/lib/fatigue";
@@ -12,16 +13,22 @@ import {
   matchingProtocolDay,
   retargetProtocolDraft,
 } from "@/lib/protocolSession";
+import { addDays, today } from "@/lib/dates";
+import { recapAfterSession, type SessionRecap } from "@/lib/sessionRecap";
+import type { MissedYesterdayPlan } from "@/lib/sessionAdjustments";
 import { readTodayTargets, writeTodayTargets } from "@/lib/todayTargets";
 import { clearSleepCheck, readSleepCheck, writeSleepCheck, type SleepNight } from "@/lib/sleepCheck";
 import { generateFlexCardInsight, type ProtocolDay } from "@/services/aiCoach";
+import type { WorkoutDraft } from "@/services/backendTypes";
 import {
   createWorkout,
   fetchFatigueSnapshot,
   fetchRecentWorkouts,
   fetchTodayWorkout,
+  fetchWorkoutsInRange,
   patchMuscleStates,
   resetMockDatabase,
+  updateWorkout,
   type FatigueSnapshot,
 } from "@/services/database";
 import {
@@ -31,6 +38,7 @@ import {
 } from "@/services/sessionLog";
 import type { ChatController } from "@/types/chat";
 import type { WorkoutWithExercises } from "@/types/database";
+import { getLanguage, t } from "@/i18n";
 
 type TodayBoardValue = {
   snapshot: FatigueSnapshot | null;
@@ -61,6 +69,10 @@ type TodayBoardValue = {
   loggedToday: boolean;
   sleep: SleepNight | null;
   setSleep: (night: SleepNight) => void;
+  yesterdayWorkout: WorkoutWithExercises | null;
+  sessionRecap: SessionRecap | null;
+  applyPendingDraft: (draft: WorkoutDraft) => Promise<void>;
+  applyMissedYesterday: (plan: MissedYesterdayPlan) => Promise<void>;
 };
 
 const TodayBoardContext = createContext<TodayBoardValue | null>(null);
@@ -71,6 +83,7 @@ const TodayBoardContext = createContext<TodayBoardValue | null>(null);
  */
 export function TodayBoardProvider({ children }: { children: ReactNode }) {
   const { session, profile, applyStreak, refreshProfile } = useAuth();
+  const { isPremium } = useSubscription();
   const { bio, protocol } = useUserProfile();
   const [snapshot, setSnapshot] = useState<FatigueSnapshot | null>(null);
   const [todaySession, setTodaySession] = useState<WorkoutWithExercises | null>(
@@ -332,7 +345,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
           snapshot,
         );
         const logged = uniqueMuscles([...card.frontMuscles, ...card.backMuscles]);
-        if (bio) {
+        // AI insight is Premium; free users keep the local template line.
+        if (bio && isPremium) {
           try {
             card.insight = await withTimeout(
               generateFlexCardInsight(bio, {
@@ -350,6 +364,15 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
             // Keep the template insight when zync-ai is down or unconfigured.
           }
         }
+        const nextDay = protocol
+          ? activeProtocolDay(protocol, result.history)
+          : null;
+        const recap = recapAfterSession({
+          workout: result.workout,
+          history: result.history,
+          nextProtocolTitle: nextDay?.title ?? null,
+        });
+        card.recapLines = recapLines(recap);
         setFlexCard(card);
         setSessionStarted(false);
         chat.noteLogged?.(result);
@@ -357,7 +380,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
         setLogging(false);
       }
     },
-    [applyLogged, bio, chat, clearRest, logging, session, snapshot, todaySession],
+    [applyLogged, bio, chat, clearRest, isPremium, logging, protocol, session, snapshot, todaySession],
   );
 
   const resetDemo = useCallback(async () => {
@@ -380,20 +403,87 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       const names = targetMuscles
         .slice(0, 3)
         .map((muscle) => muscleLabel(muscle).toLowerCase());
-      return `Targeting ${names.join(", ")} today.`;
+      return t("board.targeting", { names: names.join(", ") });
     }
     if (!snapshot || snapshot.heated.length === 0) {
-      return "All groups recovered — ready to train.";
+      return t("board.allRecovered");
     }
     const names = snapshot.heated
       .slice(0, 2)
       .map((state) => muscleLabel(state.muscle_group).toLowerCase());
-    return `${names.join(" and ")} still hot. Training around them today.`;
-  }, [snapshot, targetMuscles]);
+    return t("board.stillHot", { names: names.join(` ${t("common.and")} `) });
+  }, [snapshot, targetMuscles, getLanguage()]);
 
   const readiness = snapshot ? Math.round(100 - snapshot.averageFatigue) : null;
   const pending = todaySession?.status === "Pending" ? todaySession : null;
   const loggedToday = todaySession?.status === "Completed";
+  const yesterdayWorkout =
+    recentWorkouts.find((workout) => workout.date === addDays(today(), -1)) ?? null;
+
+  const applyPendingDraft = useCallback(
+    async (draft: WorkoutDraft) => {
+      if (!session || todaySession?.status === "Completed") return;
+      const workout = await createWorkout(session.userId, {
+        ...draft,
+        date: today(),
+        status: "Pending",
+      });
+      setTodaySession(workout);
+      setSessionStarted(false);
+    },
+    [session, todaySession],
+  );
+
+  const applyMissedYesterday = useCallback(
+    async (plan: MissedYesterdayPlan) => {
+      if (!session || sessionStarted) return;
+      const onDate = today();
+      const [yesterdayRows, todayRows] = await Promise.all([
+        fetchWorkoutsInRange(session.userId, plan.yesterdayDate, plan.yesterdayDate),
+        fetchWorkoutsInRange(session.userId, onDate, onDate),
+      ]);
+      const yesterdayRow = yesterdayRows[0] ?? null;
+      const todayRow = todayRows[0] ?? null;
+      if (yesterdayRow?.status === "Completed" || todayRow?.status === "Completed") return;
+
+      if (yesterdayRow) {
+        await updateWorkout(yesterdayRow.id, {
+          status: "Skipped",
+          user_feedback: plan.yesterdayDraft.user_feedback ?? "Missed — not completed",
+        });
+      } else {
+        await createWorkout(session.userId, {
+          ...plan.yesterdayDraft,
+          date: plan.yesterdayDate,
+          status: "Skipped",
+        });
+      }
+
+      if (plan.todayDraft) {
+        const latestToday =
+          (await fetchWorkoutsInRange(session.userId, onDate, onDate))[0] ?? todayRow;
+        if (latestToday?.status === "Completed") return;
+        await createWorkout(session.userId, {
+          ...plan.todayDraft,
+          date: onDate,
+          status: "Pending",
+        });
+      }
+
+      await refreshBoard();
+    },
+    [refreshBoard, session, sessionStarted],
+  );
+
+  const sessionRecap = useMemo(() => {
+    if (!todaySession || todaySession.status !== "Completed") return null;
+    const nextDay = protocol ? activeProtocolDay(protocol, recentWorkouts) : null;
+    return recapAfterSession({
+      workout: todaySession,
+      history: recentWorkouts,
+      nextProtocolTitle: nextDay?.title ?? null,
+    });
+  }, [protocol, recentWorkouts, todaySession]);
 
   const value = useMemo<TodayBoardValue>(
     () => ({
@@ -425,6 +515,10 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       loggedToday,
       sleep,
       setSleep,
+      yesterdayWorkout,
+      sessionRecap,
+      applyPendingDraft,
+      applyMissedYesterday,
     }),
     [
       caption,
@@ -455,6 +549,10 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       selectProtocolDay,
       sleep,
       setSleep,
+      yesterdayWorkout,
+      sessionRecap,
+      applyPendingDraft,
+      applyMissedYesterday,
     ],
   );
 
@@ -465,6 +563,35 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
 
 function uniqueMuscles(muscles: MuscleGroup[]): MuscleGroup[] {
   return [...new Set(muscles)];
+}
+
+function recapLines(recap: ReturnType<typeof recapAfterSession>): string[] {
+  const lines: string[] = [];
+  if (recap.isRecovery) {
+    lines.push(t("recap.restLogged"));
+  } else {
+    lines.push(
+      t("recap.sessionCounts", {
+        lifts: recap.liftCount,
+        sets: recap.loggedSetCount,
+      }),
+    );
+  }
+  if (recap.volumeKg != null) {
+    lines.push(t("recap.volumeMeasured", { kg: recap.volumeKg }));
+  }
+  for (const change of recap.strength) {
+    lines.push(
+      t("recap.strengthLine", {
+        name: change.name,
+        previous: change.previous,
+        current: change.current,
+      }),
+    );
+  }
+  lines.push(t(recap.nextStepKey, recap.nextStepParams));
+  lines.push(...recap.notes.map((note) => t(note)));
+  return lines;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

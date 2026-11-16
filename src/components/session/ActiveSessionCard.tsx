@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 
+import { GradientButton } from "@/components/ui/GradientButton";
 import { ZYNC } from "@/components/FlexCard";
 import { GhostSetRow, SetLogHeader } from "@/components/session/GhostSetRow";
 import { LogStat } from "@/components/session/LogStat";
@@ -38,6 +39,7 @@ import type { WeightUnit } from "@/lib/units";
 import { fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
 import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import { t } from "@/i18n";
 
 const BORDER = "#2C2E3A";
 
@@ -158,7 +160,7 @@ export function ActiveSessionCard({
       setError(
         finishError instanceof Error
           ? finishError.message
-          : "Could not log this session.",
+          : t("session.logError"),
       );
     }
   };
@@ -173,12 +175,12 @@ export function ActiveSessionCard({
         />
         <View style={styles.chromeCopy}>
           <Text style={styles.chromeTitle}>
-            {isRecovery ? "Active recovery" : "Log this session"}
+            {isRecovery ? t("proposal.recovery") : t("session.logThis")}
           </Text>
           <Text style={styles.chromeHint}>
             {isRecovery
-              ? "Check in to keep the streak — no loading required."
-              : "Tap the check to log a set. Rest starts itself."}
+              ? t("session.recoveryHint")
+              : t("session.logHint")}
           </Text>
         </View>
       </View>
@@ -203,12 +205,12 @@ export function ActiveSessionCard({
 
               {isRecovery ? (
                 <Text style={styles.recoveryNote}>
-                  {exercise.time_minutes ? `${exercise.time_minutes} min` : "Easy work"}
+                  {exercise.time_minutes ? t("common.minutes", { count: exercise.time_minutes }) : t("session.easyWork")}
                 </Text>
               ) : timed ? (
                 <View style={styles.timed}>
                   <LogStat
-                    label="Min"
+                    label={t("session.min")}
                     value={log.time_minutes}
                     onChange={(value) => patchTimed(exercise.id, "time_minutes", value)}
                     min={EXERCISE_LIMITS.time.min}
@@ -241,7 +243,7 @@ export function ActiveSessionCard({
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.feel}>
-        <Text style={styles.feelLabel}>How did that feel?</Text>
+        <Text style={styles.feelLabel}>{t("session.feel")}</Text>
         <View style={styles.feelRow}>
           {FEEL_CHIPS.map((chip) => {
             const selected = feel === chip;
@@ -263,26 +265,21 @@ export function ActiveSessionCard({
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder="Optional note"
+          placeholder={t("session.optionalNote")}
           placeholderTextColor={ZYNC.ghost}
           selectionColor={ZYNC.orange}
-          accessibilityLabel="How the session felt"
+          accessibilityLabel={t("session.feltA11y")}
           style={styles.note}
         />
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ busy: logging }}
-        disabled={logging}
+      <GradientButton
+        label={isRecovery ? t("session.checkInRestCaps") : t("session.finishCaps")}
+        leadingIcon={isRecovery ? "spa-outline" : "flag-checkered"}
+        loading={logging}
         onPress={() => void finish()}
-        style={[styles.cta, logging && styles.ctaDisabled]}
-      >
-        {logging ? <ActivityIndicator size="small" color={ZYNC.ink} /> : null}
-        <Text style={styles.ctaLabel}>
-          {isRecovery ? "CHECK IN REST DAY" : "FINISH SESSION"}
-        </Text>
-      </Pressable>
+        style={{ marginTop: 18 }}
+      />
     </View>
   );
 }
@@ -324,8 +321,8 @@ function sanitizeLog(log: ExerciseLog): ExerciseLog {
 
 const styles = StyleSheet.create({
   canvas: {
-    backgroundColor: ZYNC.obsidian,
-    borderRadius: 20,
+    backgroundColor: "rgba(22,23,31,0.94)",
+    borderRadius: 28,
     borderWidth: 1,
     borderColor: BORDER,
     padding: 14,
@@ -359,10 +356,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   exercise: {
-    backgroundColor: ZYNC.surface,
+    backgroundColor: "rgba(28,30,38,0.88)",
     borderColor: BORDER,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 22,
     paddingHorizontal: 14,
     paddingVertical: 14,
   },
@@ -420,8 +417,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor: ZYNC.surface,
-    paddingVertical: 8,
+    backgroundColor: "rgba(28,30,38,0.88)",
+    paddingVertical: 9,
   },
   feelChipOn: {
     borderColor: ZYNC.orange,
@@ -439,10 +436,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   note: {
-    borderRadius: 12,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor: ZYNC.surface,
+    backgroundColor: "rgba(28,30,38,0.88)",
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontFamily: FONTS.satoshiMedium,
@@ -451,23 +448,4 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     outlineStyle: "none",
   } as never,
-  cta: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: ZYNC.ember,
-    borderRadius: 16,
-    paddingVertical: 16,
-  },
-  ctaDisabled: {
-    opacity: 0.4,
-  },
-  ctaLabel: {
-    fontFamily: FONTS.clashBold,
-    fontSize: 15,
-    letterSpacing: 1.2,
-    color: ZYNC.ink,
-    fontWeight: "700",
-  },
 });

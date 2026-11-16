@@ -100,7 +100,15 @@ export type Backend = {
   getSession(): Promise<Session | null>;
   signIn(email: string, password: string): Promise<Session>;
   signUp(email: string, password: string): Promise<Session>;
+  /** Native Sign in with Apple: exchanges Apple's identity token for a session. */
+  signInWithApple(
+    identityToken: string,
+    rawNonce: string,
+    fullName?: string | null,
+  ): Promise<Session>;
   signOut(): Promise<void>;
+  /** Permanently delete the signed-in account and all of its data. */
+  deleteAccount(): Promise<void>;
   onAuthStateChange(listener: (session: Session | null) => void): () => void;
 
   // --- profile --------------------------------------------------------------

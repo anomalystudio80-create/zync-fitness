@@ -10,6 +10,12 @@
  */
 
 import { corsHeaders } from "../_shared/cors.ts";
+import {
+  enforceAiQuota,
+  languageInstruction,
+  normalizeLanguage,
+  requireUser,
+} from "../_shared/auth.ts";
 
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 const MUSCLE_IDS =
@@ -20,6 +26,7 @@ type Action = "generateProtocol" | "generateInsight";
 type RequestBody = {
   action?: Action;
   data?: unknown;
+  language?: unknown;
 };
 
 type BioProfile = {
@@ -76,6 +83,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
 
   try {
     const body = (await req.json()) as RequestBody;
@@ -84,10 +97,17 @@ Deno.serve(async (req) => {
       return json({ error: "OPENAI_API_KEY is not set" }, 500);
     }
 
+    if (body.action !== "generateProtocol" && body.action !== "generateInsight") {
+      return json({ error: "Unknown action" }, 400);
+    }
+
+    const overQuota = await enforceAiQuota(auth.admin, auth.user.id, body.action);
+    if (overQuota) return overQuota;
+
     if (body.action === "generateProtocol") {
       const content = await completeJson(
         apiKey,
-        PROTOCOL_SYSTEM,
+        `${PROTOCOL_SYSTEM}\n\n${languageInstruction(normalizeLanguage(body.language))}`,
         protocolUserMessage(asRecord(body.data)),
         0.5,
       );
@@ -97,7 +117,7 @@ Deno.serve(async (req) => {
     if (body.action === "generateInsight") {
       const content = await completeJson(
         apiKey,
-        INSIGHT_SYSTEM,
+        `${INSIGHT_SYSTEM}\n\n${languageInstruction(normalizeLanguage(body.language))}`,
         insightUserMessage(asRecord(body.data)),
         0.7,
       );

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
+import { t } from "@/i18n";
 
 export function Composer({
   onSend,
@@ -29,21 +30,21 @@ export function Composer({
           onChangeText={setDraft}
           onSubmitEditing={submit}
           editable={!disabled}
-          placeholder="Tell me how you feel…"
+          placeholder={t("chat.placeholder")}
           placeholderTextColor={ZYNC.ghost}
           selectionColor={ZYNC.orange}
           returnKeyType="send"
-          accessibilityLabel="Message your trainer"
+          accessibilityLabel={t("chat.messageTrainer")}
           style={styles.input}
           multiline
         />
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Send"
+        accessibilityLabel={t("chat.send")}
         onPress={submit}
         disabled={!canSend}
-        style={[styles.send, { backgroundColor: canSend ? ZYNC.ember : ZYNC.line }]}
+        style={[styles.send, { backgroundColor: canSend ? ZYNC.orange : "rgba(255,255,255,0.10)" }]}
       >
         <MaterialCommunityIcons
           name="arrow-up"
@@ -89,8 +90,8 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -112,8 +113,8 @@ const styles = StyleSheet.create({
   chip: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
     paddingHorizontal: 12,
     paddingVertical: 6,
   },

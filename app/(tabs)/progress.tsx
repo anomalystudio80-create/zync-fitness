@@ -1,11 +1,15 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { type ComponentProps, useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { MonthCalendar, statusMark } from "@/components/progress/MonthCalendar";
 import { Screen } from "@/components/ui/Screen";
-import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { GlowCard } from "@/components/ui/GlowCard";
+import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
+import { IconTile } from "@/components/ui/IconRow";
+import { PageHeader, SectionHeading } from "@/components/ui/SectionHeading";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
@@ -25,7 +29,9 @@ import { formatExerciseVolume } from "@/lib/exerciseLog";
 import { FATIGUE } from "@/lib/fatigue";
 import { TYPE } from "@/lib/fonts";
 import { formatLoadKg, indexByDate, volumeByMuscle } from "@/lib/progress";
+import { recapWeek } from "@/lib/sessionRecap";
 import {
+  activeProtocolDay,
   matchingProtocolDay,
   protocolDayMuscles,
   retargetProtocolDraft,
@@ -35,10 +41,12 @@ import { ZYNC } from "@/lib/theme";
 import type { ProtocolDay, TrainingProtocol } from "@/services/aiCoach";
 import { createWorkout, fetchWorkoutsInRange } from "@/services/database";
 import type { DateString, WorkoutWithExercises } from "@/types/database";
+import { t, useI18n } from "@/i18n";
 
 const CALENDAR_DAYS = 7;
 
 export default function ProgressScreen() {
+  useI18n();
   const { session, profile } = useAuth();
   const { refreshBoard, snapshot } = useTodayBoard();
   const { protocol } = useUserProfile();
@@ -99,6 +107,14 @@ export default function ProgressScreen() {
   const volume = useMemo(() => volumeByMuscle(scoped).slice(0, 6), [scoped]);
   const maxVolume = volume[0]?.sets ?? 0;
   const streak = describeStreak(profile);
+  const weekRecap = useMemo(() => {
+    const next = protocol ? activeProtocolDay(protocol, weekWorkouts) : null;
+    return recapWeek({
+      onDate: today(),
+      workouts: weekWorkouts,
+      nextProtocolTitle: next?.title ?? null,
+    });
+  }, [protocol, weekWorkouts]);
 
   const sessionList = expanded
     ? selected
@@ -128,40 +144,75 @@ export default function ProgressScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }}>
+    <Screen edges={{ bottom: false }} glow>
       <ScrollView
-        className="flex-1 bg-obsidian"
+        className="flex-1"
         contentContainerStyle={{ paddingBottom: 28 }}
         showsVerticalScrollIndicator={false}
       >
         <View className="px-5 pt-1">
-          <Label style={styles.kicker}>Progress</Label>
-          <Heading style={styles.title}>History</Heading>
+          <PageHeader kicker={t("tabs.progress")} title={t("progress.history")} />
 
-          <View className="mt-3 flex-row gap-2">
+          <View className="mt-4 flex-row gap-2">
             <StatChip
-              label="Streak"
+              label={t("streak.label")}
               value={`${streak.count}`}
               hint={streak.badge}
               tint={ZYNC.orange}
+              icon="fire"
             />
             <StatChip
-              label="Trained"
+              label={t("progress.trained")}
               value={`${trainingDays}`}
-              hint={expanded ? "this month" : "this week"}
+              hint={expanded ? t("progress.thisMonth") : t("progress.thisWeek")}
               tint={ZYNC.ember}
+              icon="dumbbell"
             />
             <StatChip
-              label="Rest"
+              label={t("streak.rest")}
               value={`${restDays}`}
-              hint="check-ins"
+              hint={t("progress.checkIns")}
               tint={ZYNC.steel}
+              icon="spa-outline"
             />
           </View>
         </View>
 
         <View className="mt-4 px-5">
-          <SurfaceCard className="px-3.5 py-4">
+          <GlowCard accent="orange">
+            <Label style={styles.section}>{t("recap.thisWeek")}</Label>
+            <Heading style={{ marginTop: 8, fontSize: 20, lineHeight: 25 }}>
+              {t("recap.weekCounts", {
+                sessions: weekRecap.completedSessions,
+                training: weekRecap.trainingSessions,
+                rest: weekRecap.restSessions,
+              })}
+            </Heading>
+            <Body style={{ marginTop: 4, fontSize: 12, color: ZYNC.ghost }}>
+              {t("recap.weekBounds", { from: weekRecap.from, to: weekRecap.to })}
+            </Body>
+            {weekRecap.strength.map((change) => (
+              <Body key={change.name} style={{ marginTop: 6, fontSize: 13 }}>
+                {t("recap.strengthLine", {
+                  name: change.name,
+                  previous: change.previous,
+                  current: change.current,
+                })}
+              </Body>
+            ))}
+            {weekRecap.notes.map((note) => (
+              <Body key={note} style={{ marginTop: 6, fontSize: 12, color: ZYNC.ghost }}>
+                {t(note)}
+              </Body>
+            ))}
+            <Body style={{ marginTop: 8, fontSize: 13, color: ZYNC.orange }}>
+              {t(weekRecap.nextStepKey, weekRecap.nextStepParams)}
+            </Body>
+          </GlowCard>
+        </View>
+
+        <View className="mt-4 px-5">
+          <GlowCard>
             {expanded ? (
               <MonthCalendar
                 cursor={cursor}
@@ -184,18 +235,18 @@ export default function ProgressScreen() {
               <View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Open month calendar"
+                  accessibilityLabel={t("progress.openMonth")}
                   onPress={() => setExpanded(true)}
                   className="flex-row items-center justify-between"
                 >
-                  <Label style={styles.section}>Last {CALENDAR_DAYS} days</Label>
+                  <Label style={styles.section}>{t("progress.lastDays", { count: CALENDAR_DAYS })}</Label>
                   <View className="flex-row items-center gap-1">
                     <MaterialCommunityIcons
                       name="calendar-month-outline"
                       size={14}
                       color={ZYNC.ghost}
                     />
-                    <Body style={{ fontSize: 12, color: ZYNC.ghost }}>Month</Body>
+                    <Body style={{ fontSize: 12, color: ZYNC.ghost }}>{t("progress.month")}</Body>
                   </View>
                 </Pressable>
                 <View className="mt-3 flex-row justify-between">
@@ -215,19 +266,19 @@ export default function ProgressScreen() {
               </View>
             )}
             <View className="mt-3 flex-row gap-4">
-              <LegendSwatch color={ZYNC.ember} label="Train" />
-              <LegendSwatch color={ZYNC.steel} label="Rest" />
-              <LegendSwatch color="rgba(255,92,0,0.45)" label="Pending" />
-              <LegendSwatch color={ZYNC.line} label="Open" />
+              <LegendSwatch color={ZYNC.ember} label={t("streak.train")} />
+              <LegendSwatch color={ZYNC.steel} label={t("streak.rest")} />
+              <LegendSwatch color="rgba(255,92,0,0.45)" label={t("progress.pending")} />
+              <LegendSwatch color={ZYNC.line} label={t("progress.open")} />
             </View>
-          </SurfaceCard>
+          </GlowCard>
         </View>
 
         <View className="mt-3 px-5">
-          <SurfaceCard className="px-4 py-4">
-            <Label style={styles.section}>Volume by muscle</Label>
+          <GlowCard>
+            <Label style={styles.section}>{t("progress.volumeByMuscle")}</Label>
             {volume.length === 0 ? (
-              <Body style={styles.empty}>Log a session and the sets land here.</Body>
+              <Body style={styles.empty}>{t("progress.volumeEmpty")}</Body>
             ) : (
               <View className="mt-3 gap-2.5">
                 {volume.map((entry) => (
@@ -241,13 +292,14 @@ export default function ProgressScreen() {
                 ))}
               </View>
             )}
-          </SurfaceCard>
+          </GlowCard>
         </View>
 
         <View className="mt-3 px-5">
-          <Label style={[styles.section, { marginBottom: 8 }]}>
-            {expanded && selected ? formatSessionDate(selected) : "Sessions"}
-          </Label>
+          <SectionHeading
+            label={expanded && selected ? formatSessionDate(selected) : t("progress.sessions")}
+            style={{ marginTop: 8 }}
+          />
           {expanded && selected && canPlanSelected ? (
             <View className="gap-2">
               {selectedWorkout ? <SessionRow workout={selectedWorkout} /> : null}
@@ -259,21 +311,21 @@ export default function ProgressScreen() {
               />
             </View>
           ) : sessionList.length === 0 ? (
-            <SurfaceCard className="items-center px-6 py-8">
+            <GlowCard contentStyle={{ alignItems: "center", paddingHorizontal: 24, paddingVertical: 28 }}>
               <MaterialCommunityIcons
                 name="calendar-blank-outline"
                 size={22}
                 color={ZYNC.ghost}
               />
               <Heading style={styles.emptyTitle}>
-                {expanded && selected ? "No check-in" : "No sessions yet"}
+                {expanded && selected ? t("progress.noCheckIn") : t("progress.noSessions")}
               </Heading>
               <Body style={styles.empty}>
                 {expanded && selected
-                  ? "Nothing logged this day — rest still counts when you check in."
-                  : "Check in with your coach. Rest days count too."}
+                  ? t("progress.nothingLogged")
+                  : t("progress.checkInCoach")}
               </Body>
-            </SurfaceCard>
+            </GlowCard>
           ) : (
             <View className="gap-2">
               {sessionList.map((workout) => (
@@ -301,20 +353,20 @@ function PlanSessionCard({
   const match = planned && protocol ? matchingProtocolDay(planned, protocol) : null;
 
   return (
-    <SurfaceCard className="px-4 py-4">
+    <GlowCard>
       <Label style={styles.section}>
-        {planned ? "Swap protocol day" : "Plan a session"}
+        {planned ? t("progress.swapDay") : t("progress.planSession")}
       </Label>
       {!protocol ? (
         <Body style={[styles.empty, { textAlign: "left" }]}>
-          Finish onboarding so protocol days can land on this date.
+          {t("progress.finishOnboarding")}
         </Body>
       ) : (
         <>
           <Body style={{ marginTop: 6, fontSize: 13, color: ZYNC.ghost }}>
             {planned
-              ? "Replace the planned lifts with another split day."
-              : "Lock a protocol day onto this date. Today still follows the active split until you change it."}
+              ? t("progress.replaceHint")
+              : t("progress.lockHint")}
           </Body>
           <View className="mt-3 gap-2">
             {protocol.split.map((day) => {
@@ -350,7 +402,7 @@ function PlanSessionCard({
                         color: active ? ZYNC.ink : ZYNC.ghost,
                       }}
                     >
-                      Day {day.day}
+                      {t("progress.dayN", { n: day.day })}
                     </Text>
                   </View>
                   <View className="min-w-0 flex-1">
@@ -362,7 +414,7 @@ function PlanSessionCard({
                     </Body>
                   </View>
                   <Body style={{ fontSize: 11, color: active ? ZYNC.orange : ZYNC.ghost }}>
-                    {active ? "Planned" : "Plan"}
+                    {active ? t("progress.planned") : t("progress.plan")}
                   </Body>
                 </Pressable>
               );
@@ -370,7 +422,7 @@ function PlanSessionCard({
           </View>
         </>
       )}
-    </SurfaceCard>
+    </GlowCard>
   );
 }
 
@@ -379,18 +431,23 @@ function StatChip({
   value,
   hint,
   tint,
+  icon,
 }: {
   label: string;
   value: string;
   hint: string;
   tint: string;
+  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
 }) {
   return (
-    <View style={styles.stat}>
-      <Label style={styles.statLabel}>{label}</Label>
+    <GlowCard style={{ flex: 1 }} contentStyle={styles.stat}>
+      <View className="flex-row items-center justify-between">
+        <Label numberOfLines={1} style={styles.statLabel}>{label}</Label>
+        <IconTile icon={icon} tint={tint} size={24} />
+      </View>
       <Heading style={styles.statValue}>{value}</Heading>
-      <Text style={[styles.statHint, { color: tint }]}>{hint}</Text>
-    </View>
+      <Text numberOfLines={1} style={[styles.statHint, { color: tint }]}>{hint}</Text>
+    </GlowCard>
   );
 }
 
@@ -462,11 +519,16 @@ function VolumeRow({
       <View className="flex-row items-baseline justify-between">
         <Body style={{ fontSize: 13 }}>{label}</Body>
         <Body style={{ fontSize: 11, color: ZYNC.ghost }}>
-          {sets} sets{load ? ` · ${load}` : ""}
+          {t("progress.setsCount", { count: sets })}{load ? ` · ${load}` : ""}
         </Body>
       </View>
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct}%` }]} />
+        <LinearGradient
+          colors={PRIMARY_GRADIENT}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.fill, { width: `${pct}%` }]}
+        />
       </View>
     </View>
   );
@@ -478,21 +540,19 @@ function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
   const lines = workout.exercises.slice(0, 4);
 
   return (
-    <SurfaceCard className="px-3.5 py-3">
+    <GlowCard contentStyle={{ paddingVertical: 14 }}>
       <View className="flex-row items-start gap-3">
-        <View style={styles.sessionIcon}>
-          <MaterialCommunityIcons
-            name={rest ? "spa-outline" : pending ? "calendar-month-outline" : "dumbbell"}
-            size={16}
-            color={rest ? ZYNC.steel : pending ? ZYNC.orange : ZYNC.ember}
-          />
-        </View>
+        <IconTile
+          icon={rest ? "spa-outline" : pending ? "calendar-month-outline" : "dumbbell"}
+          tint={rest ? ZYNC.steel : pending ? ZYNC.orange : ZYNC.ember}
+          size={36}
+        />
         <View className="min-w-0 flex-1">
           <Body style={{ fontSize: 11, color: ZYNC.ghost }}>
             {formatSessionDate(workout.date)}
           </Body>
-          <Heading style={{ fontSize: 14, marginTop: 2 }}>
-            {rest ? "Active recovery" : pending ? "Planned workout" : "Workout"}
+          <Heading style={{ fontSize: 16, marginTop: 2 }}>
+            {rest ? t("proposal.recovery") : pending ? t("progress.plannedWorkout") : t("progress.workout")}
           </Heading>
           {lines.map((exercise) => (
             <View
@@ -509,19 +569,11 @@ function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
           ))}
         </View>
       </View>
-    </SurfaceCard>
+    </GlowCard>
   );
 }
 
 const styles = StyleSheet.create({
-  kicker: {
-    fontSize: 11,
-    letterSpacing: 1.6,
-  },
-  title: {
-    fontSize: 22,
-    letterSpacing: 0.3,
-  },
   section: {
     fontSize: 11,
     letterSpacing: 1.4,
@@ -538,22 +590,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   stat: {
-    height: 64,
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   statLabel: {
     fontSize: 10,
     letterSpacing: 1,
   },
   statValue: {
-    marginTop: 2,
-    fontSize: 18,
+    marginTop: 6,
+    fontSize: 26,
+    lineHeight: 30,
   },
   statHint: {
     ...TYPE.satoshi,
@@ -575,8 +622,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   track: {
-    marginTop: 4,
-    height: 6,
+    marginTop: 6,
+    height: 8,
     overflow: "hidden",
     borderRadius: 999,
     backgroundColor: ZYNC.line,
@@ -584,17 +631,5 @@ const styles = StyleSheet.create({
   fill: {
     height: "100%",
     borderRadius: 999,
-    backgroundColor: ZYNC.ember,
-  },
-  sessionIcon: {
-    marginTop: 2,
-    height: 32,
-    width: 32,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.obsidian,
   },
 });

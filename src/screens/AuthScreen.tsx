@@ -1,6 +1,9 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import * as AppleAuthentication from "expo-apple-authentication";
+import * as Crypto from "expo-crypto";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -13,16 +16,67 @@ import {
 } from "react-native";
 
 import { Button } from "@/components/ui/Button";
+import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
 import { Screen } from "@/components/ui/Screen";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { TYPE } from "@/lib/fonts";
-import { ZYNC } from "@/lib/theme";
+import { GLASS, ZYNC } from "@/lib/theme";
+import { t, useI18n } from "@/i18n";
 
 type Mode = "signIn" | "signUp";
 
 export function AuthScreen() {
-  const { signIn, signUp, signInAsDemo, error, isMock, status } = useAuth();
+  useI18n();
+  const { signIn, signUp, signInWithApple, signInAsDemo, error, isMock, status } =
+    useAuth();
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [appleError, setAppleError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios" || isMock) return;
+    let alive = true;
+    AppleAuthentication.isAvailableAsync()
+      .then((ok) => alive && setAppleAvailable(ok))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isMock]);
+
+  const signInApple = async () => {
+    setAppleError(null);
+    try {
+      const rawNonce = Crypto.randomUUID() + Crypto.randomUUID();
+      const hashedNonce = await Crypto.digestStringAsync(
+        Crypto.CryptoDigestAlgorithm.SHA256,
+        rawNonce,
+      );
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+        nonce: hashedNonce,
+      });
+      if (!credential.identityToken) {
+        setAppleError(t("auth.apple.noToken"));
+        return;
+      }
+      const fullName = [
+        credential.fullName?.givenName,
+        credential.fullName?.familyName,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      await signInWithApple(credential.identityToken, rawNonce, fullName || null);
+    } catch (appleErr) {
+      const code = (appleErr as { code?: string } | null)?.code;
+      if (code === "ERR_REQUEST_CANCELED") return; // user backed out
+      // Backend errors already surface through `error` from useAuth.
+      if (code) setAppleError(t("auth.apple.failed"));
+    }
+  };
   const [mode, setMode] = useState<Mode>("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +90,7 @@ export function AuthScreen() {
   };
 
   return (
-    <Screen>
+    <Screen glow="strong">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -47,43 +101,66 @@ export function AuthScreen() {
           className="px-6"
         >
           <View className="items-center">
-            <View style={styles.mark}>
-              <MaterialCommunityIcons
-                name="lightning-bolt"
-                size={30}
-                color={ZYNC.orange}
-              />
+            <View style={styles.markGlow}>
+              <LinearGradient
+                colors={PRIMARY_GRADIENT}
+                start={{ x: 0.1, y: 0 }}
+                end={{ x: 0.9, y: 1 }}
+                style={styles.mark}
+              >
+                <MaterialCommunityIcons name="lightning-bolt" size={38} color={ZYNC.ink} />
+              </LinearGradient>
             </View>
             <Heading style={styles.wordmark}>Zync</Heading>
-            <Body style={styles.tagline}>
-              A trainer that reads your fatigue and{"\n"}negotiates the day with
-              you.
-            </Body>
+            <Body style={styles.tagline}>{t("auth.tagline")}</Body>
           </View>
 
-          <View className="mt-10 gap-3">
+          {appleAvailable ? (
+            <>
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={
+                  mode === "signIn"
+                    ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
+                    : AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP
+                }
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                cornerRadius={26}
+                style={styles.apple}
+                onPress={() => void signInApple()}
+              />
+              <View className="mt-6 flex-row items-center gap-4">
+                <View style={styles.rule} />
+                <Label style={{ fontSize: 11 }}>{t("auth.or")}</Label>
+                <View style={styles.rule} />
+              </View>
+            </>
+          ) : null}
+
+          <View className={appleAvailable ? "mt-6 gap-3" : "mt-10 gap-3"}>
             <Field
-              label="Email"
+              label={t("auth.email")}
               value={email}
               onChangeText={setEmail}
-              placeholder="you@example.com"
+              placeholder={t("auth.emailPlaceholder")}
               keyboardType="email-address"
               autoComplete="email"
             />
             <Field
-              label="Password"
+              label={t("auth.password")}
               value={password}
               onChangeText={setPassword}
-              placeholder="At least 6 characters"
+              placeholder={t("auth.passwordPlaceholder")}
               secureTextEntry
               autoComplete={mode === "signIn" ? "current-password" : "new-password"}
             />
           </View>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error || appleError ? (
+            <Text style={styles.error}>{error ?? appleError}</Text>
+          ) : null}
 
           <Button
-            label={mode === "signIn" ? "Sign in" : "Create account"}
+            label={mode === "signIn" ? t("auth.signIn") : t("auth.createAccount")}
             onPress={submit}
             disabled={!canSubmit}
             loading={busy}
@@ -93,59 +170,60 @@ export function AuthScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              mode === "signIn" ? "Create an account" : "Sign in"
+              mode === "signIn" ? t("auth.createAnAccount") : t("auth.signIn")
             }
             onPress={() => setMode(mode === "signIn" ? "signUp" : "signIn")}
             className="mt-4 items-center py-2 active:opacity-70"
           >
             <Body style={styles.switch}>
               {mode === "signIn"
-                ? "New here? Create an account"
-                : "Already have an account? Sign in"}
+                ? t("auth.newHere")
+                : t("auth.haveAccount")}
             </Body>
           </Pressable>
 
           <Text style={styles.legal}>
             {mode === "signUp"
-              ? "Creating an account means you agree to the "
-              : "Read the "}
+              ? t("auth.agreePrefix")
+              : t("auth.readPrefix")}
             <Text
               accessibilityRole="link"
-              accessibilityLabel="Terms"
+              accessibilityLabel={t("legal.terms")}
               onPress={() => router.push("/terms")}
               style={styles.legalLink}
             >
-              Terms
+              {t("legal.terms")}
             </Text>
-            {mode === "signUp" ? " and the " : " and "}
+            {mode === "signUp" ? t("auth.andThe") : t("auth.and")}
             <Text
               accessibilityRole="link"
-              accessibilityLabel="Privacy policy"
+              accessibilityLabel={t("legal.privacyPolicy")}
               onPress={() => router.push("/privacy")}
               style={styles.legalLink}
             >
-              Privacy Policy
+              {t("auth.privacyPolicyCaps")}
             </Text>
             .
           </Text>
 
-          <View className="my-6 flex-row items-center gap-4">
-            <View style={styles.rule} />
-            <Label style={{ fontSize: 11 }}>or</Label>
-            <View style={styles.rule} />
-          </View>
-
-          <Button
-            label="Explore the demo"
-            variant="secondary"
-            onPress={() => void signInAsDemo().catch(() => {})}
-          />
-
           {isMock ? (
-            <Body style={styles.mockNote}>
-              Running on offline mock data. Any email and password works. Add
-              Supabase keys to .env to connect a real project.
-            </Body>
+            <>
+              <View className="my-6 flex-row items-center gap-4">
+                <View style={styles.rule} />
+                <Label style={{ fontSize: 11 }}>{t("auth.or")}</Label>
+                <View style={styles.rule} />
+              </View>
+
+              <Button
+                label={t("auth.demo")}
+                variant="secondary"
+                onPress={() => void signInAsDemo().catch(() => {})}
+              />
+
+              <Body style={styles.mockNote}>
+                {t("auth.mockNote")}
+              </Body>
+            </>
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -170,7 +248,7 @@ function Field({ label, ...input }: FieldProps) {
     <View
       style={[
         styles.field,
-        { borderColor: focused ? "rgba(255,92,0,0.55)" : ZYNC.line },
+        { borderColor: focused ? GLASS.orangeBorder : GLASS.border },
       ]}
     >
       <Label style={{ fontSize: 11, letterSpacing: 1.4 }}>{label}</Label>
@@ -189,33 +267,49 @@ function Field({ label, ...input }: FieldProps) {
 }
 
 const styles = StyleSheet.create({
+  apple: {
+    marginTop: 40,
+    height: 54,
+    width: "100%",
+  },
+  markGlow: {
+    borderRadius: 26,
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.6,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+  },
   mark: {
-    height: 64,
-    width: 64,
+    height: 80,
+    width: 80,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 24,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.35)",
   },
   wordmark: {
-    marginTop: 20,
-    fontSize: 32,
+    marginTop: 24,
+    fontSize: 38,
     letterSpacing: 1,
     textTransform: "uppercase",
   },
   tagline: {
-    marginTop: 8,
+    marginTop: 10,
+    maxWidth: 300,
     textAlign: "center",
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     color: ZYNC.ghost,
   },
   error: {
     ...TYPE.satoshi,
     marginTop: 16,
-    borderRadius: 12,
+    overflow: "hidden",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255,69,58,0.35)",
     backgroundColor: "rgba(255,69,58,0.12)",
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -240,9 +334,9 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   rule: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     flex: 1,
-    backgroundColor: ZYNC.line,
+    backgroundColor: GLASS.borderStrong,
   },
   mockNote: {
     marginTop: 20,
@@ -252,11 +346,11 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
   },
   field: {
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    backgroundColor: ZYNC.surface,
+    backgroundColor: GLASS.surface,
     paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingVertical: 13,
   },
   input: {
     ...TYPE.satoshi,

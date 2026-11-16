@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { LogMealSheet } from "@/components/fuel/LogMealSheet";
 import { Screen } from "@/components/ui/Screen";
+import { GradientButton } from "@/components/ui/GradientButton";
+import { PageHeader } from "@/components/ui/SectionHeading";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,7 +13,11 @@ import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { formatHudDate, today } from "@/lib/dates";
 import { TYPE } from "@/lib/fonts";
-import type { ParsedFood } from "@/lib/fuel/parseMealText";
+import {
+  mealReadyToSave,
+  type ParsedFood,
+} from "@/lib/fuel/parseMealText";
+import { entrySourceForFood, persistableMacros, sumFuelDay } from "@/lib/fuel/totals";
 import { afterSessionFoods, beforeSessionFoods } from "@/lib/fuel/suggestions";
 import { computeFuelTarget, type ComputedFuelTarget } from "@/lib/fuel/targets";
 import { describeReadiness } from "@/lib/readiness";
@@ -23,19 +29,21 @@ import {
   fetchFuelTarget,
 } from "@/services/database";
 import type { FuelEntry, FuelSlot, FuelSource, FuelTarget } from "@/types/database";
+import { t, useI18n } from "@/i18n";
 
 const MEAL_SLOTS: FuelSlot[] = ["breakfast", "lunch", "dinner", "snack"];
 
 const SLOT_LABEL: Record<FuelSlot, string> = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-  snack: "Snack",
-  pre_workout: "Before training",
-  post_workout: "After training",
+  get breakfast() { return t("fuel.slot.breakfast"); },
+  get lunch() { return t("fuel.slot.lunch"); },
+  get dinner() { return t("fuel.slot.dinner"); },
+  get snack() { return t("fuel.slot.snack"); },
+  get pre_workout() { return t("fuel.beforeTraining"); },
+  get post_workout() { return t("fuel.afterTraining"); },
 };
 
 export default function FuelScreen() {
+  useI18n();
   const { session, profile } = useAuth();
   const { protocol } = useUserProfile();
   const {
@@ -81,7 +89,7 @@ export default function FuelScreen() {
   const computed = useMemo(() => computeFuelTarget(profile), [profile]);
   const target: ComputedFuelTarget | FuelTarget | null = savedTarget ?? computed;
   const approximate = savedTarget ? false : Boolean(computed?.approximate);
-  const eaten = useMemo(() => sumEntries(entries), [entries]);
+  const eaten = useMemo(() => sumFuelDay(entries), [entries]);
   const readiness = useMemo(
     () =>
       describeReadiness({
@@ -129,20 +137,22 @@ export default function FuelScreen() {
   };
 
   const saveFoods = async (foods: ParsedFood[], source: FuelSource) => {
-    if (!session || !logSlot || busy) return;
+    if (!session || !logSlot || busy || !mealReadyToSave(foods)) return;
     setBusy(true);
     try {
       for (const food of foods) {
+        const macros = persistableMacros(food);
+        if (!macros) continue;
         await addFuelEntry(session.userId, {
           date: today(),
           slot: logSlot,
           name: food.name,
-          calories: food.calories,
-          protein_g: food.protein_g,
-          carbs_g: food.carbs_g,
-          fat_g: food.fat_g,
+          calories: macros.calories,
+          protein_g: macros.protein_g,
+          carbs_g: macros.carbs_g,
+          fat_g: macros.fat_g,
           grams: food.grams,
-          source,
+          source: entrySourceForFood(food, source),
         });
       }
       setLogSlot(null);
@@ -167,23 +177,22 @@ export default function FuelScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }}>
+    <Screen edges={{ bottom: false }} glow>
       <ScrollView
-        className="flex-1 bg-obsidian"
+        className="flex-1"
         contentContainerStyle={{ paddingBottom: 28 }}
         showsVerticalScrollIndicator={false}
       >
         <View className="px-5 pt-1">
-          <Label style={styles.kicker}>Fuel</Label>
-          <Heading style={styles.title}>{formatHudDate(today())}</Heading>
+          <PageHeader kicker={t("tabs.fuel")} title={formatHudDate(today())} />
         </View>
 
         {schemaMissing ? (
           <View className="mt-4 px-5">
             <SurfaceCard className="px-4 py-4">
-              <Heading style={{ fontSize: 16 }}>Apply migration 0005</Heading>
+              <Heading style={{ fontSize: 16 }}>{t("fuel.migrationTitle")}</Heading>
               <Body style={styles.note}>
-                Fuel needs the fuel_targets and fuel_entries tables. Push 0005, then reopen this tab.
+                {t("fuel.migrationBody")}
               </Body>
             </SurfaceCard>
           </View>
@@ -193,46 +202,51 @@ export default function FuelScreen() {
               <SurfaceCard className="px-4 py-4">
                 {!target ? (
                   <>
-                    <Heading style={{ fontSize: 18 }}>Target needs a body</Heading>
+                    <Heading style={{ fontSize: 18 }}>{t("fuel.noTargetTitle")}</Heading>
                     <Body style={styles.note}>
-                      Add age, weight, and height on Profile so a calorie estimate can be calculated.
+                      {t("fuel.noTargetBody")}
                     </Body>
                   </>
                 ) : (
                   <>
                     <Text style={styles.hero}>
-                      {overBy > 0 ? `Over by ${overBy}` : `${Math.max(0, target.calories - eaten.calories)} left`}
+                      {overBy > 0 ? t("fuel.overBy", { n: overBy }) : t("fuel.left", { n: Math.max(0, target.calories - eaten.calories) })}
                     </Text>
                     <Body style={styles.note}>
-                      {overBy > 0
-                        ? "Tomorrow we just eat the target. The number is an estimate, not a prescription."
-                        : approximate
-                          ? "Approximate until sex is saved on the profile. It is an estimate, not a prescription."
-                          : `${eaten.calories} of ${target.calories} kcal logged. The target is an estimate, not a prescription.`}
+                      {!eaten.macrosComplete
+                        ? t("fuel.macrosIncomplete")
+                        : overBy > 0
+                          ? t("fuel.overNote")
+                          : approximate
+                            ? t("fuel.approxNote")
+                            : t("fuel.loggedNote", { eaten: eaten.calories, target: target.calories })}
                     </Body>
                     <View className="mt-4 gap-2.5">
                       <MacroBar
-                        label="Protein"
+                        label={t("fuel.protein")}
                         eaten={eaten.protein}
                         goal={target.protein_g}
                         tint={ZYNC.steel}
+                        incomplete={!eaten.macrosComplete}
                       />
                       <MacroBar
-                        label="Carbs"
+                        label={t("fuel.carbs")}
                         eaten={eaten.carbs}
                         goal={target.carbs_g}
                         tint={ZYNC.orange}
+                        incomplete={!eaten.macrosComplete}
                       />
                       <MacroBar
-                        label="Fat"
+                        label={t("fuel.fat")}
                         eaten={eaten.fat}
                         goal={target.fat_g}
                         tint={ZYNC.ghost}
+                        incomplete={!eaten.macrosComplete}
                       />
                     </View>
                     {proteinShort ? (
                       <Body style={styles.note}>
-                        Protein is short for Day {selectedProtocolDay}. Log a serving or take the post-workout card.
+                        {t("fuel.proteinShort", { day: selectedProtocolDay })}
                       </Body>
                     ) : null}
                   </>
@@ -244,7 +258,7 @@ export default function FuelScreen() {
               <View className="mt-3 px-5">
                 <SurfaceCard className="px-4 py-3">
                   <Body style={{ fontSize: 13, color: ZYNC.ghost }}>
-                    Rest day. Eat the protein target; skip the pre-workout carb bump.
+                    {t("fuel.restDay")}
                   </Body>
                 </SurfaceCard>
               </View>
@@ -253,7 +267,7 @@ export default function FuelScreen() {
             {showBefore ? (
               <View className="mt-3 px-5">
                 <SuggestCard
-                  title="Before you train"
+                  title={t("fuel.slot.pre_workout")}
                   foods={beforeFoods}
                   onLog={() => openLog("pre_workout", beforeFoods)}
                 />
@@ -263,7 +277,7 @@ export default function FuelScreen() {
             {showAfter ? (
               <View className="mt-3 px-5">
                 <SuggestCard
-                  title="After you trained"
+                  title={t("fuel.slot.post_workout")}
                   foods={afterFoods}
                   onLog={() => openLog("post_workout", afterFoods)}
                 />
@@ -285,7 +299,7 @@ export default function FuelScreen() {
               ) ? (
                 <MealSection
                   slot="pre_workout"
-                  title="Around training"
+                  title={t("fuel.aroundTraining")}
                   entries={entries.filter(
                     (entry) =>
                       entry.slot === "pre_workout" || entry.slot === "post_workout",
@@ -295,7 +309,7 @@ export default function FuelScreen() {
               ) : null}
             </View>
 
-            <Body style={styles.footer}>Photo log comes later.</Body>
+            <Body style={styles.footer}>{t("fuel.photoLater")}</Body>
           </>
         )}
       </ScrollView>
@@ -330,13 +344,21 @@ function SuggestCard({
         {foods.map((food) => (
           <Body key={food.name} style={{ fontSize: 13 }}>
             {food.name}
-            <Text style={{ color: ZYNC.ghost }}>{`  ${food.calories} kcal`}</Text>
+            <Text style={{ color: ZYNC.ghost }}>
+              {food.calories == null
+                ? `  ${t("fuel.kcalUnknown")}`
+                : `  ${food.calories} kcal`}
+            </Text>
           </Body>
         ))}
       </View>
-      <Pressable accessibilityRole="button" onPress={onLog} style={styles.logBtn}>
-        <Text style={styles.logLabel}>Log this</Text>
-      </Pressable>
+      <GradientButton
+        label={t("fuel.logThis")}
+        leadingIcon="plus"
+        size="md"
+        onPress={onLog}
+        style={{ marginTop: 14 }}
+      />
     </SurfaceCard>
   );
 }
@@ -360,21 +382,28 @@ function MealSection({
         <Label style={styles.kicker}>{title ?? SLOT_LABEL[slot]}</Label>
         {onAdd ? (
           <Pressable accessibilityRole="button" onPress={onAdd} hitSlop={8}>
-            <Text style={styles.add}>Add</Text>
+            <Text style={styles.add}>{t("fuel.add")}</Text>
           </Pressable>
         ) : null}
       </View>
       {entries.length === 0 ? (
-        <Body style={styles.note}>Nothing logged.</Body>
+        <Body style={styles.note}>{t("fuel.nothingLogged")}</Body>
       ) : (
         entries.map((entry) => (
           <View key={entry.id} className="mt-2 flex-row items-center justify-between gap-3">
             <Body numberOfLines={1} style={{ flex: 1, fontSize: 13 }}>
               {entry.name}
             </Body>
-            <Body style={{ fontSize: 12, color: ZYNC.ghost }}>{entry.calories} kcal</Body>
+            <Body style={{ fontSize: 12, color: ZYNC.ghost }}>
+              {entry.source === "manual" &&
+              entry.protein_g === 0 &&
+              entry.carbs_g === 0 &&
+              entry.fat_g === 0
+                ? `${entry.calories} kcal · ${t("fuel.kcalAwaiting")}`
+                : `${entry.calories} kcal`}
+            </Body>
             <Pressable accessibilityRole="button" onPress={() => onRemove(entry.id)} hitSlop={6}>
-              <Text style={styles.remove}>Remove</Text>
+              <Text style={styles.remove}>{t("fuel.remove")}</Text>
             </Pressable>
           </View>
         ))
@@ -388,42 +417,27 @@ function MacroBar({
   eaten,
   goal,
   tint,
+  incomplete = false,
 }: {
   label: string;
   eaten: number;
   goal: number;
   tint: string;
+  incomplete?: boolean;
 }) {
-  const pct = goal > 0 ? Math.min(100, (eaten / goal) * 100) : 0;
+  const pct = incomplete ? 0 : goal > 0 ? Math.min(100, (eaten / goal) * 100) : 0;
   return (
     <View>
       <View className="flex-row items-baseline justify-between">
         <Body style={{ fontSize: 12 }}>{label}</Body>
         <Body style={{ fontSize: 11, color: ZYNC.ghost }}>
-          {eaten} / {goal}g
+          {incomplete ? `${t("fuel.kcalAwaiting")} · ${goal}g` : `${eaten} / ${goal}g`}
         </Body>
       </View>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${pct}%`, backgroundColor: tint }]} />
       </View>
     </View>
-  );
-}
-
-function sumEntries(entries: FuelEntry[]): {
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-} {
-  return entries.reduce(
-    (sum, entry) => ({
-      calories: sum.calories + entry.calories,
-      protein: sum.protein + entry.protein_g,
-      carbs: sum.carbs + entry.carbs_g,
-      fat: sum.fat + entry.fat_g,
-    }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0 },
   );
 }
 
@@ -437,14 +451,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.4,
   },
-  title: {
-    fontSize: 22,
-    letterSpacing: 0.3,
-  },
   hero: {
     ...TYPE.clash,
-    fontSize: 32,
-    lineHeight: 36,
+    fontSize: 40,
+    lineHeight: 46,
     color: ZYNC.ink,
   },
   note: {
@@ -455,27 +465,14 @@ const styles = StyleSheet.create({
   },
   track: {
     marginTop: 4,
-    height: 6,
+    height: 8,
     overflow: "hidden",
     borderRadius: 999,
-    backgroundColor: ZYNC.line,
+    backgroundColor: "rgba(255,255,255,0.08)",
   },
   fill: {
     height: "100%",
     borderRadius: 999,
-  },
-  logBtn: {
-    marginTop: 12,
-    alignSelf: "flex-start",
-    borderRadius: 999,
-    backgroundColor: ZYNC.orange,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  logLabel: {
-    ...TYPE.satoshiBold,
-    fontSize: 12,
-    color: ZYNC.ink,
   },
   add: {
     ...TYPE.satoshiBold,

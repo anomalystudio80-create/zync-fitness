@@ -10,6 +10,7 @@ import Animated, {
 
 import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
+import { t } from "@/i18n";
 
 const REST_DEFAULT = 90;
 const PULSE_MS = 900;
@@ -90,7 +91,7 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
       <View style={styles.bar}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Subtract 30 seconds"
+          accessibilityLabel={t("rest.minus30")}
           onPress={() => nudge(-30)}
           style={styles.nudge}
         >
@@ -99,12 +100,12 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
 
         <Animated.View style={[styles.ring, ringStyle]}>
           <Text style={styles.clock}>{formatClock(left)}</Text>
-          <Text style={styles.caption}>{left === 0 ? "Go" : "Rest"}</Text>
+          <Text style={styles.caption}>{left === 0 ? t("rest.go") : t("rest.rest")}</Text>
         </Animated.View>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add 30 seconds"
+          accessibilityLabel={t("rest.plus30")}
           onPress={() => nudge(30)}
           style={styles.nudge}
         >
@@ -114,11 +115,11 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Skip rest"
+        accessibilityLabel={t("rest.skipRest")}
         onPress={skip}
         style={styles.skip}
       >
-        <Text style={styles.skipLabel}>Skip</Text>
+        <Text style={styles.skipLabel}>{t("rest.skip")}</Text>
       </Pressable>
     </View>
   );
@@ -149,8 +150,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.obsidian,
+    borderColor: "rgba(255,92,0,0.30)",
+    backgroundColor: "rgba(22,23,31,0.96)",
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
   },
   ring: {
     height: 88,
@@ -160,7 +165,7 @@ const styles = StyleSheet.create({
     borderRadius: 44,
     borderWidth: 3,
     borderColor: ZYNC.orange,
-    backgroundColor: ZYNC.surface,
+    backgroundColor: "rgba(255,92,0,0.08)",
     shadowColor: ZYNC.orange,
     shadowOpacity: 0.45,
     shadowRadius: 12,
@@ -188,8 +193,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
   },
   nudgeLabel: {
     ...TYPE.satoshiBold,

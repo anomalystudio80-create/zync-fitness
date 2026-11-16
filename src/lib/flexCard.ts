@@ -38,6 +38,7 @@ export type FlexCardData = {
   backMuscles: MuscleGroup[];
   insight: string;
   isRecovery: boolean;
+  recapLines?: string[];
 };
 
 /** Viral session name from the muscles that actually got loaded. */

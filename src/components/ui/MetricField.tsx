@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
 import { TYPE } from "@/lib/fonts";
-import { ZYNC } from "@/lib/theme";
+import { GLASS, ZYNC } from "@/lib/theme";
+import { t } from "@/i18n";
 
 type MetricFieldProps = {
   label: string;
@@ -80,12 +81,13 @@ export function MetricField({
     ? "border-ember/70"
     : focused
       ? "border-ember/40"
-      : "border-line";
+      : "border-white/10";
 
   return (
     <View>
       <View
-        className={`flex-row items-center justify-between rounded-2xl border ${borderTone} bg-surface px-5 py-4`}
+        className={`flex-row items-center justify-between rounded-[22px] border ${borderTone} px-5 py-4`}
+        style={{ backgroundColor: GLASS.surface }}
       >
         <View className="flex-1">
           <Text style={[TYPE.satoshiBold, { fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: ZYNC.ghost }]}>
@@ -111,8 +113,8 @@ export function MetricField({
               placeholder={placeholder}
               placeholderTextColor={ZYNC.ghost}
               selectionColor={ZYNC.orange}
-              accessibilityLabel={`${label} in ${unit}`}
-              className="p-0 text-3xl font-semibold text-ink"
+              accessibilityLabel={t("metric.inUnit", { label, unit })}
+              className="p-0 text-3xl text-ink"
               // Sized to its content so the unit sits right beside the number
               // instead of being pushed onto a second line.
               style={
@@ -148,11 +150,12 @@ function StepButton({ label, onPress }: { label: string; onPress: () => void }) 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label === "+" ? "Increase" : "Decrease"}
+      accessibilityLabel={label === "+" ? t("metric.increase") : t("metric.decrease")}
       onPress={onPress}
-      className="h-11 w-11 items-center justify-center rounded-xl border border-line bg-obsidian active:opacity-70"
+      className="h-11 w-11 items-center justify-center rounded-full border border-white/15 active:opacity-70"
+      style={{ backgroundColor: "rgba(255,255,255,0.06)" }}
     >
-      <Text style={[TYPE.satoshi, { fontSize: 20, color: ZYNC.ghost }]}>{label}</Text>
+      <Text style={[TYPE.satoshiBold, { fontSize: 20, color: ZYNC.ink }]}>{label}</Text>
     </Pressable>
   );
 }

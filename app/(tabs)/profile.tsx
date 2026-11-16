@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,7 +12,13 @@ import {
   View,
 } from "react-native";
 
-import { Button } from "@/components/ui/Button";
+import { LinearGradient } from "expo-linear-gradient";
+
+import { GlowCard } from "@/components/ui/GlowCard";
+import { GradientButton, PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
+import { IconRow, IconTile } from "@/components/ui/IconRow";
+import { Pill } from "@/components/ui/Pill";
+import { PageHeader, SectionHeading } from "@/components/ui/SectionHeading";
 import { MetricField } from "@/components/ui/MetricField";
 import { ObjectiveOption } from "@/components/ui/ObjectiveOption";
 import { Screen } from "@/components/ui/Screen";
@@ -19,7 +26,7 @@ import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
-import { TRAINING_DISCLAIMER } from "@/content/legal";
+import { trainingDisclaimer } from "@/content/legal";
 import { confirmDestructive } from "@/lib/confirm";
 import { objectiveToPrimaryGoal, sexLabel } from "@/lib/bioProfile";
 import { FONTS, TYPE } from "@/lib/fonts";
@@ -45,12 +52,17 @@ import {
   type Objective,
   type SessionMinutes,
 } from "@/types/database";
+import { useI18n } from "@/i18n";
+import { useSubscription } from "@/lib/subscription";
 
 export default function ProfileScreen() {
-  const { session, profile, refreshProfile, signOut, isMock, replayOnboarding } =
+  const { t, language, setLanguage } = useI18n();
+  const { session, profile, refreshProfile, signOut, deleteAccount, isMock, replayOnboarding } =
     useAuth();
   const { resetDemo: resetBoard } = useTodayBoard();
   const { saveBioProfile, protocolStatus, protocolError } = useUserProfile();
+  const { isPremium, restore, manageSubscription } = useSubscription();
+  const [restoring, setRestoring] = useState(false);
 
   const [name, setName] = useState(profile?.display_name ?? "");
   const [objective, setObjective] = useState<Objective>(
@@ -168,6 +180,14 @@ export default function ProfileScreen() {
         experience !== profile.experience ||
         !sameList(equipment, profile.equipment);
 
+      if (bioChanged && profile.biological_sex && !isPremium) {
+        // Regenerating the AI plan is Premium.
+        Alert.alert(t("paywall.kicker"), t("paywall.regenLocked"), [
+          { text: t("paywall.close"), style: "cancel" },
+          { text: t("paywall.upgrade"), onPress: () => router.push("/paywall") },
+        ]);
+        return;
+      }
       if (bioChanged && profile.biological_sex) {
         await saveBioProfile(
           {
@@ -186,7 +206,7 @@ export default function ProfileScreen() {
       setError(
         saveError instanceof Error
           ? saveError.message
-          : "Could not save your profile.",
+          : t("profile.saveError"),
       );
     } finally {
       setSaving(false);
@@ -195,9 +215,9 @@ export default function ProfileScreen() {
 
   const resetDemo = () => {
     confirmDestructive(
-      "Reset demo data",
-      "Restore the seeded profile, fatigue heatmap, queued today session, and workout history. This only affects the offline demo.",
-      "Reset",
+      t("profile.resetDemoTitle"),
+      t("profile.resetDemoBody"),
+      t("profile.reset"),
       () => {
         void (async () => {
           setResetting(true);
@@ -210,7 +230,7 @@ export default function ProfileScreen() {
             setError(
               resetError instanceof Error
                 ? resetError.message
-                : "Could not reset the demo.",
+                : t("profile.resetError"),
             );
           } finally {
             setResetting(false);
@@ -221,7 +241,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }}>
+    <Screen edges={{ bottom: false }} glow>
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -233,36 +253,40 @@ export default function ProfileScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View className="px-5 pt-1">
-            <Label style={{ fontSize: 11, letterSpacing: 1.6 }}>Profile</Label>
-            <Heading style={{ fontSize: 22, letterSpacing: 0.3 }}>You</Heading>
-            {session?.email ? (
-              <Body style={{ marginTop: 4, fontSize: 13, color: ZYNC.ghost }}>
-                {session.email}
-              </Body>
-            ) : null}
+            <View style={styles.identity}>
+              <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
+                <Heading style={styles.avatarLetter}>
+                  {(profile?.display_name?.trim()?.[0] ?? session?.email?.[0] ?? "Z").toUpperCase()}
+                </Heading>
+              </LinearGradient>
+              <PageHeader
+                style={{ flex: 1 }}
+                kicker={t("profile.label")}
+                title={profile?.display_name?.trim() || t("profile.you")}
+                subtitle={session?.email ?? null}
+              />
+            </View>
 
-            <Label style={{ marginBottom: 12, marginTop: 24, fontSize: 11, letterSpacing: 1.4 }}>
-              Name
-            </Label>
-            <View className="rounded-2xl border border-line bg-surface px-5 py-4">
+            <SectionHeading label={t("profile.name")} style={{ marginTop: 26 }} />
+            <View style={styles.field}>
               <TextInput
                 value={name}
                 onChangeText={(value) => {
                   setName(value);
                   setSaved(false);
                 }}
-                placeholder="What should the coach call you?"
+                placeholder={t("profile.namePlaceholder")}
                 placeholderTextColor={ZYNC.ghost}
                 selectionColor={ZYNC.orange}
                 autoCapitalize="words"
                 autoCorrect={false}
-                accessibilityLabel="Display name"
+                accessibilityLabel={t("profile.displayName")}
                 style={[TYPE.satoshiBold, { outlineStyle: "none", fontSize: 18, color: ZYNC.ink } as never]}
               />
             </View>
 
-            <Text style={styles.sexHeading}>Biological sex</Text>
-            <View className="rounded-2xl border border-line bg-surface px-5 py-4">
+            <SectionHeading label={t("profile.biologicalSex")} style={{ marginTop: 26 }} />
+            <View style={styles.field}>
               <Text
                 style={[
                   TYPE.satoshiBold,
@@ -271,13 +295,11 @@ export default function ProfileScreen() {
               >
                 {profile?.biological_sex
                   ? sexLabel(profile.biological_sex)
-                  : "Set when you create your account"}
+                  : t("profile.sexUnset")}
               </Text>
             </View>
 
-            <Label style={{ marginBottom: 8, marginTop: 24, fontSize: 11, letterSpacing: 1.4 }}>
-              Goal
-            </Label>
+            <SectionHeading label={t("profile.goal")} style={{ marginTop: 26 }} />
             <View className="gap-2">
               {OBJECTIVES.map((option) => (
                 <ObjectiveOption
@@ -292,9 +314,7 @@ export default function ProfileScreen() {
               ))}
             </View>
 
-            <Label style={{ marginBottom: 12, marginTop: 24, fontSize: 11, letterSpacing: 1.4 }}>
-              Experience
-            </Label>
+            <SectionHeading label={t("profile.experience")} style={{ marginTop: 26 }} />
             <View className="flex-row flex-wrap gap-2">
               {EXPERIENCE_LEVELS.map((level) => (
                 <Chip
@@ -309,9 +329,7 @@ export default function ProfileScreen() {
               ))}
             </View>
 
-            <Label style={{ marginBottom: 12, marginTop: 24, fontSize: 11, letterSpacing: 1.4 }}>
-              Equipment
-            </Label>
+            <SectionHeading label={t("profile.equipment")} style={{ marginTop: 26 }} />
             <View className="flex-row flex-wrap gap-2">
               {EQUIPMENT_OPTIONS.map((option) => {
                 const selected = equipment.includes(option);
@@ -329,14 +347,12 @@ export default function ProfileScreen() {
               })}
             </View>
 
-            <Label style={{ marginBottom: 12, marginTop: 24, fontSize: 11, letterSpacing: 1.4 }}>
-              Session length
-            </Label>
+            <SectionHeading label={t("profile.sessionLength")} style={{ marginTop: 26 }} />
             <View className="flex-row flex-wrap gap-2">
               {SESSION_MINUTES.map((option) => (
                 <Chip
                   key={option}
-                  label={`${option} min`}
+                  label={t("common.minutes", { count: option })}
                   selected={minutes === option}
                   onPress={() => {
                     setMinutes(option);
@@ -346,9 +362,7 @@ export default function ProfileScreen() {
               ))}
             </View>
 
-            <Label style={{ marginBottom: 12, marginTop: 24, fontSize: 11, letterSpacing: 1.4 }}>
-              Metrics
-            </Label>
+            <SectionHeading label={t("profile.metrics")} style={{ marginTop: 26 }} />
             <View className="mb-3 flex-row gap-2">
               {(["kg", "lbs"] as const).map((option) => (
                 <Chip
@@ -366,8 +380,8 @@ export default function ProfileScreen() {
             </View>
             <View className="gap-4">
               <MetricField
-                label="Age"
-                unit="years"
+                label={t("profile.age")}
+                unit={t("profile.years")}
                 value={age}
                 onChange={(value) => {
                   setAge(value);
@@ -379,7 +393,7 @@ export default function ProfileScreen() {
                 placeholder="30"
               />
               <MetricField
-                label="Weight"
+                label={t("profile.weight")}
                 unit={unit}
                 value={displayWeight}
                 onChange={(value) => {
@@ -400,7 +414,7 @@ export default function ProfileScreen() {
                 placeholder={unit === "lbs" ? "165" : "75"}
               />
               <MetricField
-                label="Height"
+                label={t("profile.height")}
                 unit="cm"
                 value={height}
                 onChange={(value) => {
@@ -414,78 +428,163 @@ export default function ProfileScreen() {
               />
             </View>
 
+            <SectionHeading label={t("profile.language")} style={{ marginTop: 26 }} />
+            <View className="flex-row flex-wrap gap-2">
+              {(["en", "es"] as const).map((option) => (
+                <Chip
+                  key={option}
+                  label={option === "en" ? "English" : "Español"}
+                  selected={language === option}
+                  onPress={() => void setLanguage(option)}
+                />
+              ))}
+            </View>
+
             {error || protocolError ? (
               <Text style={[TYPE.satoshi, { marginTop: 16, fontSize: 14, color: ZYNC.ember }]}>
                 {error ?? protocolError}
               </Text>
             ) : null}
 
-            <Button
-              label={saved && !dirty ? "Saved" : "Save changes"}
-              className="mt-5"
+            <GradientButton
+              label={saved && !dirty ? t("profile.saved") : t("profile.saveChanges")}
+              leadingIcon={saved && !dirty ? "check" : undefined}
+              style={{ marginTop: 22 }}
               onPress={() => void save()}
               disabled={!dirty || !metricsValid}
               loading={saving || protocolStatus === "loading"}
             />
 
-            <View className="mt-6">
-              <Button
-                label="Replay onboarding"
-                variant="secondary"
+            <SectionHeading label={t("paywall.sectionTitle")} style={{ marginTop: 34 }} />
+            <GlowCard accent="orange">
+              <View style={styles.premiumRow}>
+                <IconTile icon={isPremium ? "check-decagram" : "lightning-bolt"} size={42} />
+                <View style={{ flex: 1 }}>
+                  <Heading style={{ fontSize: 18, lineHeight: 23 }}>
+                    {isPremium ? t("paywall.premiumActive") : t("paywall.kicker")}
+                  </Heading>
+                  <Body style={{ marginTop: 3, fontSize: 13, lineHeight: 18, color: ZYNC.ghost }}>
+                    {isPremium ? t("paywall.manageHint") : t("paywall.subhead")}
+                  </Body>
+                </View>
+              </View>
+              {isPremium ? (
+                <GradientButton
+                  label={t("paywall.manage")}
+                  variant="glass"
+                  size="md"
+                  style={{ marginTop: 14 }}
+                  onPress={() => void manageSubscription()}
+                />
+              ) : (
+                <GradientButton
+                  label={t("paywall.upgrade")}
+                  icon="arrow-right"
+                  size="md"
+                  style={{ marginTop: 14 }}
+                  onPress={() => router.push("/paywall")}
+                />
+              )}
+              <IconRow
+                icon="restore"
+                tint={ZYNC.ghost}
+                title={t("paywall.restore")}
+                loading={restoring}
+                onPress={() => {
+                  setRestoring(true);
+                  void restore()
+                    .then((ok) =>
+                      Alert.alert(
+                        ok ? t("paywall.restoredTitle") : t("paywall.nothingTitle"),
+                        ok ? t("paywall.restoredBody") : t("paywall.nothingBody"),
+                      ),
+                    )
+                    .catch((err: unknown) =>
+                      Alert.alert(t("paywall.errorTitle"), err instanceof Error ? err.message : t("common.tryAgain")),
+                    )
+                    .finally(() => setRestoring(false));
+                }}
+              />
+            </GlowCard>
+
+            <SectionHeading label={t("profile.accountSection")} style={{ marginTop: 30 }} />
+            <GlowCard contentStyle={styles.listCard}>
+              <IconRow
+                icon="replay"
+                tint={ZYNC.steel}
+                title={t("profile.replayOnboarding")}
+                subtitle={t("profile.replayHint")}
+                loading={replaying}
                 onPress={() => {
                   setReplaying(true);
                   void replayOnboarding().finally(() => setReplaying(false));
                 }}
-                loading={replaying}
               />
-              <Body style={{ marginTop: 8, paddingHorizontal: 4, fontSize: 12, color: ZYNC.ghost }}>
-                Shows the welcome flow again. Your workouts and heatmap stay put.
-              </Body>
-            </View>
-
-            {isMock ? (
-              <View className="mt-6">
-                <Button
-                  label="Reset demo data"
-                  variant="secondary"
-                  onPress={resetDemo}
+              {isMock ? (
+                <IconRow
+                  divider
+                  icon="restart"
+                  tint={ZYNC.steel}
+                  title={t("profile.resetDemoTitle")}
+                  subtitle={t("profile.resetDemoHint")}
                   loading={resetting}
+                  onPress={resetDemo}
                 />
-                <Body style={{ marginTop: 8, paddingHorizontal: 4, fontSize: 12, color: ZYNC.ghost }}>
-                  Restores the seeded heatmap, streak, and workout history.
-                </Body>
-              </View>
-            ) : null}
-
-            <View className="mt-8">
-              <Body style={{ fontSize: 13, lineHeight: 18, color: ZYNC.ghost }}>
-                {TRAINING_DISCLAIMER}
-              </Body>
-              <View className="mt-3 flex-row gap-4">
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel="Privacy policy"
-                  onPress={() => router.push("/privacy")}
-                  className="py-2 active:opacity-70"
-                >
-                  <Text style={styles.legalLink}>Privacy</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel="Terms"
-                  onPress={() => router.push("/terms")}
-                  className="py-2 active:opacity-70"
-                >
-                  <Text style={styles.legalLink}>Terms</Text>
-                </Pressable>
-              </View>
-              <Button
-                label="Sign out"
-                variant="ghost"
-                onPress={() => void signOut()}
-                className="mt-4"
+              ) : null}
+              <IconRow
+                divider
+                icon="shield-lock-outline"
+                tint={ZYNC.ghost}
+                title={t("legal.privacy")}
+                accessibilityRole="link"
+                accessibilityLabel={t("legal.privacyPolicy")}
+                chevron
+                onPress={() => router.push("/privacy")}
               />
-            </View>
+              <IconRow
+                divider
+                icon="file-document-outline"
+                tint={ZYNC.ghost}
+                title={t("legal.terms")}
+                accessibilityRole="link"
+                accessibilityLabel={t("legal.terms")}
+                chevron
+                onPress={() => router.push("/terms")}
+              />
+              <IconRow
+                divider
+                icon="logout"
+                tint={ZYNC.ghost}
+                title={t("profile.signOut")}
+                onPress={() => void signOut()}
+              />
+              <IconRow
+                divider
+                icon="trash-can-outline"
+                tint={ZYNC.ember}
+                titleColor={ZYNC.ember}
+                title={t("profile.deleteAccount")}
+                onPress={() =>
+                  confirmDestructive(
+                    t("profile.deleteTitle"),
+                    t("profile.deleteBody"),
+                    t("common.delete"),
+                    () => {
+                      void deleteAccount().catch((err: unknown) =>
+                        Alert.alert(
+                          t("profile.deleteError"),
+                          err instanceof Error ? err.message : t("common.tryAgain"),
+                        ),
+                      );
+                    },
+                  )
+                }
+              />
+            </GlowCard>
+
+            <Body style={{ marginTop: 18, paddingHorizontal: 4, fontSize: 12, lineHeight: 17, color: ZYNC.ghost }}>
+              {trainingDisclaimer()}
+            </Body>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -502,32 +601,7 @@ function Chip({
   selected: boolean;
   onPress: () => void;
 }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className={`rounded-full border px-3.5 py-2 ${
-        selected
-          ? "border-orange/60 bg-orange/15"
-          : "border-line bg-surface"
-      }`}
-    >
-      <Text
-        style={[
-          TYPE.satoshiBold,
-          {
-            fontSize: 12,
-            letterSpacing: 0.8,
-            textTransform: "uppercase",
-            color: selected ? ZYNC.orange : ZYNC.ghost,
-          },
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
+  return <Pill label={label} selected={selected} onPress={onPress} uppercase accessibilityLabel={label} />;
 }
 
 function toggleEquipment(current: Equipment[], option: Equipment): Equipment[] {
@@ -546,20 +620,39 @@ function sameList(a: readonly string[], b: readonly string[] | undefined): boole
 }
 
 const styles = StyleSheet.create({
-  legalLink: {
-    fontFamily: FONTS.satoshiBold,
-    fontSize: 15,
-    color: ZYNC.steel,
-    fontWeight: "700",
+  identity: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
   },
-  sexHeading: {
-    marginTop: 24,
-    marginBottom: 10,
-    fontFamily: FONTS.clashBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: ZYNC.ghost,
-    fontWeight: "700",
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.3)",
+  },
+  avatarLetter: {
+    fontSize: 26,
+    lineHeight: 30,
+  },
+  field: {
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  premiumRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  listCard: {
+    paddingVertical: 4,
+    paddingHorizontal: 14,
   },
 });

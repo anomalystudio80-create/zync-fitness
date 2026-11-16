@@ -1,0 +1,67 @@
+import { macrosKnown, type ParsedFood } from "@/lib/fuel/parseMealText";
+import type { FuelEntry, FuelSource } from "@/types/database";
+
+export type FuelDayTotals = {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  /** False when any saved row is kcal-only (macros were never known). */
+  macrosComplete: boolean;
+  /** Saved rows always have known kcal; empty day is a known empty total. */
+  caloriesComplete: boolean;
+};
+
+/**
+ * Manual kcal-only corrections persist macros as 0 because fuel_entries has
+ * no unknown column. That 0 is a sentinel, not a measured zero.
+ */
+export function isKcalOnlyEntry(entry: FuelEntry): boolean {
+  return (
+    entry.source === "manual" &&
+    entry.protein_g === 0 &&
+    entry.carbs_g === 0 &&
+    entry.fat_g === 0
+  );
+}
+
+export function sumFuelDay(entries: FuelEntry[]): FuelDayTotals {
+  const kcalOnly = entries.filter(isKcalOnlyEntry);
+  return {
+    calories: entries.reduce((sum, entry) => sum + entry.calories, 0),
+    protein: entries.reduce(
+      (sum, entry) => sum + (isKcalOnlyEntry(entry) ? 0 : entry.protein_g),
+      0,
+    ),
+    carbs: entries.reduce(
+      (sum, entry) => sum + (isKcalOnlyEntry(entry) ? 0 : entry.carbs_g),
+      0,
+    ),
+    fat: entries.reduce(
+      (sum, entry) => sum + (isKcalOnlyEntry(entry) ? 0 : entry.fat_g),
+      0,
+    ),
+    caloriesComplete: true,
+    macrosComplete: kcalOnly.length === 0,
+  };
+}
+
+export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): FuelSource {
+  if (food.certainty === "corrected" && !macrosKnown(food)) return "manual";
+  return fallback;
+}
+
+export function persistableMacros(food: ParsedFood): {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+} | null {
+  if (food.calories == null) return null;
+  return {
+    calories: food.calories,
+    protein_g: food.protein_g ?? 0,
+    carbs_g: food.carbs_g ?? 0,
+    fat_g: food.fat_g ?? 0,
+  };
+}

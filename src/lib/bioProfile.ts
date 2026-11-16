@@ -11,6 +11,7 @@ import {
   parseTrainingProtocol,
 } from "@/services/aiCoach";
 import type { BiologicalSex, ExperienceLevel, Objective } from "@/types/database";
+import { t } from "@/i18n";
 
 /** Endurance is stored as the existing Marathon objective. */
 export function primaryGoalToObjective(goal: PrimaryGoal): Objective {
@@ -72,5 +73,5 @@ export function parseStoredProtocol(value: unknown): TrainingProtocol | null {
 }
 
 export function sexLabel(sex: BiologicalSex): string {
-  return sex === "male" ? "Male" : "Female";
+  return sex === "male" ? t("labels.sex.male") : t("labels.sex.female");
 }

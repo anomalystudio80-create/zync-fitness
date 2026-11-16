@@ -1,6 +1,7 @@
 import { normalizeMuscleGroups } from "@/lib/muscles";
 import { getSupabase, isSupabaseConfigured } from "@/services/supabase";
 import type { Equipment } from "@/types/database";
+import { getLanguage } from "@/i18n";
 
 export const BIOLOGICAL_SEXES = ["male", "female"] as const;
 export type BiologicalSex = (typeof BIOLOGICAL_SEXES)[number];
@@ -110,7 +111,7 @@ async function invokeZyncAi(
   }
 
   const { data: payload, error } = await getSupabase().functions.invoke("zync-ai", {
-    body: { action, data },
+    body: { action, data, language: getLanguage() },
   });
 
   if (error) {

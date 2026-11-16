@@ -10,19 +10,27 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GradientButton } from "@/components/ui/GradientButton";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
-import { parseMealText, type ParsedFood } from "@/lib/fuel/parseMealText";
+import {
+  applyCalorieCorrection,
+  formatFoodCalories,
+  mealReadyToSave,
+  parseMealText,
+  type ParsedFood,
+} from "@/lib/fuel/parseMealText";
 import { ZYNC } from "@/lib/theme";
 import type { FuelSlot } from "@/types/database";
+import { t } from "@/i18n";
 
 const SLOT_LABEL: Record<FuelSlot, string> = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-  snack: "Snack",
-  pre_workout: "Before you train",
-  post_workout: "After you trained",
+  get breakfast() { return t("fuel.slot.breakfast"); },
+  get lunch() { return t("fuel.slot.lunch"); },
+  get dinner() { return t("fuel.slot.dinner"); },
+  get snack() { return t("fuel.slot.snack"); },
+  get pre_workout() { return t("fuel.slot.pre_workout"); },
+  get post_workout() { return t("fuel.slot.post_workout"); },
 };
 
 export function LogMealSheet({
@@ -50,28 +58,28 @@ export function LogMealSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, slot]);
 
-  const canSave = foods.length > 0 && foods.every((food) => food.calories > 0);
+  const canSave = mealReadyToSave(foods);
 
   const sheet = (
-    <Pressable accessibilityLabel="Dismiss food log" onPress={onClose} style={styles.overlay}>
+    <Pressable accessibilityLabel={t("fuel.dismissLog")} onPress={onClose} style={styles.overlay}>
       <Pressable
         onPress={(event) => event.stopPropagation()}
-        className="rounded-t-3xl border-t border-line bg-obsidian px-5 pt-4"
+        className="rounded-t-[32px] border-t border-orange/30 bg-surface px-5 pt-3"
         style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
       >
         <View className="mb-4 items-center">
-          <View className="h-1 w-10 rounded-full bg-line" />
+          <View className="h-1.5 w-12 rounded-full bg-white/20" />
         </View>
         <Label style={styles.kicker}>{SLOT_LABEL[slot]}</Label>
-        <Heading style={styles.title}>Log food</Heading>
-        <Body style={styles.hint}>Photo log comes later.</Body>
+        <Heading style={styles.title}>{t("fuel.logFood")}</Heading>
+        <Body style={styles.hint}>{t("fuel.photoLater")}</Body>
 
         {preset ? null : (
           <>
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="chicken, rice, broccoli"
+              placeholder={t("fuel.mealPlaceholder")}
               placeholderTextColor={ZYNC.ghost}
               style={styles.input}
               autoCorrect
@@ -83,7 +91,7 @@ export function LogMealSheet({
               onPress={() => setFoods(parseMealText(text))}
               style={styles.secondary}
             >
-              <Text style={styles.secondaryLabel}>Read it</Text>
+              <Text style={styles.secondaryLabel}>{t("fuel.readIt")}</Text>
             </Pressable>
           </>
         )}
@@ -96,20 +104,36 @@ export function LogMealSheet({
                   {food.name}
                 </Body>
                 <Body style={styles.macros}>
-                  {food.matched
-                    ? `${food.protein_g}p · ${food.carbs_g}c · ${food.fat_g}f`
-                    : "Not in the list — set kcal"}
+                  {food.certainty === "catalog"
+                    ? `${food.protein_g ?? "—"}p · ${food.carbs_g ?? "—"}c · ${food.fat_g ?? "—"}f · ${t("fuel.estimateLabel")}`
+                    : food.certainty === "corrected"
+                      ? food.protein_g == null
+                        ? t("fuel.macrosIncomplete")
+                        : `${food.protein_g}p · ${food.carbs_g}c · ${food.fat_g}f`
+                      : food.certainty === "ambiguous"
+                        ? t("fuel.ambiguousPortion")
+                        : t("fuel.notInList")}
                 </Body>
+                {food.noteKey ? (
+                  <Body style={[styles.macros, { marginTop: 2 }]}>{t(food.noteKey)}</Body>
+                ) : null}
               </View>
               <TextInput
-                value={`${food.calories}`}
+                value={formatFoodCalories(food)}
+                placeholder={t("fuel.enterKcal")}
+                placeholderTextColor={ZYNC.ghost}
                 keyboardType="number-pad"
                 onChangeText={(value) => {
-                  const calories = Number.parseInt(value.replace(/[^\d]/g, ""), 10);
+                  const digits = value.replace(/[^\d]/g, "");
+                  const calories =
+                    digits.length === 0 ? null : Number.parseInt(digits, 10);
                   setFoods((current) =>
                     current.map((item, itemIndex) =>
                       itemIndex === index
-                        ? { ...item, calories: Number.isFinite(calories) ? calories : 0 }
+                        ? applyCalorieCorrection(
+                            item,
+                            calories != null && Number.isFinite(calories) ? calories : null,
+                          )
                         : item,
                     ),
                   );
@@ -120,15 +144,17 @@ export function LogMealSheet({
           ))}
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canSave }}
+        {foods.length > 0 && !canSave ? (
+          <Body style={[styles.macros, { marginTop: 10 }]}>{t("fuel.cannotSaveUnknown")}</Body>
+        ) : null}
+
+        <GradientButton
+          label={t("fuel.addTo", { slot: SLOT_LABEL[slot].toLowerCase() })}
+          leadingIcon="plus"
           disabled={!canSave}
           onPress={() => onSave(foods)}
-          style={[styles.cta, !canSave && styles.ctaOff]}
-        >
-          <Text style={styles.ctaLabel}>Add to {SLOT_LABEL[slot].toLowerCase()}</Text>
-        </Pressable>
+          style={{ marginTop: 16 }}
+        />
       </Pressable>
     </Pressable>
   );
@@ -170,7 +196,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(18,19,26,0.88)",
+    backgroundColor: "rgba(6,7,12,0.72)",
     ...(Platform.OS === "web"
       ? {
           position: "fixed" as const,
@@ -200,8 +226,8 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
     color: ZYNC.ink,
     fontSize: 15,
     paddingHorizontal: 14,
@@ -227,8 +253,8 @@ const styles = StyleSheet.create({
     gap: 10,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
@@ -246,20 +272,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: "center",
     paddingVertical: 6,
-  },
-  cta: {
-    marginTop: 16,
-    alignItems: "center",
-    borderRadius: 14,
-    backgroundColor: ZYNC.orange,
-    paddingVertical: 12,
-  },
-  ctaOff: {
-    opacity: 0.4,
-  },
-  ctaLabel: {
-    ...TYPE.satoshiBold,
-    fontSize: 14,
-    color: ZYNC.ink,
   },
 });

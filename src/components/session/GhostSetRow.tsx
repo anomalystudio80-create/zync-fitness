@@ -7,6 +7,7 @@ import { clampExerciseValue, EXERCISE_LIMITS, formatWeight } from "@/lib/exercis
 import { FONTS } from "@/lib/fonts";
 import type { SetDraft } from "@/lib/ghostSets";
 import { kgToLbs, lbsToKg, roundUnit, type WeightUnit } from "@/lib/units";
+import { t } from "@/i18n";
 
 const BORDER = "#2C2E3A";
 
@@ -24,11 +25,11 @@ type GhostSetRowProps = {
 export function SetLogHeader({ unit }: { unit: WeightUnit }) {
   return (
     <View style={styles.header}>
-      <Text style={[styles.headerLabel, styles.setCol]}>Set</Text>
+      <Text style={[styles.headerLabel, styles.setCol]}>{t("session.set")}</Text>
       <Text style={[styles.headerLabel, styles.fieldCol]}>
         {unit === "lbs" ? "Lbs" : "Kg"}
       </Text>
-      <Text style={[styles.headerLabel, styles.fieldCol]}>Reps</Text>
+      <Text style={[styles.headerLabel, styles.fieldCol]}>{t("session.reps")}</Text>
       <View style={styles.checkCol}>
         <MaterialCommunityIcons name="check" size={12} color={ZYNC.ghost} />
       </View>
@@ -77,7 +78,7 @@ export function GhostSetRow({
           }
         />
         <GhostField
-          label="Reps"
+          label={t("session.reps")}
           value={set.reps}
           ghost={ghostReps === null ? "" : String(ghostReps)}
           confirmed={set.confirmed}
@@ -91,8 +92,8 @@ export function GhostSetRow({
         accessibilityRole="button"
         accessibilityLabel={
           set.confirmed
-            ? `Set ${index + 1} logged`
-            : `Log set ${index + 1}${ghostReps != null ? ` · ${ghostReps} reps` : ""}${
+            ? t("session.setLogged", { n: index + 1 })
+            : `${t("session.logSet", { n: index + 1 })}${ghostReps != null ? ` · ${t("session.nReps", { count: ghostReps })}` : ""}${
                 ghostWeight ? ` · ${ghostWeight} ${weightLabel}` : ""
               }`
         }
@@ -272,7 +273,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     height: 36,
     paddingHorizontal: 6,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     textAlign: "center",
     fontFamily: FONTS.satoshiMedium,
@@ -281,11 +282,11 @@ const styles = StyleSheet.create({
   },
   fieldOff: {
     borderColor: BORDER,
-    backgroundColor: ZYNC.obsidian,
+    backgroundColor: "rgba(255,255,255,0.04)",
   },
   fieldOn: {
     borderColor: BORDER,
-    backgroundColor: ZYNC.obsidian,
+    backgroundColor: "rgba(255,255,255,0.04)",
   },
   check: {
     width: CHECK_COL,
@@ -293,12 +294,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
   },
   checkOff: {
     borderColor: BORDER,
-    backgroundColor: ZYNC.obsidian,
+    backgroundColor: "rgba(255,255,255,0.04)",
   },
   checkOn: {
     borderColor: ZYNC.orange,

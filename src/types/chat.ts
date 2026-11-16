@@ -37,6 +37,7 @@ export type ChatController = {
   /** Suggested replies shown above the composer, e.g. "Only 20 minutes today". */
   quickReplies: string[];
   send: (text: string) => void;
+  retryLast?: () => void;
   acceptProposal?: (message: ChatMessage) => void;
   /** Ask for a different plan without persisting the current proposal. */
   declineProposal?: (message: ChatMessage) => void;

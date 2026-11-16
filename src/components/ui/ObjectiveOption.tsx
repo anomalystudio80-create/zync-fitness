@@ -28,7 +28,7 @@ export function ObjectiveOption({
       >
         <View
           className={`h-12 w-12 items-center justify-center rounded-2xl ${
-            selected ? "bg-orange/20" : "bg-obsidian"
+            selected ? "bg-orange/20" : "bg-white/5"
           }`}
         >
           <MaterialCommunityIcons
@@ -48,7 +48,7 @@ export function ObjectiveOption({
         <MaterialCommunityIcons
           name={selected ? "check-circle" : "circle-outline"}
           size={22}
-          color={selected ? ZYNC.orange : ZYNC.line}
+          color={selected ? ZYNC.orange : "rgba(255,255,255,0.18)"}
         />
       </View>
     </SurfaceCard>

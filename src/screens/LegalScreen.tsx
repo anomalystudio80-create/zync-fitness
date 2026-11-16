@@ -1,11 +1,14 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { PageHeader } from "@/components/ui/SectionHeading";
 import { Screen } from "@/components/ui/Screen";
-import { Body, Heading, Label } from "@/components/ui/Typography";
-import { LEGAL_UPDATED, type LegalSection } from "@/content/legal";
-import { FONTS, TYPE } from "@/lib/fonts";
+import { Body } from "@/components/ui/Typography";
+import { legalUpdated, type LegalSection } from "@/content/legal";
+import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
+import { t } from "@/i18n";
 
 export function LegalScreen({
   title,
@@ -15,17 +18,19 @@ export function LegalScreen({
   sections: LegalSection[];
 }) {
   return (
-    <Screen edges={{ bottom: false }}>
-      <View className="flex-row items-center px-5 pb-2 pt-1">
+    <Screen edges={{ bottom: false }} glow="subtle">
+      <View className="flex-row items-center px-5 pb-4 pt-1">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t("common.back")}
           onPress={() => {
             if (router.canGoBack()) router.back();
           }}
-          className="py-2 pr-4 active:opacity-70"
+          style={styles.backPill}
+          className="active:opacity-70"
         >
-          <Text style={styles.back}>Back</Text>
+          <MaterialCommunityIcons name="chevron-left" size={18} color={ZYNC.ink} />
+          <Text style={styles.back}>{t("common.back")}</Text>
         </Pressable>
       </View>
       <ScrollView
@@ -34,13 +39,11 @@ export function LegalScreen({
         showsVerticalScrollIndicator={false}
       >
         <View className="px-5">
-          <Label style={styles.kicker}>Zync</Label>
-          <Heading accessibilityRole="header" style={styles.title}>
-            {title}
-          </Heading>
-          <Body style={styles.updated}>Updated {LEGAL_UPDATED}</Body>
+          <PageHeader kicker="Zync" title={title} />
+          <Body style={styles.updated}>{t("legal.updated", { date: legalUpdated() })}</Body>
           {sections.map((section) => (
             <View key={section.heading} style={styles.section}>
+              <View style={styles.accent} />
               <Text accessibilityRole="header" style={styles.heading}>
                 {section.heading}
               </Text>
@@ -58,20 +61,29 @@ export function LegalScreen({
 }
 
 const styles = StyleSheet.create({
+  backPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingLeft: 8,
+    paddingRight: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.10)",
+    backgroundColor: "rgba(28,30,38,0.88)",
+  },
   back: {
-    fontFamily: FONTS.satoshiBold,
-    fontSize: 15,
-    color: ZYNC.steel,
-    fontWeight: "700",
+    ...TYPE.satoshiBold,
+    fontSize: 14,
+    color: ZYNC.ink,
   },
-  kicker: {
-    fontSize: 11,
-    letterSpacing: 1.6,
-  },
-  title: {
-    marginTop: 4,
-    fontSize: 28,
-    letterSpacing: 0.3,
+  accent: {
+    width: 24,
+    height: 3,
+    borderRadius: 2,
+    marginBottom: 10,
+    backgroundColor: ZYNC.orange,
   },
   updated: {
     marginTop: 8,
@@ -79,11 +91,16 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
   },
   section: {
-    marginTop: 22,
+    marginTop: 18,
+    padding: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
   },
   heading: {
-    ...TYPE.satoshiBold,
-    fontSize: 16,
+    ...TYPE.clash,
+    fontSize: 17,
     color: ZYNC.ink,
   },
   paragraph: {

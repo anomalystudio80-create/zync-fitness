@@ -1,4 +1,7 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { View } from "react-native";
+
+import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
 
 /** Segmented progress bar for the onboarding steps. */
 export function ProgressTrack({
@@ -14,14 +17,22 @@ export function ProgressTrack({
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 1, max: total, now: current + 1 }}
     >
-      {Array.from({ length: total }, (_, index) => (
-        <View
-          key={index}
-          className={`h-1 flex-1 rounded-full ${
-            index <= current ? "bg-orange" : "bg-line"
-          }`}
-        />
-      ))}
+      {Array.from({ length: total }, (_, index) =>
+        index <= current ? (
+          <LinearGradient
+            key={index}
+            colors={PRIMARY_GRADIENT}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{ height: 5, flex: 1, borderRadius: 999 }}
+          />
+        ) : (
+          <View
+            key={index}
+            style={{ height: 5, flex: 1, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.08)" }}
+          />
+        ),
+      )}
     </View>
   );
 }

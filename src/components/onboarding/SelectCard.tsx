@@ -32,7 +32,11 @@ export function SelectCard({
       style={[
         styles.card,
         compact && styles.compact,
-        selected && { borderColor: glow, ...glowStyle(glow) },
+        selected && {
+          borderColor: glow,
+          backgroundColor: accent === "steel" ? "rgba(10,132,255,0.10)" : "rgba(255,92,0,0.10)",
+          ...glowStyle(glow),
+        },
       ]}
     >
       {children}
@@ -64,8 +68,8 @@ function glowStyle(color: string) {
     },
     default: {
       shadowColor: color,
-      shadowOpacity: 0.65,
-      shadowRadius: 14,
+      shadowOpacity: 0.4,
+      shadowRadius: 16,
       shadowOffset: { width: 0, height: 0 },
       elevation: 10,
     },
@@ -74,10 +78,10 @@ function glowStyle(color: string) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: ONBOARD.surface,
-    borderColor: ONBOARD.line,
+    backgroundColor: "rgba(28,30,38,0.88)",
+    borderColor: "rgba(255,255,255,0.08)",
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 14,
   },

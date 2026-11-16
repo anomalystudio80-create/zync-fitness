@@ -1,0 +1,53 @@
+import type { ReactNode } from "react";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+
+import { Body, Heading } from "@/components/ui/Typography";
+import { TYPE } from "@/lib/fonts";
+import { ZYNC } from "@/lib/theme";
+
+/** Uppercase section label with an optional trailing action. */
+export function SectionHeading({ label, right, style }: { label: string; right?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.row, style]}>
+      <Text style={styles.label}>{label}</Text>
+      {right}
+    </View>
+  );
+}
+
+/** Screen title block: kicker, Clash headline, optional subtitle and trailing node. */
+export function PageHeader({
+  kicker,
+  title,
+  subtitle,
+  right,
+  style,
+}: {
+  kicker?: string;
+  title: string;
+  subtitle?: string | null;
+  right?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.header, style]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {kicker ? <Text style={styles.kicker}>{kicker}</Text> : null}
+        <Heading accessibilityRole="header" numberOfLines={2} style={styles.title}>
+          {title}
+        </Heading>
+        {subtitle ? <Body style={styles.subtitle}>{subtitle}</Body> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10, paddingHorizontal: 4 },
+  label: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.4, color: ZYNC.ghost, textTransform: "uppercase" },
+  header: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
+  kicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.6, color: ZYNC.orange, textTransform: "uppercase" },
+  title: { marginTop: 4, fontSize: 30, lineHeight: 36, letterSpacing: -0.2 },
+  subtitle: { marginTop: 4, fontSize: 14, lineHeight: 20, color: ZYNC.ghost },
+});

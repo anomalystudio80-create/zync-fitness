@@ -14,9 +14,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ViewShotRef } from "react-native-view-shot";
 
+import { GradientButton } from "@/components/ui/GradientButton";
 import { FlexCard, ZYNC } from "@/components/FlexCard";
 import type { FlexCardData } from "@/lib/flexCard";
 import { FONTS } from "@/lib/fonts";
+import { t } from "@/i18n";
 
 type FlexCardModalProps = {
   data: FlexCardData | null;
@@ -47,19 +49,19 @@ export function FlexCardModal({ data, onClose }: FlexCardModalProps) {
     try {
       if (Platform.OS === "web") {
         setShareError(
-          "Share lives on iOS. The card is still on screen — screenshot it.",
+          t("flex.shareWeb"),
         );
         return;
       }
 
       await afterPaint();
       const uri = await shotRef.current.capture();
-      if (!uri) throw new Error("The card image came back empty.");
+      if (!uri) throw new Error(t("flex.emptyImage"));
 
       const available = await Sharing.isAvailableAsync();
       if (!available) {
         setShareError(
-          "The native share sheet needs iOS or Android. The card is still on screen — screenshot it.",
+          t("flex.shareUnavailable"),
         );
         return;
       }
@@ -67,13 +69,13 @@ export function FlexCardModal({ data, onClose }: FlexCardModalProps) {
       await Sharing.shareAsync(uri, {
         mimeType: "image/png",
         UTI: "public.png",
-        dialogTitle: "Share your Zync Protocol",
+        dialogTitle: t("flex.dialogTitle"),
       });
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Try again in a moment.";
+        error instanceof Error ? error.message : t("common.tryAgainMoment");
       setShareError(message);
-      Alert.alert("Couldn't share", message);
+      Alert.alert(t("flex.shareFailed"), message);
     } finally {
       setSharing(false);
     }
@@ -81,7 +83,7 @@ export function FlexCardModal({ data, onClose }: FlexCardModalProps) {
 
   const sheet = data ? (
     <Pressable
-      accessibilityLabel="Dismiss flex card"
+      accessibilityLabel={t("flex.dismiss")}
       onPress={onClose}
       style={[styles.overlay, { paddingBottom: Math.max(insets.bottom, 16) }]}
     >
@@ -94,19 +96,25 @@ export function FlexCardModal({ data, onClose }: FlexCardModalProps) {
             backMuscles={data.backMuscles}
           />
         </View>
+        {data.recapLines && data.recapLines.length > 0 ? (
+          <View style={styles.recap}>
+            <Text style={styles.recapKicker}>{t("recap.afterSession")}</Text>
+            {data.recapLines.map((line) => (
+              <Text key={line} style={styles.recapLine}>
+                {line}
+              </Text>
+            ))}
+          </View>
+        ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !laidOut, busy: sharing }}
-          disabled={!laidOut || sharing}
+        <GradientButton
+          label={t("flex.share")}
+          leadingIcon="share-variant"
+          disabled={!laidOut}
+          loading={sharing}
           onPress={() => void handleShareWorkout()}
-          style={[styles.cta, (!laidOut || sharing) && styles.ctaDisabled]}
-        >
-          {sharing ? (
-            <ActivityIndicator size="small" color={ZYNC.ink} />
-          ) : null}
-          <Text style={styles.ctaLabel}>SHARE WORKOUT</Text>
-        </Pressable>
+          style={{ marginTop: 18, alignSelf: "stretch" }}
+        />
         {shareError ? (
           <Text style={styles.error}>{shareError}</Text>
         ) : null}
@@ -115,7 +123,7 @@ export function FlexCardModal({ data, onClose }: FlexCardModalProps) {
           onPress={onClose}
           style={styles.skip}
         >
-          <Text style={styles.skipLabel}>Skip / Close</Text>
+          <Text style={styles.skipLabel}>{t("flex.skipClose")}</Text>
         </Pressable>
       </Pressable>
     </Pressable>
@@ -184,26 +192,6 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     alignSelf: "center",
   },
-  cta: {
-    marginTop: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: ZYNC.ember,
-    borderRadius: 16,
-    paddingVertical: 16,
-  },
-  ctaDisabled: {
-    opacity: 0.4,
-  },
-  ctaLabel: {
-    fontFamily: FONTS.clashBold,
-    fontSize: 15,
-    letterSpacing: 1.2,
-    color: ZYNC.ink,
-    fontWeight: "700",
-  },
   error: {
     marginTop: 10,
     textAlign: "center",
@@ -221,5 +209,27 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.satoshiMedium,
     fontWeight: "600",
     color: ZYNC.ghost,
+  },
+  recap: {
+    marginTop: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
+    padding: 12,
+    gap: 6,
+  },
+  recapKicker: {
+    fontFamily: FONTS.satoshiBold,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: ZYNC.orange,
+  },
+  recapLine: {
+    fontFamily: FONTS.satoshiMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: ZYNC.ink,
   },
 });

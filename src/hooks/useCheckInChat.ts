@@ -38,6 +38,7 @@ import { rememberLoggedSession } from "@/services/ai/loggedTurn";
 import {
   describeTodayPlan,
   groundTrainerReply,
+  isConfirmGo,
 } from "@/services/ai/todayPlan";
 import type { TrainerContext, TrainerRequest, TrainerResponse, TrainerTurn } from "@/services/ai/types";
 import { hasTrainingProposal } from "@/services/ai/types";
@@ -59,6 +60,7 @@ import type { ChatController, ChatMessage } from "@/types/chat";
 import type { CoachMessage, UserProfile, WorkoutWithExercises } from "@/types/database";
 import type { ProtocolDay } from "@/services/aiCoach";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
+import { t } from "@/i18n";
 
 export type CheckInHandlers = {
   /** Pending training session — Today shows the finish card. */
@@ -91,6 +93,7 @@ export function useCheckInChat(
   const history = useRef<TrainerTurn[]>([]);
   const opened = useRef(false);
   const inflight = useRef(false);
+  const lastFailed = useRef<{ text: string | null } | null>(null);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -135,6 +138,7 @@ export function useCheckInChat(
       inflight.current = true;
       setIsThinking(true);
       let context: TrainerContext | null = null;
+      const spoken = userText ?? null;
 
       try {
         const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
@@ -142,7 +146,6 @@ export function useCheckInChat(
           loadFuelPrompt(profile),
           readSleepCheck(profile.id),
         ]);
-        const spoken = userText ?? null;
         const outgoing: TrainerTurn[] = [...history.current];
         if (spoken) {
           outgoing.push({
@@ -171,15 +174,17 @@ export function useCheckInChat(
           spoken,
           context.today_plan,
         );
+        lastFailed.current = null;
         commitTurn(spoken, response, setMessages, setQuickReplies, history);
         void persistTurn(profile.id, "assistant", response.message);
       } catch (error) {
+        lastFailed.current = { text: spoken };
         const detail =
           error instanceof TrainerError
             ? error.message
             : error instanceof Error
               ? error.message
-              : "unknown error";
+              : t("chat.unknownError");
         const fallback = context ? describeTodayPlan(context.today_plan) : "";
         const parseFail = /missing a message|did not contain JSON|non-object/i.test(
           detail,
@@ -188,7 +193,7 @@ export function useCheckInChat(
           ...current,
           parseFail && fallback
             ? notice(fallback)
-            : errorNotice(`Couldn't reach trainer: ${detail}`),
+            : errorNotice(t("chat.unreachable", { detail })),
         ]);
       } finally {
         inflight.current = false;
@@ -204,9 +209,9 @@ export function useCheckInChat(
     if (sessionPending) {
       setIsThinking(false);
       setQuickReplies([
-        "Looks good, let's go",
-        "Swap the main lift",
-        "I need a rest day",
+        t("chat.qr.go"),
+        t("chat.qr.swap"),
+        t("chat.qr.rest"),
       ]);
       setMessages([
         queuedOpener(snapshot, targetMuscles, todayWorkout, protocol, selectedProtocolDay),
@@ -249,9 +254,11 @@ export function useCheckInChat(
   useEffect(() => {
     if (!opened.current) return;
     if (targetMuscles.length === 0) return;
-    const line = `You pinned ${joinAnd(targetMuscles.map((muscle) => muscleLabel(muscle).toLowerCase()))} on the avatar. I'll load those on the next plan unless they're still cooked.`;
+    const line = t("chat.pinned", { names: joinAnd(targetMuscles.map((muscle) => muscleLabel(muscle).toLowerCase())) });
     setMessages((current) => {
-      const without = current.filter((message) => !message.text.startsWith("You pinned "));
+      const without = current.filter(
+        (message) => !PINNED_PREFIXES.some((prefix) => message.text.startsWith(prefix)),
+      );
       const last = without[without.length - 1];
       if (last?.text === line) return current;
       return [...without, notice(line)];
@@ -265,14 +272,11 @@ export function useCheckInChat(
     setMessages((current) => [...current, visibleUser(trimmed)]);
     if (profile) void persistTurn(profile.id, "user", trimmed);
 
-    if (
-      sessionPending &&
-      /\blooks good\b|\blet'?s go\b/i.test(trimmed)
-    ) {
+    if (sessionPending && isConfirmGo(trimmed)) {
       setMessages((current) => [
         ...current,
         notice(
-          "It's on Today. Finish is the check-in — that's when the streak and the Flex Card land.",
+          t("chat.onToday"),
         ),
       ]);
       return;
@@ -290,7 +294,7 @@ export function useCheckInChat(
       if (hasCheckedInOn(profile)) {
         setMessages((current) => [
           ...current,
-          notice("Already logged today. The streak is safe — no need to check in twice."),
+          notice(t("chat.alreadyLogged")),
         ]);
         return;
       }
@@ -322,8 +326,8 @@ export function useCheckInChat(
         ...current,
         notice(
           error instanceof Error
-            ? `I couldn't save that session: ${error.message}`
-            : "I couldn't save that session. Try again.",
+            ? t("chat.saveFailedDetail", { detail: error.message })
+            : t("chat.saveFailed"),
         ),
       ]);
     } finally {
@@ -351,7 +355,7 @@ export function useCheckInChat(
     const message: ChatMessage = {
       id: createId(),
       role: "assistant",
-      text: "Rough night. One set comes off the first lift. Same exercises, same day.",
+      text: t("chat.roughNight"),
       createdAt: new Date().toISOString(),
       proposal: draft,
       proposalState: "open",
@@ -371,14 +375,14 @@ export function useCheckInChat(
     history.current = rememberLoggedSession(history.current, result);
     const { streak, workout } = result;
     const rest = workout.type === "Active Recovery";
-    const day = `Day ${streak.current_streak}`;
+    const day = t("common.day", { n: streak.current_streak });
     const text = rest
       ? streak.incremented
-        ? `Rest day counted. ${day}. That's the whole point — rest isn't a break in the chain.`
-        : `Rest day logged. ${day} was already counted — checking in twice doesn't inflate it.`
+        ? t("chat.restCounted", { day })
+        : t("chat.restAlready", { day })
       : streak.incremented
-        ? `Logged. ${day}. That's the Flex Card — share it if you want.`
-        : `Logged. ${day} was already counted today.`;
+        ? t("chat.loggedFlex", { day })
+        : t("chat.loggedAlready", { day });
 
     setMessages((current) => [
       ...withoutQueued(
@@ -416,6 +420,12 @@ export function useCheckInChat(
     isLogging,
     quickReplies,
     send,
+    retryLast: () => {
+      const failed = lastFailed.current;
+      if (!failed) return;
+      lastFailed.current = null;
+      void run(failed.text);
+    },
     acceptProposal,
     declineProposal,
     offerEasierPlan,
@@ -465,8 +475,8 @@ function queuedNotice(replacing: boolean): ChatMessage {
   return {
     ...notice(
       replacing
-        ? "Replaced. Finish on Today — that's the Flex Card."
-        : "Queued. Finish on Today — that's when the streak and the Flex Card land.",
+        ? t("chat.replaced")
+        : t("chat.queued"),
     ),
     kind: "queued",
   };
@@ -486,10 +496,10 @@ function queuedOpener(
     .slice(0, 3)
     .map((muscle) => muscleLabel(muscle).toLowerCase());
   const heat = hot.length
-    ? `${joinAnd(hot)} ${hot.length > 1 ? "are" : "is"} still red.`
-    : "You're looking recovered.";
+    ? t("chat.stillRed", { names: joinAnd(hot), count: hot.length })
+    : t("chat.recovered");
   const day = protocol?.split.find((entry) => entry.day === selectedDay) ?? null;
-  const title = day ? `Day ${day.day} ${day.title}` : null;
+  const title = day ? `${t("common.day", { n: day.day })} ${day.title}` : null;
   const lifts = (workout?.exercises ?? [])
     .map((exercise) => exercise.exercise_name)
     .filter(Boolean)
@@ -497,25 +507,29 @@ function queuedOpener(
   let plan: string;
   if (lifts.length > 0) {
     const listed = joinAnd(lifts);
-    plan = title ? ` ${title} is on Today: ${listed}.` : ` ${listed} is on Today.`;
+    plan = title
+      ? ` ${t("chat.planTitled", { title, listed })}`
+      : ` ${t("chat.planListed", { listed })}`;
   } else if (title) {
-    plan = ` ${title} is the plan on Today.`;
+    plan = ` ${t("chat.planTitle", { title })}`;
   } else if (asked.length > 0) {
-    plan = ` You asked for ${joinAnd(asked)}.`;
+    plan = ` ${t("chat.planAsked", { names: joinAnd(asked) })}`;
   } else {
-    plan = " Today's session is on the Today tab.";
+    plan = ` ${t("chat.planDefault")}`;
   }
   const pins =
-    asked.length > 0 && lifts.length > 0 ? ` You pinned ${joinAnd(asked)}.` : "";
+    asked.length > 0 && lifts.length > 0 ? ` ${t("chat.pinsShort", { names: joinAnd(asked) })}` : "";
   return notice(
-    `${heat}${plan}${pins} Finish on Today when you're done — that's the Flex Card.`,
+    `${heat}${plan}${pins} ${t("chat.finishOnToday")}`,
   );
 }
 
 function joinAnd(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(", ")} ${t("common.and")} ${names[names.length - 1]}`;
 }
+
+const PINNED_PREFIXES = ["You pinned ", "Marcaste "];
 
 function visibleUser(text: string): ChatMessage {
   return {
@@ -562,14 +576,14 @@ function errorNotice(text: string): ChatMessage {
 function loggedNotice(result: LoggedSession): ChatMessage {
   const { streak, workout } = result;
   const rest = workout.type === "Active Recovery";
-  const day = `Day ${streak.current_streak}`;
+  const day = t("common.day", { n: streak.current_streak });
   const text = rest
     ? streak.incremented
-      ? `Rest day counted. ${day}. That's the whole point — rest isn't a break in the chain.`
-      : `Rest day logged. ${day} was already counted — checking in twice doesn't inflate it.`
+      ? t("chat.restCounted", { day })
+      : t("chat.restAlready", { day })
     : streak.incremented
-      ? `Logged. ${day}. That's the Flex Card — share it if you want.`
-      : `Logged. ${day} was already counted today.`;
+      ? t("chat.loggedFlex", { day })
+      : t("chat.loggedAlready", { day });
 
   return notice(text);
 }

@@ -1,6 +1,8 @@
-import { PRIVACY_SECTIONS } from "@/content/legal";
+import { privacySections } from "@/content/legal";
 import { LegalScreen } from "@/screens/LegalScreen";
+import { t, useI18n } from "@/i18n";
 
 export default function PrivacyRoute() {
-  return <LegalScreen title="Privacy" sections={PRIVACY_SECTIONS} />;
+  useI18n();
+  return <LegalScreen title={t("legal.privacy")} sections={privacySections()} />;
 }

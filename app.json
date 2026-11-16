@@ -16,7 +16,16 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anomaly.zync"
+      "bundleIdentifier": "com.zyncprotocol.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleLocalizations": [
+          "en",
+          "es"
+        ]
+      },
+      "buildNumber": "7",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.anomaly.zync",
@@ -57,7 +66,9 @@
             "buildToolsVersion": "36.0.0"
           }
         }
-      ]
+      ],
+      "expo-localization",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true

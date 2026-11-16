@@ -1,5 +1,8 @@
+import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { GLASS, ZYNC } from "@/lib/theme";
 
 type SurfaceCardProps = {
   children: ReactNode;
@@ -9,7 +12,8 @@ type SurfaceCardProps = {
 };
 
 /**
- * Flat Surface Dark panel with a #2C2E3A hairline. Replaces the old glass card.
+ * Glass panel with a top sheen and hairline border (GlowCard look, className API).
+ * Selected cards get the orange border, warm fill, and a soft glow.
  */
 export function SurfaceCard({
   children,
@@ -17,13 +21,22 @@ export function SurfaceCard({
   selected = false,
   onPress,
 }: SurfaceCardProps) {
-  const border = selected ? "border-orange" : "border-line";
-
   const content = (
-    <View
-      className={`overflow-hidden rounded-3xl border bg-surface ${border} ${className}`}
-    >
-      {children}
+    <View style={[styles.shell, selected && styles.glow]}>
+      <View
+        className={`overflow-hidden rounded-[22px] border ${className}`}
+        style={{
+          borderColor: selected ? GLASS.orangeBorder : GLASS.border,
+          backgroundColor: selected ? "rgba(255,92,0,0.10)" : GLASS.surface,
+        }}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={["rgba(255,255,255,0.05)", "rgba(255,255,255,0)"]}
+          style={styles.sheen}
+        />
+        {children}
+      </View>
     </View>
   );
 
@@ -35,3 +48,15 @@ export function SurfaceCard({
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  shell: { borderRadius: 22 },
+  glow: {
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.28,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  sheen: { position: "absolute", top: 0, left: 0, right: 0, height: 56 },
+});

@@ -13,6 +13,17 @@ export const ZYNC = {
   ghost: "#8F9BB3",
 } as const;
 
+/** Glass surfaces from the paywall redesign (cards, sheets, inputs). */
+export const GLASS = {
+  surface: "rgba(28,30,38,0.88)",
+  raised: "rgba(36,38,48,0.92)",
+  border: "rgba(255,255,255,0.08)",
+  borderStrong: "rgba(255,255,255,0.14)",
+  sheet: "#171821",
+  orangeSoft: "rgba(255,92,0,0.12)",
+  orangeBorder: "rgba(255,92,0,0.45)",
+} as const;
+
 /** @deprecated Use `ZYNC` — kept so existing `COLORS.*` imports compile during the pass. */
 export const COLORS = ZYNC;
 

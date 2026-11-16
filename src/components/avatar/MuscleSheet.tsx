@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TYPE } from "@/lib/fonts";
 import { tapGroupLabel, type MuscleGroup } from "@/lib/muscles";
 import { ZYNC } from "@/lib/theme";
+import { t } from "@/i18n";
 
 type MuscleSheetProps = {
   muscles: MuscleGroup[] | null;
@@ -38,21 +39,21 @@ export function MuscleSheet({
 
   const sheet = (
     <Pressable
-      accessibilityLabel="Dismiss muscle actions"
+      accessibilityLabel={t("muscleSheet.dismiss")}
       onPress={onClose}
       style={styles.overlay}
     >
       <Pressable
         onPress={(event) => event.stopPropagation()}
-        className="rounded-t-3xl border-t border-line bg-obsidian px-5 pt-4"
+        className="rounded-t-[32px] border-t border-orange/30 bg-surface px-5 pt-3"
         style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
       >
         <View className="mb-4 items-center">
-          <View className="h-1 w-10 rounded-full bg-line" />
+          <View className="h-1.5 w-12 rounded-full bg-white/20" />
         </View>
 
         <Text style={styles.kicker}>
-          Muscle
+          {t("labels.muscle.generic")}
         </Text>
         <Text style={styles.title}>
           {title}
@@ -64,22 +65,22 @@ export function MuscleSheet({
         <View className="mt-5 gap-2">
           <SheetAction
             icon="fire"
-            label="Mark sore / fatigued"
-            hint="Lights the heatmap. Coach will train around it."
+            label={t("muscleSheet.sore")}
+            hint={t("muscleSheet.soreHint")}
             tone="ember"
             onPress={() => act(onMarkSore)}
           />
           <SheetAction
             icon="snowflake"
-            label="Mark fully recovered"
-            hint="Cools the mesh. Safe to load again."
+            label={t("muscleSheet.recovered")}
+            hint={t("muscleSheet.recoveredHint")}
             tone="ice"
             onPress={() => act(onMarkRecovered)}
           />
           <SheetAction
             icon="target"
-            label="Target today"
-            hint="Pins the mesh and retargets today's plan."
+            label={t("muscleSheet.target")}
+            hint={t("muscleSheet.targetHint")}
             tone="ink"
             onPress={() => act(onTargetToday)}
           />
@@ -126,9 +127,9 @@ function SheetAction({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="flex-row items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 active:opacity-80"
+      className="flex-row items-center gap-3 rounded-[22px] border border-white/10 bg-white/5 px-4 py-3.5 active:opacity-80"
     >
-      <View className="h-10 w-10 items-center justify-center rounded-xl bg-obsidian">
+      <View className="h-10 w-10 items-center justify-center rounded-[14px] bg-orange/15">
         <MaterialCommunityIcons name={icon} size={18} color={color} />
       </View>
       <View className="flex-1">
@@ -158,7 +159,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(18,19,26,0.88)",
+    backgroundColor: "rgba(6,7,12,0.72)",
     ...(Platform.OS === "web"
       ? {
           position: "fixed" as const,

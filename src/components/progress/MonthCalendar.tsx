@@ -17,6 +17,7 @@ import {
 import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
 import type { DateString, WorkoutWithExercises } from "@/types/database";
+import { t } from "@/i18n";
 
 const WEEKDAYS = sundayWeekdayLetters();
 
@@ -25,6 +26,7 @@ export function statusMark(workout: WorkoutWithExercises | null): string {
     return workout.type === "Active Recovery" ? ZYNC.steel : ZYNC.ember;
   }
   if (workout?.status === "Pending") return "rgba(255,92,0,0.45)";
+  if (workout?.status === "Skipped") return ZYNC.ghost;
   return ZYNC.line;
 }
 
@@ -54,7 +56,7 @@ export function MonthCalendar({
       <View className="flex-row items-center justify-between">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel={t("calendar.prev")}
           onPress={() => onCursor(addMonths(cursor, -1))}
           hitSlop={8}
           style={styles.nav}
@@ -64,7 +66,7 @@ export function MonthCalendar({
         <Heading style={styles.monthTitle}>{formatMonthTitle(cursor)}</Heading>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={t("calendar.next")}
           accessibilityState={{ disabled: !canNext }}
           disabled={!canNext}
           onPress={() => onCursor(addMonths(cursor, 1))}
@@ -132,12 +134,12 @@ export function MonthCalendar({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Show last 7 days"
+        accessibilityLabel={t("calendar.showLast7")}
         onPress={onCollapse}
         className="mt-3 flex-row items-center justify-center gap-1 py-1"
       >
         <MaterialCommunityIcons name="view-week-outline" size={14} color={ZYNC.ghost} />
-        <Body style={{ fontSize: 12, color: ZYNC.ghost }}>Last 7 days</Body>
+        <Body style={{ fontSize: 12, color: ZYNC.ghost }}>{t("calendar.last7")}</Body>
       </Pressable>
     </View>
   );
@@ -168,8 +170,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   dayHit: {
-    height: 28,
-    width: 28,
+    height: 32,
+    width: 32,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 999,
@@ -182,6 +184,10 @@ const styles = StyleSheet.create({
   daySelected: {
     backgroundColor: ZYNC.orange,
     borderWidth: 0,
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
   },
   dayNumber: {
     ...TYPE.satoshiBold,
@@ -189,7 +195,7 @@ const styles = StyleSheet.create({
     color: ZYNC.ink,
   },
   dayNumberOn: {
-    color: ZYNC.obsidian,
+    color: ZYNC.ink,
   },
   dayMuted: {
     color: ZYNC.ghost,

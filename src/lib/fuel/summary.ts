@@ -1,7 +1,8 @@
 import { computeFuelTarget } from "@/lib/fuel/targets";
+import { sumFuelDay } from "@/lib/fuel/totals";
 import { today } from "@/lib/dates";
 import { fetchFuelEntries, fetchFuelTarget } from "@/services/database";
-import type { FuelEntry, FuelSlot, UserProfile } from "@/types/database";
+import type { FuelSlot, UserProfile } from "@/types/database";
 
 /** One logged food the coach is allowed to name. */
 export type FuelPromptMeal = {
@@ -30,7 +31,7 @@ export async function loadFuelPrompt(profile: UserProfile): Promise<FuelPrompt |
     if (entries.length === 0) return null;
     const target = saved ?? computeFuelTarget(profile);
     if (!target) return null;
-    const eaten = sum(entries);
+    const eaten = sumFuelDay(entries);
     const last = entries[entries.length - 1];
     return {
       caloriesEaten: eaten.calories,
@@ -50,12 +51,3 @@ export async function loadFuelPrompt(profile: UserProfile): Promise<FuelPrompt |
   }
 }
 
-function sum(entries: FuelEntry[]): { calories: number; protein: number } {
-  return entries.reduce(
-    (total, entry) => ({
-      calories: total.calories + entry.calories,
-      protein: total.protein + entry.protein_g,
-    }),
-    { calories: 0, protein: 0 },
-  );
-}

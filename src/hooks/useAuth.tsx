@@ -19,6 +19,7 @@ import {
 } from "@/services/localPrefs";
 import { DEMO_EMAIL } from "@/services/mockBackend";
 import type { UserProfile } from "@/types/database";
+import { t } from "@/i18n";
 
 type AuthStatus = "loading" | "signedOut" | "onboarding" | "ready";
 
@@ -30,9 +31,15 @@ type AuthContextValue = {
   isMock: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  signInWithApple: (
+    identityToken: string,
+    rawNonce: string,
+    fullName?: string | null,
+  ) => Promise<void>;
   /** One-tap entry into the seeded demo account. */
   signInAsDemo: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   /** Re-reads the profile, e.g. after onboarding or a streak check-in. */
   refreshProfile: () => Promise<UserProfile | null>;
   /** Instant streak paint after a check-in; `refreshProfile` still follows. */
@@ -159,12 +166,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await writeLocalPrefs(next.userId, { hasOnboarded: false });
           return next;
         }),
+      signInWithApple: (identityToken, rawNonce, fullName) =>
+        runAuthAction(() =>
+          backend.signInWithApple(identityToken, rawNonce, fullName),
+        ),
       signInAsDemo: () =>
         runAuthAction(async () => {
           const next = await backend.signIn(DEMO_EMAIL, "demo-password");
           await writeLocalPrefs(next.userId, { hasOnboarded: true });
           return next;
         }),
+      deleteAccount: async () => {
+        setError(null);
+        await backend.deleteAccount();
+        setSession(null);
+        setProfile(null);
+        setOnboarded(null);
+      },
       signOut: async () => {
         setError(null);
         await backend.signOut();
@@ -231,6 +249,16 @@ export function useRequiredSession(): Session {
 }
 
 function toMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return "Something went wrong. Please try again.";
+  if (error instanceof Error) return localizeAuthError(error.message);
+  return t("errors.generic");
+}
+
+function localizeAuthError(message: string): string {
+  const known: Record<string, string> = {
+    "invalid login credentials": "auth.err.invalid",
+    "user already registered": "auth.err.registered",
+    "email not confirmed": "auth.err.unconfirmed",
+  };
+  const key = known[message.trim().toLowerCase()];
+  return key ? t(key) : message;
 }

@@ -7,6 +7,7 @@ import { activeProtocolDay, protocolDayMuscles } from "@/lib/protocolSession";
 import { ZYNC } from "@/lib/theme";
 import type { BioProfile, TrainingProtocol } from "@/services/aiCoach";
 import type { WorkoutWithExercises } from "@/types/database";
+import { t } from "@/i18n";
 
 type ProtocolHudProps = {
   protocol: TrainingProtocol;
@@ -35,8 +36,8 @@ export function ProtocolHud({
   const active = activeProtocolDay(protocol, recentWorkouts);
   const shownDay = selectedDay || active.day;
   const headline = [
-    bio?.primaryGoal ?? "Training",
-    bio ? `${sexLabel(bio.biologicalSex)} Protocol` : "Protocol",
+    bio?.primaryGoal ?? t("hud.training"),
+    bio ? t("hud.sexProtocol", { sex: sexLabel(bio.biologicalSex) }) : t("hud.protocol"),
   ].join(" · ");
   const recovery =
     protocol.recovery.strategy.trim() ||
@@ -46,7 +47,7 @@ export function ProtocolHud({
   return (
     <View style={styles.shell}>
       <View style={styles.card}>
-        <Text style={styles.kicker}>Active protocol</Text>
+        <Text style={styles.kicker}>{t("hud.active")}</Text>
         <Text style={styles.dateLine}>{formatHudDate(today())}</Text>
         <Text style={styles.headline}>{headline}</Text>
 
@@ -62,7 +63,7 @@ export function ProtocolHud({
               >
                 <View style={[styles.tag, isActive && styles.tagActive]}>
                   <Text style={[styles.tagLabel, isActive && styles.tagLabelActive]}>
-                    Day {day.day}
+                    {t("common.day", { n: day.day })}
                   </Text>
                 </View>
                 <View style={styles.dayCopy}>
@@ -85,24 +86,14 @@ export function ProtocolHud({
         ) : null}
 
         {loggedToday ? (
-          <View style={[styles.start, styles.startLogged]}>
-            <Text style={styles.startLabel}>Logged today</Text>
-          </View>
+          <Text style={styles.status}>{t("hud.loggedToday")}</Text>
         ) : started ? (
-          <View style={styles.start}>
-            <Text style={styles.startLabel}>Logging Day {shownDay}</Text>
-          </View>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canStart }}
-            disabled={!canStart}
-            onPress={onStart}
-            style={[styles.start, !canStart && styles.startDisabled]}
-          >
-            <Text style={styles.startLabel}>Start workout</Text>
+          <Text style={styles.status}>{t("today.loggingDay", { n: shownDay })}</Text>
+        ) : canStart ? (
+          <Pressable accessibilityRole="button" onPress={onStart} style={styles.linkStart}>
+            <Text style={styles.linkStartLabel}>{t("today.useThisDay")}</Text>
           </Pressable>
-        )}
+        ) : null}
       </View>
     </View>
   );
@@ -205,26 +196,20 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
     fontWeight: "500",
   },
-  start: {
-    marginTop: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: ZYNC.orange,
-    borderRadius: 14,
-    paddingVertical: 12,
+  status: {
+    marginTop: 12,
+    fontFamily: FONTS.satoshiMedium,
+    fontSize: 12,
+    color: ZYNC.ghost,
+    fontWeight: "500",
   },
-  startDisabled: {
-    opacity: 0.4,
+  linkStart: {
+    marginTop: 12,
   },
-  startLogged: {
-    backgroundColor: ZYNC.surface,
-    borderWidth: 1,
-    borderColor: ZYNC.line,
-  },
-  startLabel: {
+  linkStartLabel: {
     fontFamily: FONTS.satoshiBold,
-    fontSize: 14,
-    color: ZYNC.ink,
+    fontSize: 13,
+    color: ZYNC.orange,
     fontWeight: "700",
   },
 });

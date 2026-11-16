@@ -340,6 +340,11 @@ class MockBackend implements Backend {
     return session;
   }
 
+  async signInWithApple(): Promise<Session> {
+    // Apple sign-in is hidden in mock mode; fall back to the demo session.
+    return this.signIn(DEMO_EMAIL);
+  }
+
   async signUp(email: string, password: string): Promise<Session> {
     // A fresh mock account starts with an empty profile so onboarding shows.
     const db = await this.load();
@@ -356,6 +361,13 @@ class MockBackend implements Backend {
     }
     await this.persist();
     return this.signIn(email, password);
+  }
+
+  async deleteAccount(): Promise<void> {
+    // Mock mode has one local demo user: wipe the cached db and session.
+    this.db = null;
+    await AsyncStorage.multiRemove([STORAGE_KEY, SESSION_KEY]);
+    await this.signOut();
   }
 
   async signOut(): Promise<void> {

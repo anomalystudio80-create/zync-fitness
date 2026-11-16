@@ -25,7 +25,10 @@ const MUSCLE_IDS = MUSCLE_GROUPS.join(", ");
  * the objective brief live here so the model can avoid cooked muscles without
  * reciting a spreadsheet.
  */
-export function buildSystemPrompt(context: TrainerContext): string {
+export function buildSystemPrompt(
+  context: TrainerContext,
+  language: "en" | "es" = "en",
+): string {
   const hot = heatedMuscles(context);
   const avoid = avoidMuscles(context);
   const recovering = recoveringMuscles(context);
@@ -133,6 +136,10 @@ export function buildSystemPrompt(context: TrainerContext): string {
     "- Name the logged foods in FUEL when they ask what they ate. Do not change today's lifts because a meal was light.",
     "- If sleep_quality is rough, keep TODAY'S PLAN unless they ask to ease, swap, or cut volume. One set off the first lift is enough.",
     "- target_muscles must use the ids above. Never invent muscle names.",
+    "",
+    language === "es"
+      ? "LANGUAGE\nWrite every user-facing string (message, quick_replies, exercise_name) in natural Latin American Spanish, addressing the athlete as \"tú\". Keep JSON keys, enum values, and muscle ids in English."
+      : "LANGUAGE\nWrite every user-facing string in English.",
   ].join("\n");
 }
 

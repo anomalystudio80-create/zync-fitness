@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+
+const root = path.resolve(import.meta.dirname, "..");
+
+test("security migration revokes PUBLIC/anon/authenticated execute and keeps postgres + service_role", () => {
+  const sql = readFileSync(
+    path.join(
+      root,
+      "supabase/migrations/20261110030258_revoke_public_security_definer_execute.sql",
+    ),
+    "utf8",
+  );
+  assert.match(sql, /ALREADY APPLIED LIVE/);
+  assert.match(sql, /Do NOT execute this file against that project again/i);
+  assert.match(sql, /migration repair/);
+  for (const fn of ["seed_muscle_states(uuid)", "handle_new_user()"]) {
+    for (const role of ["public", "anon", "authenticated"]) {
+      assert.match(sql, new RegExp(`revoke all on function public\\.${fn.replace("(", "\\(").replace(")", "\\)")} from ${role}`));
+    }
+    assert.match(sql, new RegExp(`grant execute on function public\\.${fn.replace("(", "\\(").replace(")", "\\)")} to postgres`));
+    assert.match(sql, new RegExp(`grant execute on function public\\.${fn.replace("(", "\\(").replace(")", "\\)")} to service_role`));
+  }
+  assert.doesNotMatch(sql, /create or replace function public\.handle_new_user/i);
+  assert.doesNotMatch(sql, /alter owner/i);
+});
+
+test("premium entitlements migration is service-role only and not marked applied", () => {
+  const sql = readFileSync(
+    path.join(root, "supabase/migrations/20261110030503_premium_entitlements.sql"),
+    "utf8",
+  );
+  assert.match(sql, /NOT APPLIED LIVE/);
+  assert.match(sql, /premium_entitlements/);
+  assert.match(sql, /revenuecat_events/);
+  assert.match(sql, /user_ai_state/);
+  assert.match(sql, /revoke all on table public.premium_entitlements from public, anon, authenticated/);
+  assert.match(sql, /enable row level security/);
+  assert.doesNotMatch(sql, /create policy/i);
+  assert.match(sql, /consume_free_coach_call/);
+  assert.match(sql, /mark_first_protocol/);
+  assert.match(
+    sql,
+    /revoke all on function public\.consume_free_coach_call\(uuid\) from public, anon, authenticated/,
+  );
+  assert.match(
+    sql,
+    /grant execute on function public\.consume_free_coach_call\(uuid\) to postgres, service_role/,
+  );
+  assert.match(sql, /lifetime_coach_calls < 3/);
+});
+
+test("app backends do not write premium entitlements from the client", () => {
+  const mock = readFileSync(path.join(root, "src/services/mockBackend.ts"), "utf8");
+  const live = readFileSync(path.join(root, "src/services/supabaseBackend.ts"), "utf8");
+  const sub = readFileSync(path.join(root, "src/lib/subscription/index.tsx"), "utf8");
+  for (const source of [mock, live]) {
+    assert.doesNotMatch(source, /premium_entitlements/);
+    assert.doesNotMatch(source, /user_ai_state/);
+    assert.doesNotMatch(source, /revenuecat_events/);
+  }
+  assert.doesNotMatch(sub, /user_metadata/);
+  assert.match(sub, /fallbackPremium = !isEnabled && isMock/);
+});

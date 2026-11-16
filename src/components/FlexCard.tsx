@@ -9,6 +9,7 @@ import { FONTS, useZyncFonts } from "@/lib/fonts";
 import type { FlexCardData } from "@/lib/flexCard";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 import { ZYNC } from "@/lib/theme";
+import { t } from "@/i18n";
 
 export { ZYNC };
 
@@ -120,23 +121,23 @@ export const FlexCard = forwardRef<ViewShotRef, FlexCardProps>(function FlexCard
 
         <View style={styles.metrics}>
           <View style={styles.metric}>
-            <Text style={styles.metricLabel}>READINESS</Text>
+            <Text style={styles.metricLabel}>{t("flexCard.readiness")}</Text>
             <View style={styles.readinessRow}>
               <Text style={styles.readinessBefore}>{data.readinessBefore}</Text>
               <Text style={styles.readinessArrow}>→</Text>
               <Text style={styles.readinessAfter}>{data.readinessAfter}</Text>
             </View>
-            <Text style={styles.metricUnit}>AFTER SESSION</Text>
+            <Text style={styles.metricUnit}>{t("flexCard.afterSession")}</Text>
           </View>
 
           <View style={styles.metric}>
-            <Text style={styles.metricLabel}>VOLUME</Text>
+            <Text style={styles.metricLabel}>{t("flexCard.volume")}</Text>
             <Text style={styles.metricNumber}>{volume}</Text>
             <Text style={styles.metricUnit}>KG</Text>
           </View>
 
           <View style={styles.metric}>
-            <Text style={styles.metricLabel}>DURATION</Text>
+            <Text style={styles.metricLabel}>{t("flexCard.duration")}</Text>
             <Text style={styles.metricNumber}>{data.durationMin}</Text>
             <Text style={styles.metricUnit}>MIN</Text>
           </View>

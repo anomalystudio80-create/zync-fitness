@@ -1,13 +1,15 @@
 import { formatExerciseVolume } from "@/lib/exerciseLog";
 import type { TodayPlan, TrainerResponse } from "@/services/ai/types";
 
+import { t } from "@/i18n";
+
 export function planHeading(plan: TodayPlan): string {
   if (plan.protocol_day && plan.protocol_title) {
-    return `Day ${plan.protocol_day} ${plan.protocol_title}`;
+    return `${t("common.day", { n: plan.protocol_day })} ${plan.protocol_title}`;
   }
   if (plan.protocol_title) return plan.protocol_title;
-  if (plan.protocol_day) return `Day ${plan.protocol_day}`;
-  return "Today";
+  if (plan.protocol_day) return t("common.day", { n: plan.protocol_day });
+  return t("dates.today");
 }
 
 export function formatPlanLifts(plan: TodayPlan): string {
@@ -33,15 +35,15 @@ export function describeTodayPlan(plan: TodayPlan | null | undefined): string {
   const lifts = formatPlanLifts(plan);
   if (plan.status === "Pending") {
     return lifts
-      ? `${title} is already on Today: ${lifts}. Finish it there when you're done.`
-      : `${title} is already on Today. Finish it there when you're done.`;
+      ? t("plan.pendingLifts", { title, lifts })
+      : t("plan.pending", { title });
   }
   if (plan.status === "Skipped") {
     return lifts
-      ? `${title} was skipped. The saved list was ${lifts}.`
-      : `${title} was skipped.`;
+      ? t("plan.skippedLifts", { title, lifts })
+      : t("plan.skipped", { title });
   }
-  return lifts ? `${title} is today's plan: ${lifts}.` : `${title} is today's plan.`;
+  return lifts ? t("plan.todayLifts", { title, lifts }) : t("plan.today", { title });
 }
 
 /** Completed log only. Feel is included when the athlete actually saved one. */
@@ -50,37 +52,42 @@ export function quoteWhatTheyDid(plan: TodayPlan): string {
   const lifts = formatPlanLifts(plan);
   if (plan.status !== "Completed") {
     const queued = lifts
-      ? `${title} is still on Today: ${lifts}.`
-      : `${title} is still on Today.`;
-    return `You haven't finished today's session. ${queued}`;
+      ? t("plan.stillLifts", { title, lifts })
+      : t("plan.still", { title });
+    return t("plan.notFinished", { queued });
   }
   const feel = plan.user_feedback
-    ? ` You logged the feel as ${plan.user_feedback}.`
+    ? t("plan.feel", { feel: plan.user_feedback })
     : "";
   return lifts
-    ? `${title} is what you logged: ${lifts}.${feel}`
-    : `${title} is logged.${feel}`;
+    ? t("plan.loggedLifts", { title, lifts, feel })
+    : t("plan.logged", { title, feel });
 }
 
 export function asksForTodayPlan(text: string | null): boolean {
   if (!text) return false;
   return /\b(today'?s plan|what('?s| is) (the |today'?s |my )?(plan|workout|session)|what am i (doing|training)|what do i train|what'?s on today)\b/i.test(
     text,
-  );
+  ) || /\b(plan de hoy|qué (entreno|hago)|que (entreno|hago)|entrenamiento de hoy|sesión de hoy)\b/i.test(text);
 }
 
 export function asksWhatTheyDid(text: string | null): boolean {
   if (!text) return false;
   return /\b(what i did|what did i|what have i (done|logged|finished|do)|what i logged)\b/i.test(
     text,
-  );
+  ) || /\b(qu[eé] (hice|registr[eé]|logu[eé]|entren[eé]))\b/i.test(text);
 }
 
 export function asksToChangeSession(text: string | null): boolean {
   if (!text) return false;
   return /\b(swap|replace|change|different|instead|rest day|not this|another|don'?t want|do not want|too hard|easier|only got|cut volume|20 minutes)\b/i.test(
     text,
-  );
+  ) || /\b(cambia|reemplaza|otro|descanso|muy duro|m[aá]s f[aá]cil|solo tengo|20 minutos|equipo)\b/i.test(text);
+}
+
+export function isConfirmGo(text: string | null): boolean {
+  if (!text) return false;
+  return /\blooks good\b|\blet'?s go\b|se ve bien|vamos/i.test(text);
 }
 
 function namesOtherDay(message: string, plan: TodayPlan): boolean {

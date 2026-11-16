@@ -16,6 +16,7 @@ import type {
   TrainerResponse,
 } from "@/services/ai/types";
 import { toModelMessages } from "@/services/ai/prompt";
+import { t } from "@/i18n";
 
 type Intent = {
   wantsRest: boolean;
@@ -103,7 +104,7 @@ function compose(context: TrainerContext, intent: Intent): TrainerResponse {
           : restAfterLogMessage(context),
       type: "Workout",
       exercises: [],
-      quick_replies: ["How did that session look?", "What's sore?", "What's tomorrow's focus?"],
+      quick_replies: [t("mock.qrHow"), t("mock.qrSore"), t("mock.qrTomorrow")],
     };
   }
 
@@ -127,7 +128,7 @@ function compose(context: TrainerContext, intent: Intent): TrainerResponse {
             target_muscles: exercise.target_muscles,
           })),
       quick_replies: queued
-        ? ["Looks good, let's go", "Swap the main lift", "I need a rest day"]
+        ? [t("chat.qr.go"), t("chat.qr.swap"), t("chat.qr.rest")]
         : repliesFor(hot, intent),
     };
   }
@@ -226,13 +227,13 @@ function restAfterLogMessage(context: TrainerContext): string {
     (session) => session.status === "Completed",
   );
   if (!latest) {
-    return "Today's already logged. Tell me how it felt or what's still hot — I won't queue another session.";
+    return t("mock.alreadyLogged");
   }
   const names = latest.exercise_names.slice(0, 3);
-  const listed = names.length ? joinAnd(names) : "that session";
+  const listed = names.length ? joinAnd(names) : t("mock.thatSession");
   return latest.type === "Active Recovery"
-    ? `Rest day is on the board. ${listed} was the check-in — ask about tomorrow's focus or what's still cooked.`
-    : `${listed} is logged. Ask about the loads, what's sore, or what the next protocol day hits.`;
+    ? t("mock.restLogged", { listed })
+    : t("mock.sessionLogged", { listed });
 }
 
 function recoveryPlan(
@@ -243,8 +244,8 @@ function recoveryPlan(
   const names = hot.slice(0, 2).map((muscle) => muscleLabel(muscle.muscle_group).toLowerCase());
   return {
     message: names.length
-      ? `Rest isn't a broken streak here. ${joinAnd(names)} need the day off, so this is an active recovery check-in — easy blood flow, no loading what's already cooked.`
-      : "Let's treat today as active recovery. Easy work, streak stays intact.",
+      ? t("mock.restHot", { names: joinAnd(names) })
+      : t("mock.restClear"),
     type: "Active Recovery",
     exercises: [
       {
@@ -262,7 +263,7 @@ function recoveryPlan(
         target_muscles: ["glutes", "core"],
       },
     ],
-    quick_replies: ["I'll take the rest day", "Give me 20 minutes of easy work", "Actually, I want to train"],
+    quick_replies: [t("mock.qrTakeRest"), t("mock.qrEasy20"), t("mock.qrTrainAnyway")],
   };
 }
 
@@ -276,33 +277,31 @@ function composeMessage(
     .map((muscle) => muscleLabel(muscle).toLowerCase());
   const cooked = extras.hotNames;
   const leave = cooked.length
-    ? ` Leave ${joinAnd(cooked)} alone.`
-    : " Skip whatever is still cooked.";
+    ? t("mock.leaveCooked", { names: joinAnd(cooked) })
+    : t("mock.leaveGeneric");
 
   if (intent.tooHard) {
-    return "Fewer sets, same regions. Finish on Today when it feels right.";
+    return t("mock.tooHard");
   }
   if (intent.swap) {
-    return "New main lift. Accept it, then Finish — that's the Flex Card.";
+    return t("mock.swap");
   }
   if (asked.length > 0) {
-    return `You asked for ${joinAnd(asked)} — we'll load them.${leave}`;
+    return t("mock.asked", { names: joinAnd(asked), leave });
   }
   if (cooked.length) {
     const proposal = extras.short
-      ? `Short session, under ${extras.cap} minutes.`
-      : `Load ${extras.loadedHint} and train around the heat.`;
-    return `${joinAnd(cooked)} ${
-      cooked.length > 1 ? "are" : "is"
-    } still red. ${proposal}`;
+      ? t("mock.shortCap", { minutes: extras.cap })
+      : t("mock.loadHint", { hint: extras.loadedHint });
+    return t("mock.stillRed", { names: joinAnd(cooked), proposal });
   }
   if (feedbackWasTooHard(context.recent_sessions.find((s) => s.status === "Completed")?.user_feedback)) {
-    return `Yesterday felt like too much, so this is a lighter ${context.objective.toLowerCase()} session.`;
+    return t("mock.lighter", { goal: context.objective });
   }
   if (context.training_protocol) {
-    return `Your protocol's next day is up. Here's a ${context.session_minutes}-minute session that follows it and skips anything still cooked.`;
+    return t("mock.protocolNext", { minutes: context.session_minutes });
   }
-  return `You're looking recovered. Here's a ${context.session_minutes}-minute ${context.objective.toLowerCase()} session that keeps the streak honest.`;
+  return t("mock.recovered", { minutes: context.session_minutes, goal: context.objective });
 }
 
 function preferredRegions(
@@ -364,33 +363,33 @@ function readIntent(text: string): Intent {
   const minutes = parseMinutes(lowered);
   return {
     wantsRest:
-      /\b(rest|recover|off day|sore|exhausted|sleep|easy day)\b/.test(lowered) &&
-      !/\b(actually|want to train|push)\b/.test(lowered),
+      /\b(rest|recover|off day|sore|exhausted|sleep|easy day|descanso|recuper)\b/.test(lowered) &&
+      !/\b(actually|want to train|push|quiero entrenar)\b/.test(lowered),
     minutes,
-    wantsLower: /\b(leg|squat|lower|quad|glute)\b/.test(lowered),
-    wantsUpper: /\b(push|pull|upper|chest|back|arm)\b/.test(lowered),
-    pushHard: /\b(push me|go hard|heavy|intense)\b/.test(lowered),
-    tooHard: /\b(too hard|easier|cut volume|dial(ed)? it back)\b/.test(lowered),
-    swap: /\b(swap|different|not this|another|main lift)\b/.test(lowered),
+    wantsLower: /\b(leg|squat|lower|quad|glute|pierna|sentadilla)\b/.test(lowered),
+    wantsUpper: /\b(push|pull|upper|chest|back|arm|pecho|espalda|brazo)\b/.test(lowered),
+    pushHard: /\b(push me|go hard|heavy|intense|duro|pesado)\b/.test(lowered),
+    tooHard: /\b(too hard|easier|cut volume|dial(ed)? it back|muy duro|m[aá]s f[aá]cil)\b/.test(lowered),
+    swap: /\b(swap|different|not this|another|main lift|cambia|otro|reemplaza)\b/.test(lowered),
   };
 }
 
 function parseMinutes(text: string): number | null {
   const match = text.match(/(\d{1,3})\s*(min|minute)/);
   if (match) return Number.parseInt(match[1]!, 10);
-  if (/\b20\b/.test(text) && /only|got|have|cut/.test(text)) return 20;
+  if (/\b20\b/.test(text) && /only|got|have|cut|solo|tengo|minutos/.test(text)) return 20;
   return null;
 }
 
 function repliesFor(hot: TrainerContext["muscles"], intent: Intent): string[] {
-  if (intent.wantsRest) return ["I'll take the rest day", "Give me 20 easy minutes"];
-  const replies = ["Looks good, let's go"];
+  if (intent.wantsRest) return [t("mock.qrTakeRest"), t("mock.qrEasy20")];
+  const replies = [t("chat.qr.go")];
   if (hot.some((muscle) => muscle.fatigue_level > FATIGUE.AI_AVOID)) {
-    replies.push("Legs and mobility instead");
+    replies.push(t("mock.qrLegs"));
   } else {
-    replies.push("I've only got 20 minutes");
+    replies.push(t("adjust.shortChip"));
   }
-  replies.push("I need a rest day");
+  replies.push(t("chat.qr.rest"));
   return replies;
 }
 
@@ -401,7 +400,7 @@ function clampMinutes(fallback: number, cap: number | null): number {
 
 function joinAnd(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(", ")} ${t("common.and")} ${names[names.length - 1]}`;
 }
 
 function pause(ms: number): Promise<void> {

@@ -13,9 +13,13 @@ import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PlaceholderAvatar } from "@/components/avatar/PlaceholderAvatar";
+import { GradientButton } from "@/components/ui/GradientButton";
+import { HeroGlow } from "@/components/ui/HeroGlow";
+import { ProgressTrack } from "@/components/ui/ProgressTrack";
 import { ONBOARD, SelectCard } from "@/components/onboarding/SelectCard";
 import { SexSelectCards } from "@/components/onboarding/SexSelectCards";
 import { useAuth } from "@/hooks/useAuth";
+import { useSubscription } from "@/lib/subscription";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
   objectiveToPrimaryGoal,
@@ -42,6 +46,7 @@ import {
   type MuscleState,
   type Objective,
 } from "@/types/database";
+import { t, useI18n } from "@/i18n";
 
 const STEP_COUNT = 4;
 
@@ -59,9 +64,11 @@ const PREVIEW_HEAT: Partial<MuscleStateMap> = {
  * row so Today and Coach open already tuned.
  */
 export function OnboardingScreen() {
+  useI18n();
   const insets = useSafeAreaInsets();
   const { session, profile, refreshProfile, markOnboarded, adoptSession } = useAuth();
   const { saveBioProfile, protocolStatus, protocolError } = useUserProfile();
+  const { markIntroPaywallPending } = useSubscription();
 
   const [step, setStep] = useState(0);
   const [sex, setSex] = useState<BiologicalSex | null>(
@@ -119,6 +126,8 @@ export function OnboardingScreen() {
       );
 
       const active = resolved ?? session;
+      // Show the paywall once, right after the first AI plan lands.
+      await markIntroPaywallPending();
       await markOnboarded(active?.userId);
       if (active) {
         await refreshProfile();
@@ -126,7 +135,7 @@ export function OnboardingScreen() {
       router.replace("/(tabs)");
     } catch (error) {
       setSaveError(
-        error instanceof Error ? error.message : "Could not save your profile.",
+        error instanceof Error ? error.message : t("profile.saveError"),
       );
     } finally {
       setSaving(false);
@@ -143,12 +152,13 @@ export function OnboardingScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <HeroGlow height={360 + insets.top} variant="subtle" focusY={0.3} />
       <View style={styles.chrome}>
         <View style={styles.navRow}>
           {step > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t("onb.goBack")}
               onPress={() => setStep(step - 1)}
               style={styles.back}
             >
@@ -162,21 +172,12 @@ export function OnboardingScreen() {
             <View style={styles.back} />
           )}
           <Text style={styles.stepIndex}>
-            STEP {step + 1} / {STEP_COUNT}
+            {t("onb.stepOf", { step: step + 1, total: STEP_COUNT })}
           </Text>
           <View style={styles.back} />
         </View>
-        <View
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 1, max: STEP_COUNT, now: step + 1 }}
-          style={styles.track}
-        >
-          <View
-            style={[
-              styles.trackFill,
-              { width: `${((step + 1) / STEP_COUNT) * 100}%` },
-            ]}
-          />
+        <View style={styles.track}>
+          <ProgressTrack total={STEP_COUNT} current={step} />
         </View>
       </View>
 
@@ -216,20 +217,13 @@ export function OnboardingScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canAdvance, busy }}
-          disabled={!canAdvance || busy}
+        <GradientButton
+          label={step === STEP_COUNT - 1 ? t("onb.startTraining") : t("onb.continue")}
+          icon="arrow-right"
+          disabled={!canAdvance}
+          loading={busy}
           onPress={advance}
-          style={[styles.cta, !canAdvance && styles.ctaDisabled]}
-        >
-          {busy ? (
-            <ActivityIndicator size="small" color={ONBOARD.ink} />
-          ) : null}
-          <Text style={styles.ctaLabel}>
-            {step === STEP_COUNT - 1 ? "START TRAINING" : "CONTINUE"}
-          </Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
@@ -239,8 +233,8 @@ function WelcomeStep({ sex }: { sex: BiologicalSex | null }) {
   return (
     <View>
       <StepHeading
-        title="Initialize Zync"
-        subtitle="A trainer that reads your fatigue and paints it on your body."
+        title={t("onb.welcomeTitle")}
+        subtitle={t("onb.welcomeSub")}
       />
       <Animated.View entering={FadeInDown.delay(80).duration(520)}>
         <SelectCard>
@@ -253,7 +247,7 @@ function WelcomeStep({ sex }: { sex: BiologicalSex | null }) {
           <View style={styles.previewCaption}>
             <View style={styles.previewDot} />
             <Text style={styles.previewLabel}>
-              Chest still hot · train around it
+              {t("onb.previewCaption")}
             </Text>
           </View>
         </SelectCard>
@@ -266,24 +260,24 @@ function CoachStep() {
   return (
     <View>
       <StepHeading
-        title="Adaptive Protocol Engine"
-        subtitle="Workouts auto-adjust to your soreness so you load what's recovered and leave the red alone."
+        title={t("onb.coachTitle")}
+        subtitle={t("onb.coachSub")}
       />
       <View style={styles.stack}>
         <CoachPoint
           icon="fire"
-          title="Soreness is a signal"
-          text="Tap a muscle that's cooked. The coach programs around it instead of piling on."
+          title={t("onb.p1Title")}
+          text={t("onb.p1Text")}
         />
         <CoachPoint
           icon="sync"
-          title="The plan moves with you"
-          text="Short on time, too fried, or hungry for more — negotiate in one tap. The heatmap stays honest."
+          title={t("onb.p2Title")}
+          text={t("onb.p2Text")}
         />
         <CoachPoint
           icon="calendar-check"
-          title="Rest still counts"
-          text="Check in on a recovery day and the streak holds. Skipping the conversation is what breaks it."
+          title={t("onb.p3Title")}
+          text={t("onb.p3Text")}
         />
       </View>
     </View>
@@ -302,11 +296,11 @@ function SexStep({
   return (
     <View>
       <StepHeading
-        title="Select Biological Sex"
+        title={t("onb.sexTitle")}
         subtitle={
           locked
-            ? "Set when you created your account. Used to programme volume and recovery."
-            : "Used to set volume and recovery. It is not a medical assessment."
+            ? t("onb.sexLocked")
+            : t("onb.sexOpen")
         }
       />
       <SexSelectCards value={sex} onChange={onSex} locked={locked} />
@@ -332,11 +326,11 @@ function GoalStep({
   return (
     <View>
       <StepHeading
-        title="Calibrate Training Objective"
-        subtitle="This pre-fills Profile. Change it any time — the coach reads it on the next check-in."
+        title={t("onb.goalTitle")}
+        subtitle={t("onb.goalSub")}
       />
 
-      <Text style={styles.sectionLabel}>Goal</Text>
+      <Text style={styles.sectionLabel}>{t("profile.goal")}</Text>
       <View style={styles.stack} accessibilityRole="radiogroup">
         {PRIMARY_GOALS.map((option) => {
           const mapped = primaryGoalToObjective(option);
@@ -358,7 +352,7 @@ function GoalStep({
                     {
                       backgroundColor: selected
                         ? "rgba(255,92,0,0.16)"
-                        : "rgba(44,46,58,0.8)",
+                        : "rgba(255,255,255,0.05)",
                     },
                   ]}
                 >
@@ -378,7 +372,7 @@ function GoalStep({
         })}
       </View>
 
-      <Text style={[styles.sectionLabel, styles.sectionSpaced]}>Experience</Text>
+      <Text style={[styles.sectionLabel, styles.sectionSpaced]}>{t("profile.experience")}</Text>
       <View style={styles.pills}>
         {EXPERIENCE_LEVELS.map((level) => (
           <SelectCard
@@ -401,7 +395,7 @@ function GoalStep({
         ))}
       </View>
 
-      <Text style={[styles.sectionLabel, styles.sectionSpaced]}>Equipment</Text>
+      <Text style={[styles.sectionLabel, styles.sectionSpaced]}>{t("profile.equipment")}</Text>
       <View style={styles.pills}>
         {EQUIPMENT_OPTIONS.map((option) => {
           const selected = equipment.includes(option);
@@ -505,19 +499,12 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.satoshiBold,
     fontSize: 11,
     letterSpacing: 1.4,
-    color: ONBOARD.ghost,
+    textTransform: "uppercase",
+    color: ONBOARD.orange,
     fontWeight: "700",
   },
   track: {
     marginTop: 10,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: ONBOARD.line,
-    overflow: "hidden",
-  },
-  trackFill: {
-    height: 2,
-    backgroundColor: ONBOARD.orange,
   },
   scroll: {
     flex: 1,
@@ -532,17 +519,17 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONTS.clashBold,
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: 0.8,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.2,
     color: ONBOARD.ink,
     fontWeight: "700",
   },
   subtitle: {
     marginTop: 8,
     fontFamily: FONTS.satoshiMedium,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 22,
     color: ONBOARD.ghost,
     fontWeight: "500",
   },
@@ -635,7 +622,8 @@ const styles = StyleSheet.create({
   },
   error: {
     marginTop: 20,
-    borderRadius: 12,
+    overflow: "hidden",
+    borderRadius: 16,
     backgroundColor: "rgba(255,69,58,0.12)",
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -648,26 +636,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 14,
     paddingBottom: 8,
-    borderTopWidth: 1,
-    borderTopColor: ONBOARD.line,
-  },
-  cta: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: ONBOARD.ember,
-    borderRadius: 16,
-    paddingVertical: 16,
-  },
-  ctaDisabled: {
-    opacity: 0.4,
-  },
-  ctaLabel: {
-    fontFamily: FONTS.clashBold,
-    fontSize: 15,
-    letterSpacing: 1.2,
-    color: ONBOARD.ink,
-    fontWeight: "700",
   },
 });

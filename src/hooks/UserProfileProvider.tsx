@@ -32,6 +32,7 @@ import {
   readLocalPrefs,
   writeLocalPrefs,
 } from "@/services/localPrefs";
+import { t } from "@/i18n";
 
 type ProtocolStatus = "idle" | "loading" | "error";
 
@@ -163,7 +164,7 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
             ? error.message
             : error instanceof Error
               ? error.message
-              : "Could not generate a training protocol.",
+              : t("errors.protocol"),
         );
       }
     },

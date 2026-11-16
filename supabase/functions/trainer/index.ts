@@ -17,8 +17,18 @@
  */
 
 import { corsHeaders } from "../_shared/cors.ts";
+import {
+  enforceAiQuota,
+  languageInstruction,
+  normalizeLanguage,
+  requireUser,
+} from "../_shared/auth.ts";
 
 type TrainerTurn = { role: "user" | "assistant"; content: string };
+
+/** Bounds on client-sent history so one request can't run up a huge OpenAI bill. */
+const MAX_TURNS = 30;
+const MAX_TURN_CHARS = 2000;
 
 type TrainerRequest = {
   context: {
@@ -79,12 +89,19 @@ type TrainerRequest = {
     }>;
   };
   messages: TrainerTurn[];
+  language?: unknown;
 };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
 
   try {
     const body = (await req.json()) as TrainerRequest;
@@ -93,10 +110,24 @@ Deno.serve(async (req) => {
       return json({ error: "OPENAI_API_KEY is not set" }, 500);
     }
 
+    const overQuota = await enforceAiQuota(auth.admin, auth.user.id);
+    if (overQuota) return overQuota;
+
     // Full Coach thread from the client (persisted history + this turn).
     // An empty array means first open — inject the hidden check-in kickoff.
-    const messages = body.messages.length
-      ? body.messages
+    const incoming = Array.isArray(body.messages) ? body.messages : [];
+    const history = incoming
+      .filter(
+        (m): m is TrainerTurn =>
+          !!m &&
+          (m.role === "user" || m.role === "assistant") &&
+          typeof m.content === "string",
+      )
+      .slice(-MAX_TURNS)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_TURN_CHARS) }));
+
+    const messages = history.length
+      ? history
       : [
           {
             role: "user" as const,
@@ -116,7 +147,10 @@ Deno.serve(async (req) => {
         temperature: 0.6,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: buildSystemPrompt(body.context) },
+          {
+            role: "system",
+            content: `${buildSystemPrompt(body.context)}\n\n${languageInstruction(normalizeLanguage(body.language))}`,
+          },
           ...messages,
         ],
       }),

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 /**
  * The muscle catalog is the contract between three subsystems:
  *  - the database (`muscle_states.muscle_group`)
@@ -107,7 +108,7 @@ export function normalizeMuscleGroups(values: readonly string[]): MuscleGroup[] 
 }
 
 export function muscleLabel(muscle: MuscleGroup): string {
-  return MUSCLE_META[muscle].label;
+  return t(`labels.muscle.${muscle}`, { defaultValue: MUSCLE_META[muscle].label });
 }
 
 /**
@@ -127,5 +128,5 @@ export function tapGroupLabel(muscles: readonly MuscleGroup[]): string {
   ) {
     return "Arms";
   }
-  return muscles[0] ? muscleLabel(muscles[0]) : "Muscle";
+  return muscles[0] ? muscleLabel(muscles[0]) : t("labels.muscle.generic");
 }

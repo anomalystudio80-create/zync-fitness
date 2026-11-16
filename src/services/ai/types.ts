@@ -21,6 +21,8 @@ import type {
 export type TrainerRequest = {
   context: TrainerContext;
   messages: TrainerTurn[];
+  /** UI language; the trainer replies in it. Server accepts only "en" | "es". */
+  language?: "en" | "es";
 };
 
 export type TrainerTurn = {

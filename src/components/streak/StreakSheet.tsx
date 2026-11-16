@@ -17,6 +17,7 @@ import { describeStreak } from "@/lib/streaks";
 import { ZYNC } from "@/lib/theme";
 import { fetchWorkoutsInRange } from "@/services/database";
 import type { UserProfile, WorkoutWithExercises } from "@/types/database";
+import { t } from "@/i18n";
 
 const WEEKDAYS = sundayWeekdayLetters();
 
@@ -56,17 +57,17 @@ export function StreakSheet({
 
   const sheet = (
     <Pressable
-      accessibilityLabel="Dismiss streak calendar"
+      accessibilityLabel={t("streak.dismiss")}
       onPress={onClose}
       style={styles.overlay}
     >
       <Pressable
         onPress={(event) => event.stopPropagation()}
-        className="rounded-t-3xl border-t border-line bg-obsidian px-5 pt-4"
+        className="rounded-t-[32px] border-t border-orange/30 bg-surface px-5 pt-3"
         style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
       >
         <View className="mb-4 items-center">
-          <View className="h-1 w-10 rounded-full bg-line" />
+          <View className="h-1.5 w-12 rounded-full bg-white/20" />
         </View>
 
         <View className="flex-row items-center gap-3">
@@ -74,7 +75,7 @@ export function StreakSheet({
             <MaterialCommunityIcons name="fire" size={22} color={tint} />
           </View>
           <View className="min-w-0 flex-1">
-            <Label style={styles.kicker}>Streak</Label>
+            <Label style={styles.kicker}>{t("streak.label")}</Label>
             <Heading style={styles.title}>{view.count} day streak</Heading>
             <Body style={styles.hint}>{view.hint}</Body>
           </View>
@@ -129,9 +130,9 @@ export function StreakSheet({
         </View>
 
         <View className="mt-4 flex-row gap-4">
-          <LegendSwatch color={ZYNC.ember} label="Train" />
-          <LegendSwatch color={ZYNC.steel} label="Rest" />
-          <LegendSwatch color={ZYNC.orange} label="Today" />
+          <LegendSwatch color={ZYNC.ember} label={t("streak.train")} />
+          <LegendSwatch color={ZYNC.steel} label={t("streak.rest")} />
+          <LegendSwatch color={ZYNC.orange} label={t("tabs.today")} />
         </View>
       </Pressable>
     </Pressable>
@@ -183,7 +184,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(18,19,26,0.88)",
+    backgroundColor: "rgba(6,7,12,0.72)",
     ...(Platform.OS === "web"
       ? {
           position: "fixed" as const,

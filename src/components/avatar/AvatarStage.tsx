@@ -11,6 +11,7 @@ import { TYPE } from "@/lib/fonts";
 import { tapTargets, type MuscleGroup } from "@/lib/muscles";
 import { ZYNC, HEAT_GRADIENT } from "@/lib/theme";
 import type { MuscleStateMap } from "@/services/database";
+import { t } from "@/i18n";
 
 type AvatarStageProps = {
   states: Partial<MuscleStateMap>;
@@ -69,12 +70,12 @@ export function AvatarStage({
         <Legend />
         <View style={styles.pill}>
           <PillButton
-            label="Front"
+            label={t("avatar.front")}
             active={facing === "front"}
             onPress={() => setFacing("front")}
           />
           <PillButton
-            label="Back"
+            label={t("avatar.back")}
             active={facing === "back"}
             onPress={() => setFacing("back")}
           />
@@ -91,7 +92,7 @@ export function AvatarStage({
           <View style={styles.captionSpacer} />
         )}
         {tappable ? (
-          <Text style={styles.tapHint}>Tap a muscle</Text>
+          <Text style={styles.tapHint}>{t("avatar.tapMuscle")}</Text>
         ) : null}
       </View>
 
@@ -111,10 +112,10 @@ export function AvatarStage({
 function Legend() {
   return (
     <View style={styles.legend}>
-      <LegendRow color="#8B1510" label="Fatigued" />
-      <LegendRow color={HEAT_GRADIENT.warm} label="Recovering" />
-      <LegendRow color="rgba(10,132,255,0.4)" label="Fresh" />
-      <LegendRow color={ZYNC.steel} label="Target" />
+      <LegendRow color="#8B1510" label={t("avatar.fatigued")} />
+      <LegendRow color={HEAT_GRADIENT.warm} label={t("avatar.recovering")} />
+      <LegendRow color="rgba(10,132,255,0.4)" label={t("avatar.fresh")} />
+      <LegendRow color={ZYNC.steel} label={t("avatar.target")} />
     </View>
   );
 }

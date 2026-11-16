@@ -6,6 +6,7 @@ import { TYPE } from "@/lib/fonts";
 import { describeStreak } from "@/lib/streaks";
 import { ZYNC } from "@/lib/theme";
 import type { UserProfile } from "@/types/database";
+import { t } from "@/i18n";
 
 /**
  * Today header counter: the number plus whether today is already logged.
@@ -28,9 +29,11 @@ export function StreakCounter({
 
   const body = (
     <>
-      <MaterialCommunityIcons name="fire" size={16} color={tint} />
+      <View style={[styles.flame, { backgroundColor: `${tint}24` }]}>
+        <MaterialCommunityIcons name="fire" size={16} color={tint} />
+      </View>
       <View className="min-w-0 flex-1">
-        <Text style={styles.count}>{view.count} day streak</Text>
+        <Text style={styles.count}>{t("streak.dayStreak", { count: view.count })}</Text>
         <Body numberOfLines={1} style={styles.hint}>
           {view.hint}
         </Body>
@@ -45,7 +48,7 @@ export function StreakCounter({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${view.count} day streak. ${view.hint}. Open streak calendar.`}
+        accessibilityLabel={t("streak.a11yOpen", { count: view.count, hint: view.hint })}
         onPress={onPress}
         style={styles.shell}
       >
@@ -57,7 +60,7 @@ export function StreakCounter({
   return (
     <View
       accessibilityRole="text"
-      accessibilityLabel={`${view.count} day streak. ${view.hint}`}
+      accessibilityLabel={t("streak.a11y", { count: view.count, hint: view.hint })}
       style={styles.shell}
     >
       {body}
@@ -67,7 +70,7 @@ export function StreakCounter({
 
 const styles = StyleSheet.create({
   shell: {
-    height: 48,
+    height: 52,
     minWidth: 0,
     flex: 1,
     flexDirection: "row",
@@ -75,19 +78,27 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
-    paddingHorizontal: 12,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.85)",
+    paddingLeft: 10,
+    paddingRight: 10,
+  },
+  flame: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
   count: {
     ...TYPE.satoshiBold,
-    fontSize: 13,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 18,
     color: ZYNC.ink,
   },
   hint: {
-    fontSize: 10,
-    lineHeight: 13,
+    fontSize: 11,
+    lineHeight: 14,
     color: ZYNC.ghost,
   },
   badge: {

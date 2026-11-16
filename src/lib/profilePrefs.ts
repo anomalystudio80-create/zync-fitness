@@ -11,21 +11,22 @@ import {
   EXPERIENCE_LEVELS,
   SESSION_MINUTES,
 } from "@/types/database";
+import { t } from "@/i18n";
 
 export const DEFAULT_EXPERIENCE: ExperienceLevel = "intermediate";
 export const DEFAULT_EQUIPMENT: Equipment[] = [...EQUIPMENT_OPTIONS];
 export const DEFAULT_SESSION_MINUTES: SessionMinutes = 45;
 
 export const EXPERIENCE_LABELS: Record<ExperienceLevel, string> = {
-  beginner: "Beginner",
-  intermediate: "Intermediate",
-  advanced: "Advanced",
+  get beginner() { return t("labels.experience.beginner"); },
+  get intermediate() { return t("labels.experience.intermediate"); },
+  get advanced() { return t("labels.experience.advanced"); },
 };
 
 export const EQUIPMENT_LABELS: Record<Equipment, string> = {
-  full_gym: "Full gym",
-  dumbbells: "Dumbbells",
-  bodyweight: "Bodyweight",
+  get full_gym() { return t("labels.equipment.full_gym"); },
+  get dumbbells() { return t("labels.equipment.dumbbells"); },
+  get bodyweight() { return t("labels.equipment.bodyweight"); },
 };
 
 export function isBiologicalSex(value: unknown): value is BiologicalSex {

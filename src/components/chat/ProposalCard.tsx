@@ -7,6 +7,7 @@ import { muscleLabel } from "@/lib/muscles";
 import { ZYNC } from "@/lib/theme";
 import type { WorkoutDraft } from "@/services/backendTypes";
 import type { ProposalState } from "@/types/chat";
+import { t } from "@/i18n";
 
 /**
  * Structured half of a trainer message: start, replace, or decline a plan
@@ -41,7 +42,7 @@ export function ProposalCard({
           color={isRecovery ? ZYNC.steel : ZYNC.ember}
         />
         <Text style={styles.title}>
-          {isRecovery ? "Active recovery" : "Training session"}
+          {isRecovery ? t("proposal.recovery") : t("proposal.training")}
         </Text>
         <Text style={styles.minutes}>~{minutes} min</Text>
       </View>
@@ -63,11 +64,11 @@ export function ProposalCard({
       </View>
 
       {state === "logged" ? (
-        <StatusFooter label="Counted toward streak" tone="hot" />
+        <StatusFooter label={t("proposal.counted")} tone="hot" />
       ) : state === "started" ? (
-        <StatusFooter label="Session queued — log it on Today" tone="muted" />
+        <StatusFooter label={t("proposal.queued")} tone="muted" />
       ) : state === "replaced" ? (
-        <StatusFooter label="Replaced — see the latest plan" tone="muted" />
+        <StatusFooter label={t("proposal.replaced")} tone="muted" />
       ) : onAccept ? (
         <View style={styles.actions}>
           {onDecline ? (
@@ -76,7 +77,7 @@ export function ProposalCard({
               onPress={onDecline}
               className="flex-1 py-2.5 active:opacity-70"
             >
-              <Text style={styles.decline}>Not this</Text>
+              <Text style={styles.decline}>{t("proposal.notThis")}</Text>
             </Pressable>
           ) : null}
           <Pressable
@@ -89,10 +90,10 @@ export function ProposalCard({
           >
             <Text style={[styles.acceptLabel, { color: isRecovery ? ZYNC.steel : ZYNC.ember }]}>
               {isRecovery
-                ? "Check in rest day"
+                ? t("proposal.checkInRest")
                 : replace
-                  ? "Replace today's session"
-                  : "Start this session"}
+                  ? t("proposal.replace")
+                  : t("proposal.start")}
             </Text>
           </Pressable>
         </View>
@@ -127,17 +128,17 @@ const styles = StyleSheet.create({
   card: {
     marginTop: 8,
     overflow: "hidden",
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.obsidian,
+    borderColor: "rgba(255,92,0,0.35)",
+    backgroundColor: "rgba(28,30,38,0.92)",
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     borderBottomWidth: 1,
-    borderBottomColor: ZYNC.line,
+    borderBottomColor: "rgba(255,255,255,0.08)",
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
@@ -180,7 +181,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     borderTopWidth: 1,
-    borderTopColor: ZYNC.line,
+    borderTopColor: "rgba(255,255,255,0.08)",
   },
   decline: {
     ...TYPE.satoshiBold,
@@ -192,7 +193,8 @@ const styles = StyleSheet.create({
   },
   accept: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 12,
+    backgroundColor: "rgba(255,92,0,0.10)",
   },
   acceptLabel: {
     ...TYPE.satoshiBold,
@@ -203,7 +205,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     borderTopWidth: 1,
-    borderTopColor: ZYNC.line,
+    borderTopColor: "rgba(255,255,255,0.08)",
     paddingVertical: 10,
   },
   footerLabel: {

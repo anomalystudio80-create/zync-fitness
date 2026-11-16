@@ -2,12 +2,14 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GradientButton } from "@/components/ui/GradientButton";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import type { ReadinessBandItem, ReadinessView } from "@/lib/readiness";
 import { SLEEP_NIGHTS, type SleepNight } from "@/lib/sleepCheck";
 import { ZYNC } from "@/lib/theme";
 import type { ProtocolDay } from "@/services/aiCoach";
+import { t } from "@/i18n";
 
 export function ReadinessSheet({
   open,
@@ -47,33 +49,32 @@ export function ReadinessSheet({
 
   const sheet = (
     <Pressable
-      accessibilityLabel="Dismiss readiness"
+      accessibilityLabel={t("readiness.dismiss")}
       onPress={onClose}
       style={styles.overlay}
     >
       <Pressable
         onPress={(event) => event.stopPropagation()}
-        className="rounded-t-3xl border-t border-line bg-obsidian px-5 pt-4"
+        className="rounded-t-[32px] border-t border-orange/30 bg-surface px-5 pt-3"
         style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
       >
         <View className="mb-4 items-center">
-          <View className="h-1 w-10 rounded-full bg-line" />
+          <View className="h-1.5 w-12 rounded-full bg-white/20" />
         </View>
 
-        <Label style={styles.kicker}>Readiness</Label>
+        <Label style={styles.kicker}>{t("readiness.label")}</Label>
         <Heading style={styles.headline}>{view.headline}</Heading>
 
         {view.score !== null ? (
           <View className="mt-4">
             <Text style={styles.score}>{view.score}</Text>
             <Body style={styles.caption}>
-              Average recovery across 12 groups. 100 means nothing is still sore.
-              Not a medical reading.
+              {t("readiness.caption")}
             </Body>
           </View>
         ) : null}
 
-        <Label style={[styles.kicker, { marginTop: 18 }]}>Sleep</Label>
+        <Label style={[styles.kicker, { marginTop: 18 }]}>{t("readiness.sleep")}</Label>
         <View style={styles.sleepRow}>
           {SLEEP_NIGHTS.map((night) => {
             const selected = view.sleep === night;
@@ -94,15 +95,15 @@ export function ReadinessSheet({
         </View>
 
         <View className="mt-5 gap-3">
-          <Band title="Load" tint={ZYNC.steel} items={view.load} empty="Nothing fresh on this day." />
+          <Band title={t("readiness.load")} tint={ZYNC.steel} items={view.load} empty={t("readiness.loadEmpty")} />
           <Band
-            title="Wait"
+            title={t("readiness.wait")}
             tint={ZYNC.orange}
             items={view.wait}
-            empty="No group is still on the clock."
+            empty={t("readiness.waitEmpty")}
             withEta
           />
-          <Band title="Avoid" tint={ZYNC.ember} items={view.avoid} empty="Nothing to skip." />
+          <Band title={t("readiness.avoid")} tint={ZYNC.ember} items={view.avoid} empty={t("readiness.avoidEmpty")} />
         </View>
 
         {view.protocolLine ? (
@@ -112,67 +113,65 @@ export function ReadinessSheet({
         ) : null}
 
         {started && !loggedToday ? (
-          <View style={[styles.cta, styles.ctaQuiet]}>
-            <Text style={styles.ctaLabel}>Logging now</Text>
-          </View>
+          <GradientButton label={t("readiness.loggingNow")} variant="glass" size="md" disabled onPress={() => {}} style={{ marginTop: 12 }} />
         ) : null}
 
         {showStart ? (
-          <Pressable
-            accessibilityRole="button"
+          <GradientButton
+            label={t("hud.start")}
             onPress={() => {
               onClose();
               onStart();
             }}
-            style={styles.cta}
-          >
-            <Text style={styles.ctaLabel}>Start workout</Text>
-          </Pressable>
+            style={{ marginTop: 12 }}
+          />
         ) : null}
 
         {showSwitch && view.switchTo ? (
-          <Pressable
-            accessibilityRole="button"
+          <GradientButton
+            label={t("readiness.switchDay", { day: view.switchTo.day })}
+            variant="glass"
+            size="md"
             onPress={() => {
               onSwitchDay(view.switchTo!);
               onClose();
             }}
-            style={styles.cta}
-          >
-            <Text style={styles.ctaLabel}>Switch to Day {view.switchTo.day}</Text>
-          </Pressable>
+            style={{ marginTop: 12 }}
+          />
         ) : null}
 
         {showEase ? (
-          <Pressable
-            accessibilityRole="button"
+          <GradientButton
+            label={t("readiness.ease")}
+            variant="glass"
+            size="md"
             onPress={() => {
               onClose();
               onEase?.();
             }}
-            style={styles.cta}
-          >
-            <Text style={styles.ctaLabel}>Ease today's plan</Text>
-          </Pressable>
+            style={{ marginTop: 12 }}
+          />
         ) : null}
 
         {showAnyway ? (
-          <Pressable
-            accessibilityRole="button"
+          <GradientButton
+            label={t("readiness.startAnyway")}
             onPress={() => {
               onClose();
               onStart();
             }}
-            style={styles.cta}
-          >
-            <Text style={styles.ctaLabel}>Start anyway</Text>
-          </Pressable>
+            style={{ marginTop: 12 }}
+          />
         ) : null}
 
         {showRest ? (
-          <Pressable accessibilityRole="button" onPress={onAskCoach} style={styles.cta}>
-            <Text style={styles.ctaLabel}>Ask Coach for a rest day</Text>
-          </Pressable>
+          <GradientButton
+            label={t("readiness.askRest")}
+            variant="glass"
+            size="md"
+            onPress={onAskCoach}
+            style={{ marginTop: 12 }}
+          />
         ) : null}
       </Pressable>
     </Pressable>
@@ -197,9 +196,9 @@ export function ReadinessSheet({
 }
 
 function sleepLabel(night: SleepNight): string {
-  if (night === "well") return "Well";
-  if (night === "ok") return "Okay";
-  return "Rough";
+  if (night === "well") return t("sleep.well");
+  if (night === "ok") return t("sleep.ok");
+  return t("sleep.rough");
 }
 
 function Band({
@@ -253,7 +252,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(18,19,26,0.88)",
+    backgroundColor: "rgba(6,7,12,0.72)",
     ...(Platform.OS === "web"
       ? {
           position: "fixed" as const,
@@ -295,8 +294,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "rgba(28,30,38,0.88)",
     paddingVertical: 8,
   },
   sleepChipOn: {
@@ -337,23 +336,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: ZYNC.ghost,
-  },
-  cta: {
-    marginTop: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: ZYNC.orange,
-    borderRadius: 14,
-    paddingVertical: 12,
-  },
-  ctaQuiet: {
-    backgroundColor: ZYNC.surface,
-    borderWidth: 1,
-    borderColor: ZYNC.line,
-  },
-  ctaLabel: {
-    ...TYPE.satoshiBold,
-    fontSize: 14,
-    color: ZYNC.ink,
   },
 });

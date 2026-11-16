@@ -1,6 +1,8 @@
-import { TERMS_SECTIONS } from "@/content/legal";
+import { termsSections } from "@/content/legal";
 import { LegalScreen } from "@/screens/LegalScreen";
+import { t, useI18n } from "@/i18n";
 
 export default function TermsRoute() {
-  return <LegalScreen title="Terms" sections={TERMS_SECTIONS} />;
+  useI18n();
+  return <LegalScreen title={t("legal.terms")} sections={termsSections()} />;
 }

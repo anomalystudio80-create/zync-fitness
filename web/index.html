@@ -1,84 +1,420 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Zync — A 3-day protocol</title>
-    <meta
-      name="description"
-      content="A 3-day protocol that paints muscle fatigue and keeps the streak when you rest."
-    />
-    <link rel="canonical" href="https://zyncprotocol.com/" />
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <a class="skip" href="#main">Skip to content</a>
-    <header class="site-header">
-      <div class="wrap">
-        <a class="wordmark" href="./">ZYNC</a>
-        <nav class="nav" aria-label="Site">
-          <a href="privacy/">Privacy</a>
-          <a href="terms/">Terms</a>
-          <a href="delete-account/">Delete account</a>
-        </nav>
-      </div>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zync | Calibrate Your Peak Performance</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="hud.css">
+
+    <style>
+        body {
+            background-color: #0F1015;
+            color: #F8FAFC;
+            font-family: 'Inter', sans-serif; /* Base font is clean sans-serif */
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+        
+        /* Apply mono font specifically to HUD elements */
+        .font-hud {
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* CRT Scanline Effect Overlay */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.15) 50%,
+                rgba(0,0,0,0.15)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0.3;
+        }
+
+        /* HUD Corner Accents */
+        .hud-container {
+            position: relative;
+        }
+        .hud-corner {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-color: #00F0FF;
+            transition: all 0.3s ease;
+        }
+        .hud-corner-tl { top: -1px; left: -1px; border-top: 2px solid; border-left: 2px solid; }
+        .hud-corner-tr { top: -1px; right: -1px; border-top: 2px solid; border-right: 2px solid; }
+        .hud-corner-bl { bottom: -1px; left: -1px; border-bottom: 2px solid; border-left: 2px solid; }
+        .hud-corner-br { bottom: -1px; right: -1px; border-bottom: 2px solid; border-right: 2px solid; }
+
+        /* Grid Background */
+        .bg-grid {
+            background-image: 
+                linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            background-position: center center;
+        }
+
+        /* Form Input Styling */
+        .cyber-input:focus {
+            outline: none;
+            box-shadow: 0 1px 0 0 #00F0FF;
+        }
+        
+        /* Language Toggle */
+        .lang-active {
+            color: #00F0FF;
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(0, 240, 255, 0.5);
+        }
+        .lang-inactive {
+            color: #64748B;
+            cursor: pointer;
+        }
+        .lang-inactive:hover {
+            color: #94A3B8;
+        }
+        
+        /* Hide Spanish content by default */
+        [lang="es"] {
+            display: none;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen relative flex flex-col selection:bg-brandPrimary selection:text-zyncBg font-sans">
+    
+    <div class="scanlines"></div>
+    
+    <!-- Background Grid -->
+    <div class="fixed inset-0 bg-grid z-0 opacity-40"></div>
+    <!-- Deep Emerald Glow Effect -->
+    <div class="fixed top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-brandSecondary/10 via-transparent to-transparent z-0 pointer-events-none"></div>
+
+    <header class="relative z-20 w-full p-6 flex justify-between items-center border-b border-brandPrimaryDim bg-zyncBg/90 backdrop-blur-md sticky top-0">
+        <div class="flex items-center gap-3">
+            <!-- Glitch block logo -->
+            <div class="w-3 h-8 bg-brandPrimary animate-pulse-fast"></div>
+            <div>
+                <h1 class="text-xl font-bold tracking-widest text-brandPrimary font-hud">ZYNC_PROTOCOL</h1>
+                <p class="text-[10px] text-hudGray font-hud uppercase tracking-wider" data-i18n="version">V.1.0.4 // BETA_BUILD</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-6">
+            <!-- Language Switcher -->
+            <div class="flex items-center gap-2 font-hud text-xs tracking-widest">
+                <span id="btn-es" class="lang-active cursor-pointer" onclick="switchLanguage('es')">ES</span>
+                <span class="text-hudGray">/</span>
+                <span id="btn-en" class="lang-inactive" onclick="switchLanguage('en')">EN</span>
+            </div>
+
+            <!-- Sys Status (Hidden on small mobile) -->
+            <div class="hidden sm:flex flex-col items-end font-hud">
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] text-hudGray uppercase tracking-wider">Sys_Status:</span>
+                    <span class="text-[10px] text-brandAccent font-bold flex items-center gap-1">
+                        <div class="w-1.5 h-1.5 bg-brandAccent rounded-full shadow-neon-green"></div>
+                        ONLINE
+                    </span>
+                </div>
+                <p class="text-[9px] text-hudGray mt-1">UPLINK_ESTABLISHED <span id="clock" class="text-brandPrimary ml-2">00:00:00</span></p>
+            </div>
+        </div>
     </header>
-    <main id="main">
-      <div class="wrap">
-        <section class="hero">
-          <p class="kicker">Training log</p>
-          <h1>A 3-day protocol that paints muscle fatigue and keeps the streak when you rest.</h1>
-          <p class="lede">
-            Today shows the session, Fuel logs what you eat, and Coach quotes the plan already on the screen.
-          </p>
-          <div class="badge-row">
-            <p class="badge"><i aria-hidden="true"></i> Android Beta</p>
-            <ul class="legend">
-              <li><span class="swatch-steel" aria-hidden="true"></span>Protocol</li>
-              <li><span class="swatch-orange" aria-hidden="true"></span>Recovering</li>
-              <li><span class="swatch-ember" aria-hidden="true"></span>Cooked</li>
-            </ul>
-          </div>
-        </section>
-        <section class="features" aria-label="What Zync does">
-          <article class="card card-today">
-            <p class="label">01</p>
-            <h2>Today</h2>
-            <p>
-              The session for this day, painted on the body. Protocol work is steel. Recovering muscle is orange. Cooked muscle is ember. The readiness chip is how much soreness is still on you.
-            </p>
-          </article>
-          <article class="card card-fuel">
-            <p class="label">02</p>
-            <h2>Fuel</h2>
-            <p>
-              A text log with four meal slots. The calorie number is an estimate from your profile, unless you save a target of your own.
-            </p>
-          </article>
-          <article class="card card-coach">
-            <p class="label">03</p>
-            <h2>Coach</h2>
-            <p>
-              A thread that quotes the session Today is showing. Ask for the plan, or for what you already logged. A swap appears when you ask for one.
-            </p>
-          </article>
-        </section>
-        <p class="note">
-          <strong>Zync is a training log, not medical advice.</strong>
-          Readiness tracks soreness from recent sessions, not fitness or health. Food targets are estimates.
-        </p>
-      </div>
+
+    <main class="relative z-10 flex-grow w-full max-w-7xl mx-auto px-6 py-12 md:py-20">
+        
+        <!-- Grid Layout: Info on Left, Waitlist on Right -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-8 items-center">
+            
+            <!-- Left Column: Information -->
+            <div class="flex flex-col gap-8 order-2 lg:order-1">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 bg-brandPrimaryDim border border-brandPrimary/30 rounded-sm mb-6 font-hud">
+                        <div class="w-1.5 h-1.5 bg-brandPrimary"></div>
+                        <span class="text-[10px] text-brandPrimary uppercase tracking-widest font-bold" data-i18n="tagline">Next-Gen Performance Engineering</span>
+                    </div>
+                    
+                    <h2 class="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight mb-6 leading-[1.1] text-white">
+                        <span data-i18n="hero_title_1">Calibrate Your</span> <br />
+                        <span class="text-transparent bg-clip-text bg-gradient-to-r from-brandPrimary to-brandSecondary drop-shadow-sm" data-i18n="hero_title_2">Peak Performance</span>
+                    </h2>
+                    
+                    <p class="text-base md:text-lg text-textMuted max-w-xl leading-relaxed mb-8" data-i18n="hero_desc">
+                        Hyper-optimized, data-driven hypertrophy and fatigue mapping. Zync Protocol eliminates guesswork by analyzing your neural load and recovery metrics to construct the perfect training vector.
+                    </p>
+                </div>
+
+                <!-- Feature Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <!-- Feature 1 -->
+                    <div class="p-5 border border-hudGray/20 bg-zyncPanel/50 rounded-sm relative overflow-hidden group hover:border-brandPrimary/50 transition-colors">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-hudGray/20 group-hover:bg-brandPrimary transition-colors"></div>
+                        <h3 class="text-brandPrimary font-hud text-sm font-bold tracking-widest mb-2 uppercase" data-i18n="feat1_title">Data-Driven Overload</h3>
+                        <p class="text-sm text-textMuted leading-relaxed" data-i18n="feat1_desc">Algorithmic progression models ensure you hit precise intensity thresholds for maximum stimulus.</p>
+                    </div>
+                    
+                    <!-- Feature 2 -->
+                    <div class="p-5 border border-hudGray/20 bg-zyncPanel/50 rounded-sm relative overflow-hidden group hover:border-brandSecondary/50 transition-colors">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-hudGray/20 group-hover:bg-brandSecondary transition-colors"></div>
+                        <h3 class="text-brandSecondary font-hud text-sm font-bold tracking-widest mb-2 uppercase" data-i18n="feat2_title">Fatigue Mapping</h3>
+                        <p class="text-sm text-textMuted leading-relaxed" data-i18n="feat2_desc">Real-time systemic load analysis prevents overtraining and optimizes recovery windows.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Waitlist HUD -->
+            <div class="order-1 lg:order-2 flex justify-center lg:justify-end w-full">
+                <!-- Center Console / HUD Wrapper -->
+                <div class="hud-container w-full max-w-md p-8 bg-zyncPanel/80 border border-brandPrimary/30 backdrop-blur-md shadow-2xl">
+                    <!-- Corners -->
+                    <div class="hud-corner hud-corner-tl"></div>
+                    <div class="hud-corner hud-corner-tr"></div>
+                    <div class="hud-corner hud-corner-bl"></div>
+                    <div class="hud-corner hud-corner-br"></div>
+
+                    <!-- Top Left Data Stream -->
+                    <div class="absolute top-3 left-4 text-[9px] text-brandPrimary opacity-60 font-hud font-bold tracking-widest">
+                        SYS.REQ: <span id="rand-hash">0x8F9A2</span>
+                    </div>
+
+                    <div class="text-center mt-8 font-hud">
+                        <p class="text-brandPrimary text-xs mb-6 tracking-[0.2em] font-bold uppercase" data-i18n="form_header">
+                            [ Protocol_Initialization ]
+                        </p>
+                        
+                        <h3 class="text-xl text-white font-bold tracking-wider mb-2 uppercase" data-i18n="form_title">Join The Vanguard</h3>
+                        <p class="text-xs text-textMuted mb-8" data-i18n="form_subtitle">Secure early access to the beta build.</p>
+
+                        <div class="w-full">
+                            <form id="waitlist-form" class="flex flex-col gap-5">
+                                <div class="relative w-full text-left">
+                                    <span class="absolute left-0 top-1/2 -translate-y-1/2 text-brandPrimary text-sm">></span>
+                                    <input 
+                                        type="email" 
+                                        id="email-input"
+                                        required
+                                        placeholder="ENTER_EMAIL_ADDRESS" 
+                                        class="cyber-input font-hud w-full bg-transparent border-b border-hudGray text-sm py-3 pl-5 pr-3 text-textMain placeholder-hudGray/50 transition-colors focus:border-brandPrimary"
+                                    >
+                                </div>
+                                <button 
+                                    type="submit" 
+                                    id="submit-btn"
+                                    class="group relative w-full px-6 py-4 bg-brandPrimary/10 border border-brandPrimary text-brandPrimary font-bold text-sm tracking-widest uppercase hover:bg-brandPrimary hover:text-zyncBg transition-all duration-300 shadow-[inset_0_0_10px_rgba(0,240,255,0.15)] hover:shadow-neon"
+                                >
+                                    <span class="relative z-10 flex items-center justify-center gap-2">
+                                        <span id="btn-text" data-i18n="btn_submit">Request_Access</span>
+                                        <span class="group-hover:translate-x-1 transition-transform">]</span>
+                                    </span>
+                                </button>
+                            </form>
+                            
+                            <!-- Success Message (Hidden by default) -->
+                            <div id="success-message" class="hidden mt-6 text-xs text-brandAccent font-bold border border-brandAccent/30 bg-brandAccent/10 py-3 px-4 text-center">
+                                > <span data-i18n="msg_success">ACCESS_REQUEST_LOGGED. AWAIT_INSTRUCTIONS.</span>
+                            </div>
+                            
+                            <!-- Error Message (Hidden by default) -->
+                            <div id="error-message" class="hidden mt-6 text-xs text-red-400 font-bold border border-red-500/30 bg-red-500/10 py-3 px-4 text-center shadow-[0_0_10px_rgba(239,68,68,0.2)]">
+                                > <span id="error-text">SYS.ERR: CONNECTION_FAILED</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metrics Display -->
+                    <div class="grid grid-cols-3 gap-2 mt-12 pt-6 border-t border-brandPrimaryDim font-hud">
+                        <div class="text-left">
+                            <p class="text-[9px] text-hudGray uppercase mb-1">Target_Acquired</p>
+                            <p class="text-xs text-brandPrimary font-bold" id="metric-1">8,492</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-[9px] text-hudGray uppercase mb-1">Neural_Load</p>
+                            <p class="text-xs text-white font-bold" id="metric-2">OPTIMAL</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[9px] text-hudGray uppercase mb-1">Sync_Rate</p>
+                            <p class="text-xs text-brandPrimary font-bold" id="metric-3">99.8%</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </main>
-    <footer class="site-footer">
-      <div class="wrap">
-        <a href="mailto:hello@zyncprotocol.com">hello@zyncprotocol.com</a>
-        <nav aria-label="Legal">
-          <a href="privacy/">Privacy</a>
-          <a href="terms/">Terms</a>
-          <a href="delete-account/">Delete account</a>
-        </nav>
-      </div>
+
+    <footer class="relative z-10 w-full p-6 border-t border-brandPrimaryDim/30 bg-zyncBg flex flex-col md:flex-row justify-between items-center gap-4 font-hud">
+        <p class="text-[9px] text-hudGray tracking-widest uppercase">
+            &copy; 2026 OBSIDIAN PROTOCOL. ALL RIGHTS RESERVED.
+        </p>
+        
+        <div class="flex gap-6 text-[9px] tracking-widest font-bold uppercase">
+            <a href="/privacy" class="text-hudGray hover:text-brandPrimary transition-colors" data-i18n="link_privacy">// PRIVACY_POLICY</a>
+            <a href="/terms" class="text-hudGray hover:text-brandPrimary transition-colors" data-i18n="link_terms">// TERMS_OF_SERVICE</a>
+            <a href="mailto:hello@zyncprotocol.com" class="text-hudGray hover:text-brandPrimary transition-colors" data-i18n="link_contact">// SECURE_COMMS</a>
+        </div>
     </footer>
-  </body>
+
+    <script>
+        // Form Submission Logic
+        const form = document.getElementById('waitlist-form');
+        const emailInput = document.getElementById('email-input');
+        const successMessage = document.getElementById('success-message');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        const submitBtn = document.getElementById('submit-btn');
+        const btnText = document.getElementById('btn-text');
+
+        // REPLACE THIS WITH YOUR DEPLOYED CLOUDFLARE WORKER URL
+        const WORKER_URL = "https://zync-waitlist.anomalystudio80.workers.dev";
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = emailInput.value.trim();
+            if(!email || !emailInput.checkValidity()) return;
+
+            // UI Loading State
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            const originalText = btnText.innerText;
+            btnText.innerText = currentLang === 'es' ? 'PROCESANDO...' : 'PROCESSING...';
+            errorMessage.classList.add('hidden');
+            successMessage.classList.add('hidden');
+            
+            try {
+                // Send data to Cloudflare Worker
+                const res = await fetch(WORKER_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email }),
+                });
+                
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "Uplink Failed");
+
+                // UI Success State
+                form.classList.add('hidden');
+                successMessage.classList.remove('hidden');
+                console.log(`[SYS.LOG] Data stream secured for ${email}`);
+                
+            } catch (err) {
+                // UI Error State
+                errorText.innerText = `SYS.ERR: ${err.message.toUpperCase()}`;
+                errorMessage.classList.remove('hidden');
+                
+                // Reset Button
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                btnText.innerText = originalText;
+            }
+        });
+
+        // HUD Animations & Data Simulation
+        function updateHUD() {
+            // Update Clock
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { hour12: false });
+            document.getElementById('clock').innerText = timeString;
+
+            // Randomize Hex Hash occasionally
+            if(Math.random() > 0.7) {
+                const randomHex = Math.floor(Math.random()*16777215).toString(16).toUpperCase();
+                document.getElementById('rand-hash').innerText = `0x${randomHex.padStart(6, '0')}`;
+            }
+
+            // Fluctuate Sync Rate slightly to look alive
+            if(Math.random() > 0.8) {
+                const base = 99.0;
+                const fluctuate = (Math.random() * 0.9).toFixed(1);
+                document.getElementById('metric-3').innerText = `${(base + parseFloat(fluctuate)).toFixed(1)}%`;
+            }
+        }
+
+        // Run HUD update every second
+        setInterval(updateHUD, 1000);
+        updateHUD(); // Initial call
+        
+        // Internationalization (i18n) Logic
+        const translations = {
+            en: {
+                version: "V.1.0.4 // BETA_BUILD",
+                tagline: "Next-Gen Performance Engineering",
+                hero_title_1: "Calibrate Your",
+                hero_title_2: "Peak Performance",
+                hero_desc: "Hyper-optimized, data-driven hypertrophy and fatigue mapping. Zync Protocol eliminates guesswork by analyzing your neural load and recovery metrics to construct the perfect training vector.",
+                feat1_title: "Data-Driven Overload",
+                feat1_desc: "Algorithmic progression models ensure you hit precise intensity thresholds for maximum stimulus.",
+                feat2_title: "Fatigue Mapping",
+                feat2_desc: "Real-time systemic load analysis prevents overtraining and optimizes recovery windows.",
+                form_header: "[ Protocol_Initialization ]",
+                form_title: "Join The Vanguard",
+                form_subtitle: "Secure early access to the beta build.",
+                btn_submit: "Request_Access",
+                msg_success: "ACCESS_REQUEST_LOGGED. AWAIT_INSTRUCTIONS.",
+                link_privacy: "// PRIVACY_POLICY",
+                link_terms: "// TERMS_OF_SERVICE",
+                link_contact: "// SECURE_COMMS"
+            },
+            es: {
+                version: "V.1.0.4 // VERSIÓN_BETA",
+                tagline: "Ingeniería de Rendimiento de Próxima Generación",
+                hero_title_1: "Calibra Tu",
+                hero_title_2: "Máximo Rendimiento",
+                hero_desc: "Mapeo de fatiga e hipertrofia hiperoptimizado y basado en datos. Zync Protocol elimina las suposiciones analizando tu carga neuronal y métricas de recuperación para construir el vector de entrenamiento perfecto.",
+                feat1_title: "Sobrecarga Basada en Datos",
+                feat1_desc: "Los modelos algorítmicos de progresión aseguran que alcances umbrales de intensidad precisos para el máximo estímulo.",
+                feat2_title: "Mapeo de Fatiga",
+                feat2_desc: "El análisis de carga sistémica en tiempo real previene el sobreentrenamiento y optimiza las ventanas de recuperación.",
+                form_header: "[ Inicialización_Protocolo ]",
+                form_title: "Únete a la Vanguardia",
+                form_subtitle: "Asegura acceso temprano a la versión beta.",
+                btn_submit: "Solicitar_Acceso",
+                msg_success: "SOLICITUD_DE_ACCESO_REGISTRADA. ESPERAR_INSTRUCCIONES.",
+                link_privacy: "// POLÍTICA_DE_PRIVACIDAD",
+                link_terms: "// TÉRMINOS_DE_SERVICIO",
+                link_contact: "// COMUNICACIONES_SEGURAS"
+            }
+        };
+
+        let currentLang = 'es'; // Set default to Spanish based on user request
+
+        function switchLanguage(lang) {
+            currentLang = lang;
+            
+            // Update active states on buttons
+            document.getElementById('btn-es').className = lang === 'es' ? 'lang-active cursor-pointer' : 'lang-inactive';
+            document.getElementById('btn-en').className = lang === 'en' ? 'lang-active cursor-pointer' : 'lang-inactive';
+            
+            // Update input placeholder separately
+            document.getElementById('email-input').placeholder = lang === 'es' ? "INGRESAR_CORREO_ELECTRÓNICO" : "ENTER_EMAIL_ADDRESS";
+
+            // Update all elements with data-i18n attribute
+            document.querySelectorAll('[data-i18n]').forEach(element => {
+                const key = element.getAttribute('data-i18n');
+                if (translations[lang][key]) {
+                    element.innerHTML = translations[lang][key];
+                }
+            });
+        }
+        
+        // Initialize with default language
+        switchLanguage(currentLang);
+    </script>
+</body>
 </html>

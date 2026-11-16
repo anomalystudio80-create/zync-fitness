@@ -3,6 +3,7 @@ import { completeWithMock } from "@/services/ai/mockTrainer";
 import { parseTrainerResponse } from "@/services/ai/schema";
 import type { TrainerEngine, TrainerRequest, TrainerResponse } from "@/services/ai/types";
 import { getSupabase, isSupabaseConfigured } from "@/services/supabase";
+import { getLanguage } from "@/i18n";
 
 export type { TrainerContext, TrainerRequest, TrainerResponse } from "@/services/ai/types";
 export { buildTrainerContext } from "@/services/ai/context";
@@ -30,8 +31,9 @@ export function currentTrainerEngine(): TrainerEngine {
  * `context` and appends that thread — never a single isolated bubble.
  */
 export async function completeCheckIn(
-  request: TrainerRequest,
+  baseRequest: TrainerRequest,
 ): Promise<TrainerResponse> {
+  const request: TrainerRequest = { ...baseRequest, language: getLanguage() };
   try {
     const endpoint = trainerEndpoint();
     if (endpoint) {

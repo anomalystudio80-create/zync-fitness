@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { ONBOARD } from "@/components/onboarding/SelectCard";
 import { BioSexChips } from "@/components/ui/BioSexChips";
 import { Button } from "@/components/ui/Button";
+import { Pill } from "@/components/ui/Pill";
 import { ObjectiveOption } from "@/components/ui/ObjectiveOption";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { objectiveToPrimaryGoal, primaryGoalToObjective } from "@/lib/bioProfile";
@@ -15,6 +16,7 @@ import {
   type BiologicalSex,
   type ExperienceLevel,
 } from "@/types/database";
+import { t } from "@/i18n";
 
 /**
  * Blocks Today/Coach until biological sex, goal, and level are stored.
@@ -47,7 +49,7 @@ export function BioProfileGate() {
       setError(
         saveError instanceof Error
           ? saveError.message
-          : "Could not save your training profile.",
+          : t("bioGate.saveError"),
       );
     }
   };
@@ -56,18 +58,16 @@ export function BioProfileGate() {
     <Modal visible transparent animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <Text style={styles.kicker}>Profile</Text>
-          <Text style={styles.title}>Finish your athlete profile</Text>
+          <Pill label={t("profile.label")} tone="orange" icon="account-outline" uppercase />
+          <Text style={styles.title}>{t("bioGate.title")}</Text>
           <Text style={styles.body}>
-            The coach needs biological sex, a primary goal, and your training
-            level before it can write a protocol. This is for programming, not
-            a medical assessment.
+            {t("bioGate.body")}
           </Text>
 
-          <Text style={styles.section}>Biological sex</Text>
+          <Text style={styles.section}>{t("profile.biologicalSex")}</Text>
           <BioSexChips value={sex} onChange={setSex} />
 
-          <Text style={styles.section}>Primary goal</Text>
+          <Text style={styles.section}>{t("bioGate.primaryGoal")}</Text>
           <View className="gap-2">
             {PRIMARY_GOALS.map((option) => (
               <ObjectiveOption
@@ -79,29 +79,19 @@ export function BioProfileGate() {
             ))}
           </View>
 
-          <Text style={styles.section}>Fitness level</Text>
+          <Text style={styles.section}>{t("bioGate.fitnessLevel")}</Text>
           <View className="flex-row flex-wrap gap-2">
             {EXPERIENCE_LEVELS.map((option) => {
               const selected = level === option;
               return (
-                <Pressable
+                <Pill
                   key={option}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
+                  label={EXPERIENCE_LABELS[option]}
+                  selected={selected}
+                  uppercase
+                  accessibilityLabel={EXPERIENCE_LABELS[option]}
                   onPress={() => setLevel(option)}
-                  className={`rounded-full border px-3.5 py-2 ${
-                    selected
-                      ? "border-orange/60 bg-orange/15"
-                      : "border-line bg-surface"
-                  }`}
-                >
-                  <Text
-                    style={[styles.chip, selected && styles.chipOn]}
-                    className="uppercase"
-                  >
-                    {EXPERIENCE_LABELS[option]}
-                  </Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -111,7 +101,7 @@ export function BioProfileGate() {
           ) : null}
 
           <Button
-            label="Generate my protocol"
+            label={t("bioGate.generate")}
             onPress={() => void save()}
             disabled={!canSave}
             loading={protocolStatus === "loading"}
@@ -131,30 +121,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: {
-    backgroundColor: ONBOARD.surface,
-    borderColor: ONBOARD.line,
+    backgroundColor: "#171821",
+    borderColor: "rgba(255,92,0,0.35)",
     borderWidth: 1,
-    borderRadius: 24,
+    borderRadius: 28,
+    shadowColor: ONBOARD.orange,
+    shadowOpacity: 0.25,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 10 },
     paddingHorizontal: 20,
     paddingVertical: 24,
   },
-  kicker: {
-    fontFamily: FONTS.clashBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: ONBOARD.ghost,
-    fontWeight: "700",
-  },
   title: {
-    marginTop: 6,
+    marginTop: 12,
     fontFamily: FONTS.clashBold,
-    fontSize: 22,
-    lineHeight: 28,
-    letterSpacing: 0.4,
+    fontSize: 26,
+    lineHeight: 31,
     color: ONBOARD.ink,
-    fontWeight: "700",
-    textTransform: "uppercase",
   },
   body: {
     marginTop: 8,
@@ -167,22 +150,12 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 22,
     marginBottom: 10,
-    fontFamily: FONTS.clashBold,
+    fontFamily: FONTS.satoshiBold,
     fontSize: 11,
     letterSpacing: 1.4,
     textTransform: "uppercase",
     color: ONBOARD.ghost,
     fontWeight: "700",
-  },
-  chip: {
-    fontFamily: FONTS.satoshiBold,
-    fontSize: 12,
-    letterSpacing: 0.8,
-    color: ONBOARD.ghost,
-    fontWeight: "700",
-  },
-  chipOn: {
-    color: ONBOARD.ember,
   },
   error: {
     marginTop: 16,

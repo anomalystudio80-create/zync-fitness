@@ -85,9 +85,52 @@ class SupabaseBackend implements Backend {
     return session;
   }
 
+  async signInWithApple(
+    identityToken: string,
+    rawNonce: string,
+    fullName?: string | null,
+  ): Promise<Session> {
+    const supabase = getSupabase();
+    const { data, error } = await supabase.auth.signInWithIdToken({
+      provider: "apple",
+      token: identityToken,
+      nonce: rawNonce,
+    });
+    if (error) throw new Error(error.message);
+
+    const session = toSession(data.session);
+    if (!session) throw new Error("Sign in succeeded but no session returned");
+
+    // Apple only shares the name on the very first authorization; keep it.
+    const name = fullName?.trim();
+    if (name) {
+      await supabase.auth
+        .updateUser({ data: { full_name: name } })
+        .catch(() => {});
+      await supabase
+        .from("users")
+        .update({ display_name: name })
+        .eq("id", session.userId)
+        .is("display_name", null)
+        .then(
+          () => {},
+          () => {},
+        );
+    }
+    return session;
+  }
+
   async signOut(): Promise<void> {
     const { error } = await getSupabase().auth.signOut();
     if (error) throw new Error(error.message);
+  }
+
+  async deleteAccount(): Promise<void> {
+    const supabase = getSupabase();
+    const { error } = await supabase.functions.invoke("delete-account", { body: {} });
+    if (error) throw new Error("Could not delete your account. Try again.");
+    // The auth user is gone server-side; clear the local session too.
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   }
 
   onAuthStateChange(listener: (session: Session | null) => void): () => void {

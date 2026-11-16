@@ -5,6 +5,9 @@
   },
   "build": {
     "production": {
+      "ios": {
+        "image": "sdk-57"
+      },
       "android": {
         "buildType": "app-bundle",
         "image": "sdk-57"
@@ -18,6 +21,9 @@
   },
   "submit": {
     "production": {
+      "ios": {
+        "ascAppId": "6822527767"
+      },
       "android": {
         "track": "internal"
       }
