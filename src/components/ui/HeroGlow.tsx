@@ -8,7 +8,11 @@ import { ZYNC } from "@/lib/theme";
 type HeroGlowProps = {
   /** Height of the glow band from the top of its parent. */
   height?: number;
-  /** "strong" for hero moments (paywall), "subtle" for everyday screens. */
+  /**
+   * "strong" is the indigo + orange reward/paywall wash. "subtle" is the
+   * everyday screen light: a warm orange bloom only (no indigo — that is
+   * reserved for reward moments, see REWARD in theme).
+   */
   variant?: "subtle" | "strong";
   /** Vertical centre of the orange core, as a fraction of `height`. */
   focusY?: number;
@@ -16,10 +20,7 @@ type HeroGlowProps = {
 };
 
 // "strong" is the paywall wash (warm top -> deep indigo -> Obsidian).
-const TONES = {
-  strong: { base: ["#2A1A16", "#1A1580", ZYNC.obsidian] as const, stops: [0, 0.55, 1] as const, indigo: 0.18, orange: 0.3 },
-  subtle: { base: ["#1E1820", "#171452", ZYNC.obsidian] as const, stops: [0, 0.45, 1] as const, indigo: 0.14, orange: 0.12 },
-};
+const STRONG = { base: ["#2A1A16", "#1A1580", ZYNC.obsidian] as const, stops: [0, 0.55, 1] as const, indigo: 0.18, orange: 0.3 };
 
 /**
  * Indigo + orange light wash that sits behind the top of a screen and fades
@@ -28,7 +29,8 @@ const TONES = {
 export function HeroGlow({ height = 360, variant = "subtle", focusY = 0.45, style }: HeroGlowProps) {
   const { width } = useWindowDimensions();
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const tone = TONES[variant];
+  if (variant === "subtle") return <WarmGlow height={height} width={width} id={id} style={style} />;
+  const tone = STRONG;
 
   return (
     <View pointerEvents="none" style={[styles.wrap, { height }, style]}>
@@ -60,3 +62,21 @@ export function HeroGlow({ height = 360, variant = "subtle", focusY = 0.45, styl
 const styles = StyleSheet.create({
   wrap: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
 });
+
+/** Everyday light from the mockups: radial-gradient(ellipse 90% 42% at 50% -8%, orange 0.16). */
+function WarmGlow({ height, width, id, style }: { height: number; width: number; id: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View pointerEvents="none" style={[styles.wrap, { height }, style]}>
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id={`w${id}`} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor={ZYNC.orange} stopOpacity={0.17} />
+            <Stop offset="0.6" stopColor={ZYNC.orange} stopOpacity={0.05} />
+            <Stop offset="1" stopColor={ZYNC.orange} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx={width * 0.5} cy={-height * 0.06} rx={width * 0.95} ry={height * 0.62} fill={`url(#w${id})`} />
+      </Svg>
+    </View>
+  );
+}

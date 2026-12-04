@@ -1,13 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, Tabs } from "expo-router";
 import { useEffect } from "react";
-import { type ColorValue, StyleSheet, View } from "react-native";
+import { type ColorValue, Platform, StyleSheet, View } from "react-native";
 
 import { BioProfileGate } from "@/components/BioProfileGate";
 import { TodayBoardProvider } from "@/hooks/TodayBoardProvider";
 import { useSubscription } from "@/lib/subscription";
 import { FONTS } from "@/lib/fonts";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { t, useI18n } from "@/i18n";
 
 export default function TabLayout() {
@@ -18,7 +18,8 @@ export default function TabLayout() {
     if (isLoading) return;
     let active = true;
     void takeIntroPaywall().then((show) => {
-      if (show && active) setTimeout(() => router.push("/paywall"), 600);
+      // "Construyendo tu plan…" first; it hands off to the plan-framed paywall.
+      if (show && active) setTimeout(() => router.push("/plan-ready"), 400);
     });
     return () => {
       active = false;
@@ -32,8 +33,12 @@ export default function TabLayout() {
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: ZYNC.orange,
-          tabBarInactiveTintColor: ZYNC.ghost,
-          tabBarHideOnKeyboard: true,
+          tabBarInactiveTintColor: UI.muted,
+          // iOS: the keyboard already covers the tab bar. Hiding it too resizes every
+          // screen mid-animation and makes KeyboardAvoidingView jump (Coach, Profile).
+          tabBarHideOnKeyboard: Platform.OS !== "ios",
+          // Like UIKit tab bars, labels stay fixed size (the bar is a fixed 88 pt).
+          tabBarAllowFontScaling: false,
           tabBarStyle: {
             backgroundColor: "rgba(14,15,21,0.97)",
             borderTopColor: "rgba(255,255,255,0.08)",
@@ -121,13 +126,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 999,
   },
+  // Mockup tab bar: active is just orange (soft glow on the glyph), no pill.
   iconWrapOn: {
-    backgroundColor: "rgba(255,92,0,0.16)",
-    borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.35)",
     shadowColor: ZYNC.orange,
-    shadowOpacity: 0.45,
-    shadowRadius: 10,
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
   },
 });

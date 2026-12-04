@@ -1,13 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { PageHeader } from "@/components/ui/SectionHeading";
 import { Screen } from "@/components/ui/Screen";
 import { Body } from "@/components/ui/Typography";
 import { legalUpdated, type LegalSection } from "@/content/legal";
 import { TYPE } from "@/lib/fonts";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
 export function LegalScreen({
@@ -26,8 +27,7 @@ export function LegalScreen({
           onPress={() => {
             if (router.canGoBack()) router.back();
           }}
-          style={styles.backPill}
-          className="active:opacity-70"
+          style={({ pressed }) => [styles.backPill, pressed && { opacity: 0.7 }]}
         >
           <MaterialCommunityIcons name="chevron-left" size={18} color={ZYNC.ink} />
           <Text style={styles.back}>{t("common.back")}</Text>
@@ -40,7 +40,10 @@ export function LegalScreen({
       >
         <View className="px-5">
           <PageHeader kicker="Zync" title={title} />
-          <Body style={styles.updated}>{t("legal.updated", { date: legalUpdated() })}</Body>
+          <View style={styles.updatedPill}>
+            <MaterialCommunityIcons name="clock-outline" size={14} color={ZYNC.ghost} />
+            <Body style={styles.updated}>{t("legal.updated", { date: legalUpdated() })}</Body>
+          </View>
           {sections.map((section) => (
             <View key={section.heading} style={styles.section}>
               <View style={styles.accent} />
@@ -70,43 +73,33 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.10)",
-    backgroundColor: "rgba(28,30,38,0.88)",
+    borderColor: UI.glassBorder,
+    backgroundColor: UI.glassFill,
   },
-  back: {
-    ...TYPE.satoshiBold,
-    fontSize: 14,
-    color: ZYNC.ink,
-  },
-  accent: {
-    width: 24,
-    height: 3,
-    borderRadius: 2,
-    marginBottom: 10,
-    backgroundColor: ZYNC.orange,
-  },
-  updated: {
-    marginTop: 8,
-    fontSize: 13,
-    color: ZYNC.ghost,
-  },
-  section: {
-    marginTop: 18,
-    padding: 16,
-    borderRadius: 22,
+  back: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
+  accent: { width: 28, height: 3, borderRadius: 2, marginBottom: 10, backgroundColor: ZYNC.orange },
+  updatedPill: {
+    alignSelf: "flex-start",
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.88)",
+    borderColor: UI.glassBorder,
+    backgroundColor: UI.glassFill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  heading: {
-    ...TYPE.clash,
-    fontSize: 17,
-    color: ZYNC.ink,
+  updated: { marginTop: 0, fontSize: 13, color: ZYNC.ghost },
+  section: {
+    marginTop: 14,
+    borderRadius: UI.radius.card,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    padding: 18,
   },
-  paragraph: {
-    marginTop: 8,
-    fontSize: 15,
-    lineHeight: 22,
-    color: ZYNC.ghost,
-  },
+  heading: { ...TYPE.clash, fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: ZYNC.ink },
+  paragraph: { marginTop: 8, fontSize: 15, lineHeight: 22, color: ZYNC.ghost },
 });

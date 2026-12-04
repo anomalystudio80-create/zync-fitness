@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useMemo } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { IconTile } from "@/components/ui/IconRow";
@@ -9,8 +10,9 @@ import { Screen } from "@/components/ui/Screen";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useI18n } from "@/i18n";
 import { TYPE } from "@/lib/fonts";
+import { trackPaywallEvent } from "@/lib/paywallEvents";
 import { FREE_COACH_MESSAGES, useSubscription } from "@/lib/subscription";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import type { ChatController } from "@/types/chat";
 
 export default function CoachScreen() {
@@ -29,26 +31,16 @@ export default function CoachScreen() {
             chat.send(text);
             return;
           }
-          Alert.alert(
-            t("paywall.coachLimitTitle"),
-            t("paywall.coachLimitBody", { count: FREE_COACH_MESSAGES }),
-            [
-              { text: t("paywall.close"), style: "cancel" },
-              { text: t("paywall.upgrade"), onPress: () => router.push("/paywall") },
-            ],
-          );
+          // Straight to a paywall framed around the limit (one tap fewer than an alert first).
+          trackPaywallEvent("coach_limit_hit", { limit: FREE_COACH_MESSAGES });
+          router.push({ pathname: "/paywall", params: { moment: "coach-limit" } });
         });
       },
     };
-  }, [chat, consumeCoachMessage, isPremium, t]);
+  }, [chat, consumeCoachMessage, isPremium]);
 
-  return (
-    <Screen edges={{ bottom: false }} glow>
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        {!isPremium ? (
+  const banner = !isPremium ? (
+
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/paywall")}
@@ -59,14 +51,14 @@ export default function CoachScreen() {
               gap: 10,
               marginHorizontal: 20,
               marginTop: 4,
-              marginBottom: 4,
+              marginBottom: 2,
               paddingLeft: 8,
-              paddingRight: 8,
-              paddingVertical: 8,
+              paddingRight: 6,
+              paddingVertical: 6,
               borderRadius: 999,
               borderWidth: 1,
-              borderColor: "rgba(255,92,0,0.35)",
-              backgroundColor: "rgba(255,92,0,0.10)",
+              borderColor: UI.orangeLine,
+              backgroundColor: UI.orangeTint,
             }}
           >
             <IconTile icon="lightning-bolt" size={28} />
@@ -75,10 +67,15 @@ export default function CoachScreen() {
             </Text>
             <Pill label={t("paywall.upgrade")} tone="solid" />
           </Pressable>
-        ) : (
-          <View />
-        )}
-        <ChatPanel chat={gated} />
+  ) : null;
+
+  return (
+    <Screen edges={{ bottom: false }} glow>
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ChatPanel chat={gated} banner={banner} />
       </KeyboardAvoidingView>
     </Screen>
   );

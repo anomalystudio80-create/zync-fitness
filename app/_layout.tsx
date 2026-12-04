@@ -48,6 +48,11 @@ function RootNavigator() {
       <Stack.Protected guard={status === "ready"}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="paywall" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="paywall-offer" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen
+          name="plan-ready"
+          options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }}
+        />
       </Stack.Protected>
       <Stack.Screen name="privacy" />
       <Stack.Screen name="terms" />

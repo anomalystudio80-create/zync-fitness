@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Linking, Platform } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import Purchases, {
   LOG_LEVEL,
   PURCHASES_ERROR_CODE,
@@ -19,6 +19,22 @@ import Purchases, {
 } from "react-native-purchases";
 
 import { useAuth } from "@/hooks/useAuth";
+import { recordMomentShown } from "@/lib/paywallMomentsStore";
+import { CLOSING_OFFERING_ID, pickClosingPackage } from "@/lib/subscription/closingOffer";
+import { scheduleTrialReminder } from "@/lib/trialReminder";
+import { t } from "@/i18n";
+import {
+  canRedeemOfferCodes,
+  REDEMPTION_REFRESH_DELAYS_MS,
+  REDEMPTION_WINDOW_MS,
+  redemptionPending,
+} from "@/lib/subscription/redemption";
+import {
+  introOfferFor,
+  introStatusFromCode,
+  type IntroOffer,
+  type IntroStatus,
+} from "@/lib/subscription/trial";
 
 /** RevenueCat entitlement that unlocks the AI Coach and plan regeneration. */
 export const ENTITLEMENT_ID = "premium";
@@ -28,6 +44,24 @@ export const FREE_COACH_MESSAGES = 3;
 const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? "";
 const INTRO_PENDING_KEY = "zync.paywall.introPending";
 const coachCountKey = (userId: string) => `zync.coach.freeCount.${userId}`;
+
+async function loadEligibility(
+  ...offerings: (PurchasesOffering | null | undefined)[]
+): Promise<Record<string, IntroStatus>> {
+  const ids = [
+    ...new Set(offerings.flatMap((next) => (next?.availablePackages ?? []).map((pkg) => pkg.product.identifier))),
+  ];
+  if (ids.length === 0) return {};
+  try {
+    const result = await Purchases.checkTrialOrIntroductoryPriceEligibility(ids);
+    return Object.fromEntries(
+      ids.map((id) => [id, introStatusFromCode(result[id]?.status as number | undefined)]),
+    );
+  } catch {
+    // Unknown → the paywall shows regular pricing; Apple still applies a trial at checkout if eligible.
+    return {};
+  }
+}
 
 export type PurchaseOutcome = "purchased" | "cancelled";
 
@@ -40,11 +74,27 @@ type SubscriptionContextValue = {
   /** Packages from the current offering, monthly + yearly first. */
   packages: PurchasesPackage[];
   freeCoachRemaining: number;
+  /**
+   * Intro offer (the 7-day free trial) this user can actually get for a package,
+   * from StoreKit eligibility via RevenueCat. Null when ineligible or unknown.
+   */
+  introOffer: (pkg: PurchasesPackage) => IntroOffer | null;
+  /** One-time closing offer package (RevenueCat offering zync_closing_offer), or null when not configured. */
+  closingOffer: PurchasesPackage | null;
   refreshOfferings: () => Promise<void>;
   purchase: (pkg: PurchasesPackage) => Promise<PurchaseOutcome>;
   /** Returns true when an active premium entitlement was restored. */
   restore: () => Promise<boolean>;
   manageSubscription: () => Promise<void>;
+  /** iOS + RevenueCat configured + not already Premium. */
+  canRedeemCode: boolean;
+  /**
+   * Opens Apple's offer-code sheet (creator codes). Apple reports no result;
+   * entitlements refresh in the background and `isPremium` flips when it lands.
+   */
+  redeemOfferCode: () => Promise<void>;
+  /** Re-reads entitlements from RevenueCat; true when Premium is active. */
+  refreshCustomerInfo: () => Promise<boolean>;
   /** Counts one free Coach message; returns false when the free quota is used up. */
   consumeCoachMessage: () => Promise<boolean>;
   markIntroPaywallPending: () => Promise<void>;
@@ -72,6 +122,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
   const [isLoading, setIsLoading] = useState(isEnabled);
   const [coachCount, setCoachCount] = useState(0);
+  const [eligibility, setEligibility] = useState<Record<string, IntroStatus>>({});
+  const [closingOffering, setClosingOffering] = useState<PurchasesOffering | null>(null);
   const lastUser = useRef<string | null>(null);
 
   // Configure once, then follow customer-info updates.
@@ -115,7 +167,13 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         }
         lastUser.current = userId;
         const offerings = await Purchases.getOfferings();
-        if (active) setOffering(offerings.current);
+        const closing = offerings.all[CLOSING_OFFERING_ID] ?? null;
+        if (active) {
+          setOffering(offerings.current);
+          setClosingOffering(closing);
+        }
+        const statuses = await loadEligibility(offerings.current, closing);
+        if (active) setEligibility(statuses);
       } catch {
         // Offline or store unavailable — stay on last known state.
       } finally {
@@ -145,7 +203,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     if (!isEnabled || !configured) return;
     try {
       const offerings = await Purchases.getOfferings();
+      const closing = offerings.all[CLOSING_OFFERING_ID] ?? null;
       setOffering(offerings.current);
+      setClosingOffering(closing);
+      setEligibility(await loadEligibility(offerings.current, closing));
     } catch {
       // Keep whatever we had.
     }
@@ -155,6 +216,16 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     try {
       const { customerInfo } = await Purchases.purchasePackage(pkg);
       setInfo(customerInfo);
+      const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
+      if (entitlement?.periodType === "TRIAL") {
+        // Day-5 reminder for a 7-day trial (asks notification permission now; skipped if declined).
+        const per =
+          pkg.packageType === "ANNUAL" ? t("paywall.perYear") : pkg.packageType === "MONTHLY" ? t("paywall.perMonth") : "";
+        void scheduleTrialReminder(
+          entitlement.expirationDate ? new Date(entitlement.expirationDate) : null,
+          `${pkg.product.priceString}${per}`,
+        );
+      }
       return hasPremium(customerInfo) ? "purchased" : "cancelled";
     } catch (error) {
       const e = error as { code?: string; userCancelled?: boolean | null };
@@ -171,6 +242,51 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     setInfo(customerInfo);
     return hasPremium(customerInfo);
   }, [fallbackPremium, isEnabled]);
+
+  const refreshCustomerInfo = useCallback(async () => {
+    if (!isEnabled || !configured) return fallbackPremium;
+    try {
+      await Purchases.invalidateCustomerInfoCache();
+      const customerInfo = await Purchases.getCustomerInfo();
+      setInfo(customerInfo);
+      return hasPremium(customerInfo);
+    } catch {
+      return false;
+    }
+  }, [fallbackPremium, isEnabled]);
+
+  const redeemTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const redeemPendingUntil = useRef<number | null>(null);
+
+  const redeemOfferCode = useCallback(async () => {
+    if (Platform.OS !== "ios" || !isEnabled || !configured) return;
+    await Purchases.presentCodeRedemptionSheet();
+    redeemPendingUntil.current = Date.now() + REDEMPTION_WINDOW_MS;
+    redeemTimers.current.forEach(clearTimeout);
+    redeemTimers.current = REDEMPTION_REFRESH_DELAYS_MS.map((ms) =>
+      setTimeout(() => void refreshCustomerInfo(), ms),
+    );
+  }, [isEnabled, refreshCustomerInfo]);
+
+  // Back from the sheet (or from a redemption link in Safari): pick up the new entitlement.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active" && redemptionPending(redeemPendingUntil.current, Date.now())) {
+        void refreshCustomerInfo();
+      }
+    });
+    return () => sub.remove();
+  }, [refreshCustomerInfo]);
+
+  useEffect(() => {
+    if (isPremium) {
+      redeemPendingUntil.current = null;
+      redeemTimers.current.forEach(clearTimeout);
+      redeemTimers.current = [];
+    }
+  }, [isPremium]);
+
+  useEffect(() => () => redeemTimers.current.forEach(clearTimeout), []);
 
   const manageSubscription = useCallback(async () => {
     if (isEnabled && configured) {
@@ -204,11 +320,20 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       const pending = await AsyncStorage.getItem(INTRO_PENDING_KEY);
       if (!pending) return false;
       await AsyncStorage.removeItem(INTRO_PENDING_KEY);
-      return !isPremium;
+      if (isPremium) return false;
+      // Counts toward the auto-paywall cooldown so a week-one prompt can't follow the same day.
+      if (userId) await recordMomentShown(userId, "intro");
+      return true;
     } catch {
       return false;
     }
-  }, [isPremium]);
+  }, [isPremium, userId]);
+
+  const introOffer = useCallback(
+    (pkg: PurchasesPackage) =>
+      introOfferFor(pkg.product.introPrice, eligibility[pkg.product.identifier] ?? "unknown"),
+    [eligibility],
+  );
 
   const value = useMemo<SubscriptionContextValue>(() => {
     const available = offering?.availablePackages ?? [];
@@ -221,17 +346,24 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       offering,
       packages,
       freeCoachRemaining: isPremium ? Infinity : Math.max(0, FREE_COACH_MESSAGES - coachCount),
+      introOffer,
+      closingOffer: pickClosingPackage({ all: closingOffering ? { [CLOSING_OFFERING_ID]: closingOffering } : null, regular: packages }),
       refreshOfferings,
       purchase,
       restore,
       manageSubscription,
+      canRedeemCode: canRedeemOfferCodes({ platform: Platform.OS, isEnabled, isPremium }),
+      redeemOfferCode,
+      refreshCustomerInfo,
       consumeCoachMessage,
       markIntroPaywallPending,
       takeIntroPaywall,
     };
   }, [
+    closingOffering,
     coachCount,
     consumeCoachMessage,
+    introOffer,
     isEnabled,
     isLoading,
     isPremium,
@@ -239,6 +371,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     markIntroPaywallPending,
     offering,
     purchase,
+    redeemOfferCode,
+    refreshCustomerInfo,
     refreshOfferings,
     restore,
     takeIntroPaywall,

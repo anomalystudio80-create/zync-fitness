@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { forwardRef } from "react";
-import { Image, Platform, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import ViewShot, { type ViewShotRef } from "react-native-view-shot";
 
 import silhouetteBack from "@/assets/silhouette-back.png";

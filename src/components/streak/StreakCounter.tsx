@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { Body } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
@@ -70,7 +71,8 @@ export function StreakCounter({
 
 const styles = StyleSheet.create({
   shell: {
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 6,
     minWidth: 0,
     flex: 1,
     flexDirection: "row",
@@ -79,7 +81,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.85)",
+    backgroundColor: ZYNC.surface,
     paddingLeft: 10,
     paddingRight: 10,
   },

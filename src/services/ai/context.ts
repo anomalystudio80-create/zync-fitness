@@ -1,3 +1,4 @@
+import { isCoachTone, type CoachTone } from "@/lib/coachStyle";
 import { today } from "@/lib/dates";
 import { FATIGUE, hoursUntilRecovered } from "@/lib/fatigue";
 import { muscleLabel, normalizeMuscleGroups, type MuscleGroup } from "@/lib/muscles";
@@ -31,6 +32,7 @@ export function buildTrainerContext(
   fuel: FuelPrompt | null = null,
   sleep: SleepNight | null = null,
   selectedProtocolDay: number | null = null,
+  coachTone: CoachTone | null = null,
 ): TrainerContext {
   const plan = toTodayPlan(recent, protocol, selectedProtocolDay);
   return {
@@ -41,6 +43,7 @@ export function buildTrainerContext(
     biological_sex: profile.biological_sex,
     training_protocol: protocol ? summarizeProtocol(protocol) : null,
     protocol_focus_muscles: protocolFocusMuscles(protocol, recent, selectedProtocolDay),
+    display_name: safeDisplayName(profile.display_name),
     age: profile.age,
     weight_kg: profile.weight_kg,
     height_cm: profile.height_cm,
@@ -55,6 +58,7 @@ export function buildTrainerContext(
     recent_sessions: recent.slice(0, 7).map(toRecentSession),
     today_status: plan.status,
     today_plan: plan,
+    ...(isCoachTone(coachTone) ? { coach_tone: coachTone } : {}),
     ...(fuel
       ? {
           fuel_calories_eaten: fuel.caloriesEaten,
@@ -68,6 +72,13 @@ export function buildTrainerContext(
       : {}),
     ...(sleep ? { sleep_quality: sleep } : {}),
   };
+}
+
+
+function safeDisplayName(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/[\r\n\u2028\u2029]+/g, " ").trim().slice(0, 40);
+  return cleaned || null;
 }
 
 function protocolFocusMuscles(

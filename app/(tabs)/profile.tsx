@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -7,10 +8,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "@/components/ui/ScaledText";
 
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -22,6 +22,8 @@ import { PageHeader, SectionHeading } from "@/components/ui/SectionHeading";
 import { MetricField } from "@/components/ui/MetricField";
 import { ObjectiveOption } from "@/components/ui/ObjectiveOption";
 import { Screen } from "@/components/ui/Screen";
+import { Segmented } from "@/components/ui/Segmented";
+import { InlineError } from "@/components/ui/StateViews";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useAuth } from "@/hooks/useAuth";
@@ -38,7 +40,8 @@ import {
   EQUIPMENT_LABELS,
   EXPERIENCE_LABELS,
 } from "@/lib/profilePrefs";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
+import { describeStreak } from "@/lib/streaks";
 import { kgToLbs, lbsToKg, roundUnit, type WeightUnit } from "@/lib/units";
 import { saveProfile } from "@/services/database";
 import { readLocalPrefs, writeLocalPrefs } from "@/services/localPrefs";
@@ -90,6 +93,7 @@ export default function ProfileScreen() {
   const [replaying, setReplaying] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const streakInfo = describeStreak(profile);
 
   useEffect(() => {
     if (!session) return;
@@ -250,21 +254,45 @@ export default function ProfileScreen() {
           className="flex-1"
           contentContainerStyle={{ paddingBottom: 28 }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
         >
           <View className="px-5 pt-1">
-            <View style={styles.identity}>
-              <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
-                <Heading style={styles.avatarLetter}>
-                  {(profile?.display_name?.trim()?.[0] ?? session?.email?.[0] ?? "Z").toUpperCase()}
-                </Heading>
-              </LinearGradient>
-              <PageHeader
-                style={{ flex: 1 }}
-                kicker={t("profile.label")}
-                title={profile?.display_name?.trim() || t("profile.you")}
-                subtitle={session?.email ?? null}
+            <PageHeader kicker={t("profile.label")} title={t("profileUi.title")} />
+            {/* Identity hero: avatar, name, email, and a quiet stat strip. */}
+            <View style={styles.hero}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={["rgba(255,92,0,0.16)", "rgba(28,30,38,0)"]}
+                start={{ x: 1, y: 0 }}
+                end={{ x: 0.3, y: 0.9 }}
+                style={StyleSheet.absoluteFill}
               />
+              <View style={styles.identity}>
+                <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
+                  <Heading style={styles.avatarLetter}>
+                    {(profile?.display_name?.trim()?.[0] ?? session?.email?.[0] ?? "Z").toUpperCase()}
+                  </Heading>
+                </LinearGradient>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Heading numberOfLines={1} style={styles.heroName}>
+                    {profile?.display_name?.trim() || t("profile.you")}
+                  </Heading>
+                  {session?.email ? (
+                    <Body numberOfLines={1} style={styles.heroEmail}>
+                      {session.email}
+                    </Body>
+                  ) : null}
+                </View>
+                {isPremium ? <Pill label={t("profileUi.premium")} tone="orange" icon="check-decagram" /> : null}
+              </View>
+              <View style={styles.heroStats}>
+                <HeroStat value={`${streakInfo.count}`} label={t("profileUi.streak")} icon="fire" />
+                <View style={styles.heroDivider} />
+                <HeroStat value={t("common.minutes", { count: minutes })} label={t("profileUi.session")} icon="timer-outline" />
+                <View style={styles.heroDivider} />
+                <HeroStat value={EXPERIENCE_LABELS[experience]} label={t("profileUi.level")} icon="stairs-up" />
+              </View>
             </View>
 
             <SectionHeading label={t("profile.name")} style={{ marginTop: 26 }} />
@@ -363,21 +391,21 @@ export default function ProfileScreen() {
             </View>
 
             <SectionHeading label={t("profile.metrics")} style={{ marginTop: 26 }} />
-            <View className="mb-3 flex-row gap-2">
-              {(["kg", "lbs"] as const).map((option) => (
-                <Chip
-                  key={option}
-                  label={option.toUpperCase()}
-                  selected={unit === option}
-                  onPress={() => {
-                    setUnit(option);
-                    if (session) {
-                      void writeLocalPrefs(session.userId, { weightUnit: option });
-                    }
-                  }}
-                />
-              ))}
-            </View>
+            <Segmented
+              accessibilityLabel={t("profile.metrics")}
+              style={{ marginBottom: 12 }}
+              options={[
+                { value: "kg", label: "KG" },
+                { value: "lbs", label: "LBS" },
+              ]}
+              value={unit}
+              onChange={(option) => {
+                setUnit(option);
+                if (session) {
+                  void writeLocalPrefs(session.userId, { weightUnit: option });
+                }
+              }}
+            />
             <View className="gap-4">
               <MetricField
                 label={t("profile.age")}
@@ -429,21 +457,18 @@ export default function ProfileScreen() {
             </View>
 
             <SectionHeading label={t("profile.language")} style={{ marginTop: 26 }} />
-            <View className="flex-row flex-wrap gap-2">
-              {(["en", "es"] as const).map((option) => (
-                <Chip
-                  key={option}
-                  label={option === "en" ? "English" : "Español"}
-                  selected={language === option}
-                  onPress={() => void setLanguage(option)}
-                />
-              ))}
-            </View>
+            <Segmented
+              accessibilityLabel={t("profile.language")}
+              options={[
+                { value: "es", label: "Español" },
+                { value: "en", label: "English" },
+              ]}
+              value={language}
+              onChange={(option) => void setLanguage(option)}
+            />
 
             {error || protocolError ? (
-              <Text style={[TYPE.satoshi, { marginTop: 16, fontSize: 14, color: ZYNC.ember }]}>
-                {error ?? protocolError}
-              </Text>
+              <InlineError message={(error ?? protocolError) as string} style={{ marginTop: 16 }} />
             ) : null}
 
             <GradientButton
@@ -601,7 +626,29 @@ function Chip({
   selected: boolean;
   onPress: () => void;
 }) {
-  return <Pill label={label} selected={selected} onPress={onPress} uppercase accessibilityLabel={label} />;
+  return <Pill label={label} selected={selected} onPress={onPress} accessibilityLabel={label} />;
+}
+
+function HeroStat({
+  value,
+  label,
+  icon,
+}: {
+  value: string;
+  label: string;
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+}) {
+  return (
+    <View style={{ flex: 1, minWidth: 0, alignItems: "center" }} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View className="flex-row items-center gap-1">
+        <MaterialCommunityIcons name={icon} size={14} color={ZYNC.orange} />
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.heroStatValue}>
+          {value}
+        </Text>
+      </View>
+      <Text numberOfLines={1} style={styles.heroStatLabel}>{label}</Text>
+    </View>
+  );
 }
 
 function toggleEquipment(current: Equipment[], option: Equipment): Equipment[] {
@@ -620,15 +667,42 @@ function sameList(a: readonly string[], b: readonly string[] | undefined): boole
 }
 
 const styles = StyleSheet.create({
+  hero: {
+    marginTop: 16,
+    overflow: "hidden",
+    borderRadius: UI.radius.hero,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    padding: 18,
+  },
+  heroName: { fontSize: 24, lineHeight: 29, letterSpacing: -0.5 },
+  heroEmail: { marginTop: 2, fontSize: 13, color: ZYNC.ghost },
+  heroStats: {
+    marginTop: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: UI.radius.row,
+    backgroundColor: UI.sunken,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+  },
+  heroDivider: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: UI.glassBorder },
+  heroStatValue: { ...TYPE.clash, flexShrink: 1, fontSize: 16, color: ZYNC.ink },
+  heroStatLabel: { ...TYPE.satoshi, marginTop: 3, fontSize: 11, color: ZYNC.ghost },
   identity: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
   },
   avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
@@ -639,10 +713,10 @@ const styles = StyleSheet.create({
     lineHeight: 30,
   },
   field: {
-    borderRadius: 20,
+    borderRadius: UI.radius.row,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.88)",
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
     paddingHorizontal: 20,
     paddingVertical: 16,
   },

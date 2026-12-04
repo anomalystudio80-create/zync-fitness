@@ -8,6 +8,11 @@ export type FuelDayTotals = {
   fat: number;
   /** False when any saved row is kcal-only (macros were never known). */
   macrosComplete: boolean;
+  /**
+   * Saved rows whose macros are unknown (kcal-only). Their kcal still count;
+   * their macros are left out, so protein/carbs/fat are a known-foods sum.
+   */
+  incompleteCount: number;
   /** Saved rows always have known kcal; empty day is a known empty total. */
   caloriesComplete: boolean;
 };
@@ -43,11 +48,14 @@ export function sumFuelDay(entries: FuelEntry[]): FuelDayTotals {
     ),
     caloriesComplete: true,
     macrosComplete: kcalOnly.length === 0,
+    incompleteCount: kcalOnly.length,
   };
 }
 
 export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): FuelSource {
   if (food.certainty === "corrected" && !macrosKnown(food)) return "manual";
+  // Photo estimates are confirmed (and often edited) by the athlete before saving.
+  if (food.certainty === "photo") return "manual";
   return fallback;
 }
 

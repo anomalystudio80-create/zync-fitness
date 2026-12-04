@@ -1,4 +1,7 @@
+import { getLanguage } from "@/i18n";
+import { defaultQuickReplies } from "@/lib/coachReplies";
 import { swapBlockedExercises } from "@/lib/liftSwaps";
+import { trimExercisesToMinutes } from "@/lib/sessionDuration";
 import { describeTodayPlan } from "@/services/ai/todayPlan";
 import { normalizeMuscleGroups } from "@/lib/muscles";
 import { avoidMuscles } from "@/services/ai/context";
@@ -8,12 +11,6 @@ import type {
   TrainerResponse,
 } from "@/services/ai/types";
 import { WORKOUT_TYPES, type WorkoutType } from "@/types/database";
-
-const DEFAULT_REPLIES = [
-  "Looks good, let's go",
-  "I've only got 20 minutes",
-  "I need a rest day",
-];
 
 /**
  * Turns a model string into a TrainerResponse. Models wrap JSON in fences,
@@ -45,7 +42,7 @@ export function parseTrainerResponse(
       message,
       type,
       exercises,
-      quick_replies: quick_replies.length > 0 ? quick_replies.slice(0, 4) : DEFAULT_REPLIES,
+      quick_replies: quick_replies.length > 0 ? quick_replies.slice(0, 4) : defaultQuickReplies(getLanguage()),
     },
     context,
   );
@@ -56,6 +53,9 @@ function sanitizeResponse(
   context: TrainerContext,
 ): TrainerResponse {
   const avoid = new Set(avoidMuscles(context).map((muscle) => muscle.muscle_group));
+  const prefer = context.target_muscles.length
+    ? context.target_muscles
+    : context.protocol_focus_muscles;
 
   if (context.today_status === "Completed" || context.today_status === "Skipped") {
     return {
@@ -64,23 +64,31 @@ function sanitizeResponse(
     };
   }
 
-  if (response.type === "Active Recovery" || avoid.size === 0) {
+  if (response.type === "Active Recovery") {
     return {
       ...response,
-      exercises: response.exercises.slice(0, 5),
+      exercises: capToSession(
+        swapBlockedExercises(response.exercises, avoid, prefer, context.equipment).slice(0, 5),
+        context.session_minutes,
+      ),
     };
   }
 
   return {
     ...response,
-    exercises: swapBlockedExercises(
-      response.exercises,
-      avoid,
-      context.target_muscles.length
-        ? context.target_muscles
-        : context.protocol_focus_muscles,
-    ).slice(0, 5),
+    exercises: capToSession(
+      swapBlockedExercises(response.exercises, avoid, prefer, context.equipment).slice(0, 5),
+      context.session_minutes,
+    ),
   };
+}
+
+function capToSession<T extends TrainerResponse["exercises"][number]>(
+  exercises: T[],
+  sessionMinutes: number | undefined,
+): T[] {
+  if (!sessionMinutes) return exercises;
+  return trimExercisesToMinutes(exercises, sessionMinutes);
 }
 
 function extractJson(raw: string): string {

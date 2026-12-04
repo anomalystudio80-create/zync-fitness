@@ -13,6 +13,8 @@ export type EntitlementSnapshot = {
   expiresAtMs: number | null;
   lastEventAtMs: number | null;
   lastEventId: string | null;
+  /** Product on the current row (webhook ordering only; optional elsewhere). */
+  productId?: string | null;
 };
 
 export type AiStateSnapshot = {

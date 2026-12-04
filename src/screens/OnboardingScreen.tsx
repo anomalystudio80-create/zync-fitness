@@ -3,22 +3,27 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState, type ComponentProps } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PlaceholderAvatar } from "@/components/avatar/PlaceholderAvatar";
+import { CoachAvatar } from "@/components/chat/CoachAvatar";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { HeroGlow } from "@/components/ui/HeroGlow";
 import { ProgressTrack } from "@/components/ui/ProgressTrack";
+import { InlineError } from "@/components/ui/StateViews";
 import { ONBOARD, SelectCard } from "@/components/onboarding/SelectCard";
 import { SexSelectCards } from "@/components/onboarding/SexSelectCards";
 import { useAuth } from "@/hooks/useAuth";
+import { trackPaywallEvent } from "@/lib/paywallEvents";
 import { useSubscription } from "@/lib/subscription";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
@@ -28,6 +33,26 @@ import {
 import { TAP_FATIGUE } from "@/lib/fatigue";
 import { FONTS } from "@/lib/fonts";
 import { OBJECTIVE_META } from "@/lib/objectives";
+import {
+  COACH_ACCENT_GRADIENT,
+  COACH_ACCENT_LABEL_KEY,
+  COACH_ACCENTS,
+  COACH_TONE_BODY_KEY,
+  COACH_TONE_LABEL_KEY,
+  COACH_TONES,
+  DEFAULT_COACH_STYLE,
+  type CoachAccent,
+  type CoachTone,
+} from "@/lib/coachStyle";
+import {
+  DEFAULT_OBJECTIVE,
+  firstName,
+  onboardingProgress,
+  planSummaryRows,
+  suggestedSessionMinutes,
+  type PlanSummaryRow,
+} from "@/lib/onboardingPlan";
+import { saveCoachStyle } from "@/services/deviceStores";
 import {
   DEFAULT_EQUIPMENT,
   DEFAULT_EXPERIENCE,
@@ -40,6 +65,8 @@ import type { MuscleStateMap } from "@/services/database";
 import {
   EQUIPMENT_OPTIONS,
   EXPERIENCE_LEVELS,
+  SESSION_MINUTES,
+  type SessionMinutes,
   type BiologicalSex,
   type Equipment,
   type ExperienceLevel,
@@ -48,7 +75,19 @@ import {
 } from "@/types/database";
 import { t, useI18n } from "@/i18n";
 
-const STEP_COUNT = 4;
+/** Welcome · how it adapts · your coach · biological sex · build your plan. */
+const STEP_COUNT = 5;
+const STEP_STYLE = 2;
+const STEP_SEX = 3;
+const STEP_GOAL = 4;
+
+const ROW_LABEL: Record<PlanSummaryRow["key"], string> = {
+  coach: "onb.planRowCoach",
+  goal: "onb.planRowGoal",
+  level: "onb.planRowLevel",
+  equipment: "onb.planRowEquipment",
+  format: "onb.planRowFormat",
+};
 
 const PREVIEW_HEAT: Partial<MuscleStateMap> = {
   chest: previewMuscle("chest", TAP_FATIGUE.SORE),
@@ -75,7 +114,14 @@ export function OnboardingScreen() {
     profile?.biological_sex ?? null,
   );
   const [objective, setObjective] = useState<Objective | null>(
-    profile && profile.age !== null ? profile.objective : null,
+    // Smart default: pre-selected, still changeable.
+    profile && profile.age !== null ? profile.objective : DEFAULT_OBJECTIVE,
+  );
+  const [coachTone, setCoachTone] = useState<CoachTone>(DEFAULT_COACH_STYLE.tone);
+  const [coachAccent, setCoachAccent] = useState<CoachAccent>(DEFAULT_COACH_STYLE.accent);
+  // Session length follows goal + level until the athlete picks one.
+  const [pickedMinutes, setPickedMinutes] = useState<SessionMinutes | null>(
+    profile && profile.age !== null && profile.session_minutes ? profile.session_minutes : null,
   );
   const [experience, setExperience] = useState<ExperienceLevel>(
     profile?.experience ?? DEFAULT_EXPERIENCE,
@@ -89,10 +135,26 @@ export function OnboardingScreen() {
   const lockedSex = profile?.biological_sex ?? null;
   const chosenSex = lockedSex ?? sex;
 
+  const suggestedMinutes = suggestedSessionMinutes(objective, experience);
+  const minutes: SessionMinutes = pickedMinutes ?? suggestedMinutes;
+  const progress = onboardingProgress(step, STEP_COUNT);
+  const name = firstName(profile?.display_name);
+  const planRows = planSummaryRows(
+    {
+      coachTone: t(COACH_TONE_LABEL_KEY[coachTone]),
+      objective: objective ? OBJECTIVE_META[objective]?.label ?? null : null,
+      experience: EXPERIENCE_LABELS[experience] ?? null,
+      equipment: equipment.map((item) => EQUIPMENT_LABELS[item]).filter(Boolean),
+      minutes,
+    },
+    { coach: step >= STEP_STYLE, goal: step >= STEP_GOAL },
+    (value) => t("onb.planFormat", { minutes: value }),
+  );
+
   const canAdvance =
-    step === 2
+    step === STEP_SEX
       ? chosenSex !== null
-      : step < 3 || (objective !== null && equipment.length > 0);
+      : step < STEP_GOAL || (objective !== null && equipment.length > 0);
 
   const busy = saving || protocolStatus === "loading";
 
@@ -121,13 +183,15 @@ export function OnboardingScreen() {
           display_name: profile?.display_name ?? null,
           experience,
           equipment,
-          session_minutes: profile?.session_minutes,
+          session_minutes: minutes,
         },
       );
+      await saveCoachStyle({ tone: coachTone, accent: coachAccent });
 
       const active = resolved ?? session;
       // Show the paywall once, right after the first AI plan lands.
       await markIntroPaywallPending();
+      trackPaywallEvent("onboarding_completed", { objective, equipment: equipment.length });
       await markOnboarded(active?.userId);
       if (active) {
         await refreshProfile();
@@ -143,6 +207,7 @@ export function OnboardingScreen() {
   };
 
   const advance = () => {
+    trackPaywallEvent("onboarding_step_completed", { step: step + 1, total: STEP_COUNT });
     if (step < STEP_COUNT - 1) {
       setStep(step + 1);
       return;
@@ -160,7 +225,7 @@ export function OnboardingScreen() {
               accessibilityRole="button"
               accessibilityLabel={t("onb.goBack")}
               onPress={() => setStep(step - 1)}
-              style={styles.back}
+              style={({ pressed }) => [styles.back, styles.backGlass, pressed && { opacity: 0.7 }]}
             >
               <MaterialCommunityIcons
                 name="chevron-left"
@@ -172,19 +237,26 @@ export function OnboardingScreen() {
             <View style={styles.back} />
           )}
           <Text style={styles.stepIndex}>
-            {t("onb.stepOf", { step: step + 1, total: STEP_COUNT })}
+            {t("onb.stepOf", { step: progress.stepNumber, total: progress.total })}
           </Text>
           <View style={styles.back} />
         </View>
         <View style={styles.track}>
-          <ProgressTrack total={STEP_COUNT} current={step} />
+          {/* Account creation counts as step one, so progress never starts at zero. */}
+          <ProgressTrack total={progress.total} current={progress.current} now={progress.stepNumber} />
         </View>
       </View>
 
+      {/* Lifts the step and the Continue button above the keyboard (body-metric fields on small iPhones). */}
+      <KeyboardAvoidingView
+        style={styles.keyboard}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}
       >
         <Animated.View
@@ -194,14 +266,20 @@ export function OnboardingScreen() {
         >
           {step === 0 ? <WelcomeStep sex={sex} /> : null}
           {step === 1 ? <CoachStep /> : null}
-          {step === 2 ? (
+          {step === STEP_STYLE ? (
+            <StyleStep tone={coachTone} accent={coachAccent} onTone={setCoachTone} onAccent={setCoachAccent} />
+          ) : null}
+          {step === STEP_SEX ? (
             <SexStep sex={chosenSex} onSex={setSex} locked={lockedSex !== null} />
           ) : null}
-          {step === 3 ? (
+          {step === STEP_GOAL ? (
             <GoalStep
               objective={objective}
               experience={experience}
               equipment={equipment}
+              minutes={minutes}
+              minutesSuggested={pickedMinutes === null}
+              onMinutes={setPickedMinutes}
               onObjective={setObjective}
               onExperience={setExperience}
               onEquipment={(option) =>
@@ -212,11 +290,12 @@ export function OnboardingScreen() {
         </Animated.View>
 
         {saveError || protocolError ? (
-          <Text style={styles.error}>{saveError ?? protocolError}</Text>
+          <InlineError message={(saveError ?? protocolError) as string} style={{ marginTop: 20 }} />
         ) : null}
       </ScrollView>
 
       <View style={styles.footer}>
+        {step >= STEP_STYLE ? <PlanCard rows={planRows} name={name} /> : null}
         <GradientButton
           label={step === STEP_COUNT - 1 ? t("onb.startTraining") : t("onb.continue")}
           icon="arrow-right"
@@ -225,6 +304,7 @@ export function OnboardingScreen() {
           onPress={advance}
         />
       </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -312,6 +392,9 @@ function GoalStep({
   objective,
   experience,
   equipment,
+  minutes,
+  minutesSuggested,
+  onMinutes,
   onObjective,
   onExperience,
   onEquipment,
@@ -319,6 +402,9 @@ function GoalStep({
   objective: Objective | null;
   experience: ExperienceLevel;
   equipment: Equipment[];
+  minutes: SessionMinutes;
+  minutesSuggested: boolean;
+  onMinutes: (value: SessionMinutes) => void;
   onObjective: (value: Objective) => void;
   onExperience: (value: ExperienceLevel) => void;
   onEquipment: (value: Equipment) => void;
@@ -389,7 +475,7 @@ function GoalStep({
                 experience === level && styles.pillLabelOn,
               ]}
             >
-              {EXPERIENCE_LABELS[level].toUpperCase()}
+              {EXPERIENCE_LABELS[level]}
             </Text>
           </SelectCard>
         ))}
@@ -409,20 +495,136 @@ function GoalStep({
               accessibilityLabel={EQUIPMENT_LABELS[option]}
             >
               <Text style={[styles.pillLabel, selected && styles.pillLabelOn]}>
-                {EQUIPMENT_LABELS[option].toUpperCase()}
+                {EQUIPMENT_LABELS[option]}
               </Text>
             </SelectCard>
           );
         })}
       </View>
+
+      <Text style={[styles.sectionLabel, styles.sectionSpaced]}>{t("onb.minutesLabel")}</Text>
+      <View style={styles.pills} accessibilityRole="radiogroup">
+        {SESSION_MINUTES.map((option) => (
+          <SelectCard
+            key={option}
+            compact
+            selected={minutes === option}
+            accent="orange"
+            accessibilityRole="radio"
+            onPress={() => onMinutes(option)}
+            accessibilityLabel={t("onb.minutesOption", { minutes: option })}
+          >
+            <Text style={[styles.pillLabel, minutes === option && styles.pillLabelOn]}>
+              {t("onb.minutesOption", { minutes: option })}
+            </Text>
+          </SelectCard>
+        ))}
+      </View>
+      {minutesSuggested ? <Text style={styles.hintLine}>{t("onb.minutesSuggested")}</Text> : null}
     </View>
+  );
+}
+
+function StyleStep({
+  tone,
+  accent,
+  onTone,
+  onAccent,
+}: {
+  tone: CoachTone;
+  accent: CoachAccent;
+  onTone: (value: CoachTone) => void;
+  onAccent: (value: CoachAccent) => void;
+}) {
+  return (
+    <View>
+      <StepHeading title={t("onb.styleTitle")} subtitle={t("onb.styleSub")} />
+      <Text style={styles.sectionLabel}>{t("onb.toneLabel")}</Text>
+      <View style={styles.stack} accessibilityRole="radiogroup">
+        {COACH_TONES.map((option) => (
+          <SelectCard
+            key={option}
+            selected={tone === option}
+            accent="orange"
+            accessibilityRole="radio"
+            accessibilityLabel={`${t(COACH_TONE_LABEL_KEY[option])}. ${t(COACH_TONE_BODY_KEY[option])}`}
+            onPress={() => onTone(option)}
+          >
+            <View style={styles.goalRow}>
+              <CoachAvatar size={40} accent={accent} />
+              <View style={styles.goalCopy}>
+                <Text style={styles.cardTitle}>{t(COACH_TONE_LABEL_KEY[option])}</Text>
+                <Text style={styles.cardBody}>{t(COACH_TONE_BODY_KEY[option])}</Text>
+              </View>
+            </View>
+          </SelectCard>
+        ))}
+      </View>
+
+      <Text style={[styles.sectionLabel, styles.sectionSpaced]}>{t("onb.accentLabel")}</Text>
+      <View style={styles.pills} accessibilityRole="radiogroup">
+        {COACH_ACCENTS.map((option) => (
+          <SelectCard
+            key={option}
+            compact
+            selected={accent === option}
+            accent="orange"
+            accessibilityRole="radio"
+            onPress={() => onAccent(option)}
+            accessibilityLabel={t(COACH_ACCENT_LABEL_KEY[option])}
+          >
+            <View style={styles.swatchRow}>
+              <View style={[styles.swatch, { backgroundColor: COACH_ACCENT_GRADIENT[option][1] }]} />
+              <Text style={[styles.pillLabel, accent === option && styles.pillLabelOn]}>
+                {t(COACH_ACCENT_LABEL_KEY[option])}
+              </Text>
+            </View>
+          </SelectCard>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Live "Tu plan" card: fills in from the athlete's real answers as they go. */
+function PlanCard({ rows, name }: { rows: PlanSummaryRow[]; name: string | null }) {
+  const filled = rows.filter((row) => row.value).length;
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(320)}
+      style={styles.planCard}
+      accessible
+      accessibilityLabel={`${name ? t("onb.planCardTitleNamed", { name }) : t("onb.planCardTitle")}. ${rows
+        .map((row) => `${t(ROW_LABEL[row.key])}: ${row.value ?? t("onb.planCardPending")}`)
+        .join(". ")}`}
+    >
+      <View style={styles.planHead}>
+        <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={ONBOARD.orange} />
+        <Text style={styles.planTitle} numberOfLines={1}>
+          {name ? t("onb.planCardTitleNamed", { name }) : t("onb.planCardTitle")}
+        </Text>
+        <Text style={styles.planCount}>
+          {filled}/{rows.length}
+        </Text>
+      </View>
+      <View style={styles.planChips}>
+        {rows.map((row) => (
+          <View key={row.key} style={[styles.planChip, row.value ? styles.planChipOn : null]}>
+            <Text style={styles.planChipLabel}>{t(ROW_LABEL[row.key])}</Text>
+            <Text style={[styles.planChipValue, !row.value && styles.planChipPending]} numberOfLines={1}>
+              {row.value ?? t("onb.planCardPending")}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Animated.View>
   );
 }
 
 function StepHeading({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <View style={styles.heading}>
-      <Text style={styles.title}>{title.toUpperCase()}</Text>
+      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       <Text style={styles.subtitle}>{subtitle}</Text>
     </View>
   );
@@ -495,13 +697,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  backGlass: {
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    backgroundColor: "rgba(255,255,255,0.07)",
+  },
   stepIndex: {
-    fontFamily: FONTS.satoshiBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: ONBOARD.orange,
-    fontWeight: "700",
+    fontFamily: FONTS.satoshiMedium,
+    fontSize: 13,
+    letterSpacing: 0.2,
+    color: ONBOARD.ghost,
   },
   track: {
     marginTop: 10,
@@ -519,11 +725,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONTS.clashBold,
-    fontSize: 30,
+    fontSize: 32,
     lineHeight: 36,
-    letterSpacing: -0.2,
+    letterSpacing: -0.9,
     color: ONBOARD.ink,
-    fontWeight: "700",
   },
   subtitle: {
     marginTop: 8,
@@ -531,7 +736,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: ONBOARD.ghost,
-    fontWeight: "500",
   },
   stack: {
     gap: 12,
@@ -539,11 +743,10 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginBottom: 10,
     fontFamily: FONTS.satoshiBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.4,
     textTransform: "uppercase",
     color: ONBOARD.ghost,
-    fontWeight: "700",
   },
   sectionSpaced: {
     marginTop: 22,
@@ -551,7 +754,7 @@ const styles = StyleSheet.create({
   sexMark: {
     height: 44,
     width: 44,
-    borderRadius: 14,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,92,0,0.12)",
@@ -560,7 +763,6 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.satoshiBold,
     fontSize: 16,
     color: ONBOARD.ink,
-    fontWeight: "700",
   },
   cardBody: {
     marginTop: 4,
@@ -568,7 +770,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: ONBOARD.ghost,
-    fontWeight: "500",
   },
   goalRow: {
     flexDirection: "row",
@@ -590,10 +791,9 @@ const styles = StyleSheet.create({
   },
   pillLabel: {
     fontFamily: FONTS.satoshiBold,
-    fontSize: 11,
-    letterSpacing: 0.8,
+    fontSize: 14,
+    letterSpacing: 0.1,
     color: ONBOARD.ghost,
-    fontWeight: "700",
   },
   pillLabelOn: {
     color: ONBOARD.orange,
@@ -618,7 +818,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     textTransform: "uppercase",
     color: ONBOARD.ghost,
-    fontWeight: "700",
   },
   error: {
     marginTop: 20,
@@ -630,8 +829,52 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.satoshiMedium,
     fontSize: 13,
     color: ONBOARD.ember,
-    fontWeight: "500",
   },
+  keyboard: { flex: 1 },
+  hintLine: {
+    marginTop: 8,
+    fontFamily: FONTS.satoshiMedium,
+    fontSize: 12,
+    color: ONBOARD.ghost,
+  },
+  swatchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  swatch: { width: 14, height: 14, borderRadius: 7 },
+  planCard: {
+    marginBottom: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(255,92,0,0.30)",
+    backgroundColor: "rgba(255,92,0,0.06)",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  planHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
+  planTitle: {
+    flex: 1,
+    fontFamily: FONTS.satoshiBold,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: ONBOARD.ink,
+  },
+  planCount: { fontFamily: FONTS.satoshiBold, fontSize: 12, color: ONBOARD.orange },
+  planChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  planChip: {
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(255,255,255,0.16)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  planChipOn: { borderStyle: "solid", borderColor: "rgba(255,92,0,0.45)", backgroundColor: "rgba(255,92,0,0.10)" },
+  planChipLabel: { fontFamily: FONTS.satoshiMedium, fontSize: 11, color: ONBOARD.ghost },
+  planChipValue: { flexShrink: 1, fontFamily: FONTS.satoshiBold, fontSize: 11, color: ONBOARD.ink },
+  planChipPending: { color: "rgba(143,155,179,0.7)" },
   footer: {
     paddingHorizontal: 24,
     paddingTop: 14,

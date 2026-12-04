@@ -47,3 +47,6 @@ yarn-error.*
 # local credentials and editor config
 credentials.json
 .cursor/
+
+# local website backups
+web-backup-*/

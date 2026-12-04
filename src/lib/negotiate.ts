@@ -22,6 +22,13 @@ export const FEEL_CHIPS = [FEEL.easy, FEEL.right, FEEL.tooHard] as const;
 
 export type FeelChip = (typeof FEEL_CHIPS)[number];
 
+/** Display labels only. The stored feedback keeps the English chip so feedbackWasTooHard() still matches. */
+export const FEEL_LABEL_KEY: Record<FeelChip, string> = {
+  [FEEL.easy]: "session.feelEasy",
+  [FEEL.right]: "session.feelRight",
+  [FEEL.tooHard]: "session.feelTooHard",
+};
+
 export function composeFeedback(chip: FeelChip | null, note: string): string | null {
   if (!chip && note.trim() === "") return null;
   if (!chip) return note.trim();

@@ -8,9 +8,9 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ViewShotRef } from "react-native-view-shot";
 
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.88)",
+    backgroundColor: ZYNC.surface,
     padding: 12,
     gap: 6,
   },

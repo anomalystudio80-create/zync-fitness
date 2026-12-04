@@ -40,6 +40,47 @@ const SWAP_LIFTS: SwapLift[] = [
   { exercise_name: "Hanging Knee Raise", target_muscles: ["core"], sets: 3, reps: 12, gear: "bodyweight" },
 ];
 
+/** Infer gear from the lift name when it is not in the swap catalog. Null = unknown, allow it. */
+export function inferLiftGear(name: string): SwapGear | null {
+  const n = name.toLowerCase();
+  if (/\b(dumbbells?|mancuernas?|goblet|kettlebells?)\b/.test(n)) return "dumbbell";
+  if (
+    /\b(barbells?|barra|cables?|m[aá]quinas?|machines?|leg press|lat pulldowns?|smith|hack squat|pec deck|leg extensions?|leg curls?|preacher|t-?bar)\b/.test(
+      n,
+    )
+  ) {
+    return "barbell";
+  }
+  if (
+    /\b(push-?ups?|pull-?ups?|chin-?ups?|planks?|bodyweight|peso corporal|sin peso|air squats?|inverted rows?|pike|lunges?|burpees?|jumping jacks?|mountain climbers?|glute bridges?|hanging knee|calf raises?|crunches?|sit-?ups?)\b/.test(
+      n,
+    )
+  ) {
+    return "bodyweight";
+  }
+  if (
+    /\b(bench press|press de banca|deadlifts?|peso muerto|back squats?|sentadillas?|overhead press|military press|bent-?over rows?)\b/.test(
+      n,
+    )
+  ) {
+    return "barbell";
+  }
+  return null;
+}
+
+export function exerciseFitsEquipment(
+  name: string,
+  equipment: Equipment[] | undefined,
+): boolean {
+  if (!equipment || equipment.length === 0 || equipment.includes("full_gym")) return true;
+  const catalog = SWAP_LIFTS.find(
+    (lift) => lift.exercise_name.toLowerCase() === name.trim().toLowerCase(),
+  );
+  const gear = catalog?.gear ?? inferLiftGear(name);
+  if (!gear) return true;
+  return liftFitsEquipment(gear, equipment);
+}
+
 export function liftFitsEquipment(gear: SwapGear, equipment: Equipment[] | undefined): boolean {
   if (!equipment || equipment.length === 0 || equipment.includes("full_gym")) return true;
   if (gear === "barbell") return false;
@@ -84,14 +125,20 @@ export function swapBlockedExercises(
   exercises: TrainerExercise[],
   avoid: Set<MuscleGroup>,
   prefer: MuscleGroup[] = [],
+  equipment?: Equipment[],
 ): TrainerExercise[] {
-  if (avoid.size === 0) return exercises.slice(0, 5);
+  const checkGear = Boolean(
+    equipment && equipment.length > 0 && !equipment.includes("full_gym"),
+  );
+  if (avoid.size === 0 && !checkGear) return exercises.slice(0, 5);
 
   const used = new Set<string>();
   const next: TrainerExercise[] = [];
 
   for (const exercise of exercises) {
-    if (!hitsAvoid(exercise.target_muscles, avoid)) {
+    const cooked = hitsAvoid(exercise.target_muscles, avoid);
+    const wrongGear = checkGear && !exerciseFitsEquipment(exercise.exercise_name, equipment);
+    if (!cooked && !wrongGear) {
       next.push(exercise);
       used.add(exercise.exercise_name.toLowerCase());
       continue;
@@ -100,7 +147,7 @@ export function swapBlockedExercises(
     const preferHere = prefer.length
       ? prefer
       : exercise.target_muscles.filter((muscle) => !avoid.has(muscle));
-    const swap = pickSwapLift(preferHere, avoid, used);
+    const swap = pickSwapLift(preferHere, avoid, used, equipment);
     if (!swap) continue;
 
     next.push({
@@ -114,5 +161,10 @@ export function swapBlockedExercises(
   }
 
   if (next.length > 0) return next.slice(0, 5);
-  return exercises.slice(0, 5);
+  const fitted = exercises.filter(
+    (exercise) =>
+      !hitsAvoid(exercise.target_muscles, avoid) &&
+      exerciseFitsEquipment(exercise.exercise_name, equipment),
+  );
+  return (fitted.length > 0 ? fitted : exercises).slice(0, 5);
 }

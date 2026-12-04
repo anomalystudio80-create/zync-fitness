@@ -1,31 +1,41 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useIsFocused } from "expo-router";
-import { type ComponentProps, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ComponentProps, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { AvatarStage } from "@/components/avatar/AvatarStage";
 import { ProtocolHud } from "@/components/ProtocolHud";
 import { ActiveSessionCard } from "@/components/session/ActiveSessionCard";
 import { AdjustSheet } from "@/components/session/AdjustSheet";
-import { FlexCardModal } from "@/components/session/FlexCardModal";
+import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
+import { WorkoutCompleteModal } from "@/components/session/WorkoutCompleteModal";
+import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
+import { Confetti, RewardBackdrop } from "@/components/reward/RewardBackdrop";
+import { StreakBanner, TodayDoneCard, TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
 import { RestTimer } from "@/components/session/RestTimer";
 import { TodayPrimaryCard } from "@/components/session/TodayPrimaryCard";
 import { ReadinessSheet } from "@/components/readiness/ReadinessSheet";
-import { StreakCounter } from "@/components/streak/StreakCounter";
 import { StreakSheet } from "@/components/streak/StreakSheet";
 import { GlowCard } from "@/components/ui/GlowCard";
 import { IconRow, IconTile } from "@/components/ui/IconRow";
 import { Pill } from "@/components/ui/Pill";
+import { ModuleSlot } from "@/components/ui/ModuleSlot";
 import { Screen } from "@/components/ui/Screen";
-import { PageHeader } from "@/components/ui/SectionHeading";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Body, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
+import { usePaywallMoments } from "@/hooks/usePaywallMoments";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { TYPE } from "@/lib/fonts";
-import { OBJECTIVE_META } from "@/lib/objectives";
 import { muscleLabel } from "@/lib/muscles";
-import { protocolDayMuscleGroups } from "@/lib/protocolSession";
+import { matchingProtocolDay, protocolDayMuscleGroups } from "@/lib/protocolSession";
+import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
+import { estimateWorkoutDuration } from "@/lib/sessionDuration";
+import { describeStreak } from "@/lib/streaks";
+import { greetingFor, shouldCelebrate, summarizeWeek, workoutKcal } from "@/lib/weekProgress";
+import type { WorkoutWithExercises } from "@/types/database";
 import { easePendingWorkout } from "@/lib/easePlan";
 import { describeReadiness } from "@/lib/readiness";
 import {
@@ -76,7 +86,6 @@ export default function TodayScreen() {
     applyMissedYesterday,
   } = useTodayBoard();
 
-  const objective = profile ? OBJECTIVE_META[profile.objective] : null;
   const todayFocused = useIsFocused();
   const restOpen = restNonce > 0 && todayFocused;
   const showLogger = Boolean(pending && sessionStarted);
@@ -89,6 +98,34 @@ export default function TodayScreen() {
   const [adjustKind, setAdjustKind] = useState<AdjustKind | null>(null);
   const [preview, setPreview] = useState<AdjustmentPreview | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState(false);
+  const [preWorkoutOpen, setPreWorkoutOpen] = useState(false);
+  const playerAfterSheet = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [celebratedOn, setCelebratedOn] = useState<string | null | undefined>(undefined);
+  const [celebrating, setCelebrating] = useState(false);
+  const insets = useSafeAreaInsets();
+  const userId = session?.userId ?? null;
+
+  // Premium moments: after the first workout's recap, and once week one is done.
+  usePaywallMoments({
+    userId: session?.userId ?? null,
+    signupAt: profile?.created_at ?? null,
+    flexCard,
+    todaySession,
+    history: recentWorkouts,
+    busy:
+      !todayFocused ||
+      logging ||
+      sessionStarted ||
+      playerOpen ||
+      preWorkoutOpen ||
+      restOpen ||
+      streakOpen ||
+      readinessOpen ||
+      adjusting ||
+      adjustKind !== null ||
+      preview !== null,
+  });
   const readinessView = useMemo(
     () =>
       describeReadiness({
@@ -109,10 +146,122 @@ export default function TodayScreen() {
     ]),
   ];
 
+  const isRecoveryPlan = pending?.type === "Active Recovery";
   const startAndRevealLogger = () => {
     scrolledToLogger.current = false;
     startProtocolSession();
+    // Training sessions run in the full-screen player; recovery keeps the inline check-in.
+    if (pending && !isRecoveryPlan) setPlayerOpen(true);
   };
+  // Fresh training starts go through the pre-workout screen first. Resuming a started
+  // session, recovery check-ins and the readiness sheet keep starting directly.
+  const requestStart = () => {
+    if (pending && !isRecoveryPlan && !sessionStarted && !loggedToday) setPreWorkoutOpen(true);
+    else startAndRevealLogger();
+  };
+  const startFromPreWorkout = () => {
+    setPreWorkoutOpen(false);
+    scrolledToLogger.current = false;
+    startProtocolSession();
+    // Let the pre-workout modal finish dismissing before the full-screen player presents
+    // (iOS won't present a second modal mid-dismiss).
+    if (playerAfterSheet.current) clearTimeout(playerAfterSheet.current);
+    playerAfterSheet.current = setTimeout(() => {
+      playerAfterSheet.current = null;
+      setPlayerOpen(true);
+    }, 450);
+  };
+  const coachFromPreWorkout = () => {
+    setPreWorkoutOpen(false);
+    router.push("/coach");
+  };
+  useEffect(
+    () => () => {
+      if (playerAfterSheet.current) clearTimeout(playerAfterSheet.current);
+    },
+    [],
+  );
+  // Never leave the pre-workout screen up over a plan that changed underneath it.
+  useEffect(() => {
+    if (!pending || sessionStarted || loggedToday) setPreWorkoutOpen(false);
+  }, [loggedToday, pending, sessionStarted]);
+
+  const weightKg = profile?.weight_kg ?? null;
+  const todayDate = today();
+  const week = useMemo(
+    () =>
+      summarizeWeek({
+        history: recentWorkouts,
+        todaySession,
+        today: todayDate,
+        weeklyTarget: protocol?.split.length ?? null,
+        weightKg,
+      }),
+    [protocol?.split.length, recentWorkouts, todayDate, todaySession, weightKg],
+  );
+  const streakView = describeStreak(profile);
+  const firstName = profile?.display_name?.trim().split(/\s+/)[0] ?? "";
+  const greeting = t(`todayHero.greeting.${greetingFor(new Date().getHours())}`);
+  const workoutName = (workout: WorkoutWithExercises | null): string => {
+    if (!workout) return t("today.noPlan");
+    if (workout.type === "Active Recovery") return t("proposal.recovery");
+    const matched = protocol ? matchingProtocolDay(workout, protocol) : null;
+    return matched?.title ?? protocolDay?.title ?? workout.exercises[0]?.exercise_name ?? t("progress.plannedWorkout");
+  };
+  const shownSession = pending ?? (loggedToday ? todaySession : null);
+  const sessionMinutes = shownSession ? estimateWorkoutDuration(shownSession.exercises).minutes : 0;
+  const sessionKcal = shownSession ? workoutKcal(shownSession, weightKg) : 0;
+  const sessionMeta = [
+    sessionMinutes > 0 ? t("todayHero.minutes", { count: sessionMinutes }) : null,
+    sessionKcal > 0 ? (loggedToday ? `+${sessionKcal} kcal` : `${sessionKcal} kcal`) : null,
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
+
+  // First view after today's check-in: play the streak celebration once (per local day).
+  useEffect(() => {
+    setCelebratedOn(undefined);
+    if (!userId) return;
+    let live = true;
+    void readDailyFlag(userId, "today-celebration").then((value) => {
+      if (live) setCelebratedOn(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || celebratedOn === undefined || !todayFocused || flexCard || playerOpen) return;
+    if (!shouldCelebrate({ completedToday: loggedToday, today: todayDate, celebratedOn })) return;
+    const start = setTimeout(() => {
+      setCelebratedOn(todayDate);
+      setCelebrating(true);
+      void markDailyFlag(userId, "today-celebration", todayDate);
+    }, 600);
+    return () => clearTimeout(start);
+  }, [celebratedOn, flexCard, loggedToday, playerOpen, todayDate, todayFocused, userId]);
+
+  useEffect(() => {
+    if (!celebrating) return;
+    const calm = setTimeout(() => setCelebrating(false), 3200);
+    return () => clearTimeout(calm);
+  }, [celebrating]);
+
+  const completeInfo = useMemo(
+    () =>
+      flexCard && todaySession
+        ? {
+            name: workoutName(todaySession),
+            kcal: workoutKcal(todaySession, weightKg),
+            exerciseCount: todaySession.exercises.filter(
+              (exercise) => (exercise.sets ?? 0) > 0 || (exercise.time_minutes ?? 0) > 0,
+            ).length,
+          }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flexCard, todaySession, weightKg],
+  );
 
   const openAdjust = (kind: AdjustKind) => {
     setAdjustKind(kind);
@@ -143,21 +292,97 @@ export default function TodayScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }} glow>
+    <Screen edges={{ bottom: false }} glow={loggedToday ? false : "subtle"}>
+      {loggedToday ? (
+        <>
+          <RewardBackdrop heightFraction={0.5} animateIn={celebrating} breathe={celebrating} intensity={celebrating ? 1 : 0.72} orangeBloom />
+          <Confetti play={celebrating} topInset={insets.top} />
+        </>
+      ) : null}
       <View className="relative flex-1 overflow-visible">
       <ScrollView
         ref={scrollRef}
         className="flex-1"
         contentContainerStyle={{ paddingBottom: restOpen ? 168 : 24 }}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <View className="px-5 pt-1">
-          <PageHeader kicker={t("tabs.today")} title={objective ? objective.label : "Zync"} />
+        <View className="px-5">
+          <TodayHeader
+            greeting={greeting}
+            title={
+              loggedToday
+                ? firstName
+                  ? t("todayHero.wellDoneName", { name: firstName })
+                  : t("todayHero.wellDone")
+                : firstName
+                  ? t("todayHero.readyName", { name: firstName })
+                  : t("todayHero.ready")
+            }
+            streak={streakView.count}
+            checkedIn={streakView.checkedInToday}
+            celebrate={celebrating}
+            celebrated={loggedToday}
+            onStreakPress={() => setStreakOpen(true)}
+          />
+          {loggedToday && streakView.count > 0 ? <StreakBanner count={streakView.count} celebrate={celebrating} /> : null}
+          <WeekCard summary={week} celebrate={celebrating} />
 
-          <View className="mt-3.5 flex-row gap-2">
-            <StreakCounter profile={profile} onPress={() => setStreakOpen(true)} />
+          {shownSession && !protocolError ? (
+            loggedToday ? (
+              <TodayDoneCard
+                name={workoutName(shownSession)}
+                meta={sessionMeta}
+                streak={streakView.count}
+                note={sessionRecap ? t(sessionRecap.nextStepKey, sessionRecap.nextStepParams) : null}
+                onCoach={() => router.push("/coach")}
+              />
+            ) : (
+              <TodayPickCard
+                name={workoutName(shownSession)}
+                meta={sessionMeta}
+                coachLabel={t("todayHero.talkCoach")}
+                onCoach={() => router.push("/coach")}
+                primaryLabel={
+                  isRecoveryPlan
+                    ? t("session.checkInRestCaps")
+                    : sessionStarted
+                      ? t("todayHero.continueWorkout")
+                      : t("todayHero.startWorkout")
+                }
+                primaryIcon={isRecoveryPlan ? "spa-outline" : "play"}
+                primaryDisabled={isRecoveryPlan && sessionStarted}
+                onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
+              />
+            )
+          ) : (
+            <View className="mt-4">
+              <TodayPrimaryCard
+                pending={pending}
+                todaySession={todaySession}
+                history={recentWorkouts}
+                started={sessionStarted}
+                loggedToday={loggedToday}
+                recap={sessionRecap}
+                loading={protocolStatus === "loading"}
+                error={protocolError}
+                onStart={requestStart}
+                onRetry={
+                  bio && !protocol
+                    ? () =>
+                        void saveBioProfile(bio, {
+                          equipment: profile?.equipment,
+                          session_minutes: profile?.session_minutes,
+                        }).catch(() => undefined)
+                    : undefined
+                }
+              />
+            </View>
+          )}
+
+          <View className="mt-4 flex-row flex-wrap gap-2">
             <Chip
               icon="heart-pulse"
               tint={ZYNC.orange}
@@ -166,29 +391,6 @@ export default function TodayScreen() {
               onPress={() => setReadinessOpen(true)}
             />
           </View>
-        </View>
-
-        <View className="mt-5 px-5">
-          <TodayPrimaryCard
-            pending={pending}
-            todaySession={todaySession}
-            history={recentWorkouts}
-            started={sessionStarted}
-            loggedToday={loggedToday}
-            recap={sessionRecap}
-            loading={protocolStatus === "loading"}
-            error={protocolError}
-            onStart={startAndRevealLogger}
-            onRetry={
-              bio && !protocol
-                ? () =>
-                    void saveBioProfile(bio, {
-                      equipment: profile?.equipment,
-                      session_minutes: profile?.session_minutes,
-                    })
-                : undefined
-            }
-          />
         </View>
 
         {!loggedToday && !showLogger ? (
@@ -203,7 +405,7 @@ export default function TodayScreen() {
           </View>
         ) : null}
 
-        {showLogger && pending ? (
+        {showLogger && pending && isRecoveryPlan ? (
           <View
             className="mt-3 px-5"
             onLayout={(event) => {
@@ -263,7 +465,7 @@ export default function TodayScreen() {
                   started={sessionStarted}
                   loggedToday={loggedToday}
                   selectedDay={selectedProtocolDay}
-                  onStart={startAndRevealLogger}
+                  onStart={requestStart}
                   onSelectDay={selectProtocolDay}
                 />
               </View>
@@ -308,11 +510,39 @@ export default function TodayScreen() {
             </View>
           ) : null}
         </View>
+        {/* Reserved: future analytics dashboards on Today mount below the existing panels. */}
+        <View className="mt-4">
+          <ModuleSlot id="today.belowPanels" />
+        </View>
       </ScrollView>
       {restOpen ? (
         <RestTimer key={restNonce} onDismiss={clearRest} />
       ) : null}
-      <FlexCardModal data={flexCard} onClose={dismissFlexCard} />
+      {pending && sessionStarted && !isRecoveryPlan ? (
+        <WorkoutPlayer
+          key={pending.id}
+          workout={pending}
+          title={workoutName(pending)}
+          visible={playerOpen}
+          logging={logging}
+          onMinimize={() => setPlayerOpen(false)}
+          onFinish={async (logs, feedback) => {
+            await finishToday(logs, feedback);
+            setPlayerOpen(false);
+          }}
+        />
+      ) : null}
+      <PreWorkoutSheet
+        visible={preWorkoutOpen}
+        workout={pending}
+        title={workoutName(pending)}
+        minutes={pending ? estimateWorkoutDuration(pending.exercises).minutes : 0}
+        seed={todayDate}
+        onClose={() => setPreWorkoutOpen(false)}
+        onReady={startFromPreWorkout}
+        onCoach={coachFromPreWorkout}
+      />
+      <WorkoutCompleteModal data={flexCard} info={completeInfo} onClose={dismissFlexCard} />
       <StreakSheet
         open={streakOpen}
         profile={profile}
@@ -416,14 +646,15 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
   },
   chip: {
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 6,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: "rgba(255,92,0,0.30)",
-    backgroundColor: "rgba(28,30,38,0.85)",
+    backgroundColor: ZYNC.surface,
     paddingLeft: 10,
     paddingRight: 14,
   },

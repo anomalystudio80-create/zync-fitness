@@ -1,7 +1,9 @@
 import { formatExerciseVolume } from "@/lib/exerciseLog";
+import { trimExercisesToMinutes } from "@/lib/sessionDuration";
 import type { TodayPlan, TrainerResponse } from "@/services/ai/types";
 
-import { t } from "@/i18n";
+import { getLanguage, t } from "@/i18n";
+import { detectRestRequest, enforceRestReply } from "@/lib/restIntent";
 
 export function planHeading(plan: TodayPlan): string {
   if (plan.protocol_day && plan.protocol_title) {
@@ -80,9 +82,28 @@ export function asksWhatTheyDid(text: string | null): boolean {
 
 export function asksToChangeSession(text: string | null): boolean {
   if (!text) return false;
-  return /\b(swap|replace|change|different|instead|rest day|not this|another|don'?t want|do not want|too hard|easier|only got|cut volume|20 minutes)\b/i.test(
-    text,
-  ) || /\b(cambia|reemplaza|otro|descanso|muy duro|m[aá]s f[aá]cil|solo tengo|20 minutos|equipo)\b/i.test(text);
+  if (detectRestRequest(text).rest) return true;
+  return (
+    /\b(swap|replace|change|different|instead|rest day|not this|another|don'?t want|do not want|too hard|easier|only got|cut volume|20 minutes|\d+\s*min(?:ute)?s?|don'?t have|do not have|can'?t do|cannot do|no machine|no bar|short on time|take out|remove this|skip this|hurts?|sore|injur(?:y|ed)|in pain)\b/i.test(
+      text,
+    ) ||
+    /\b(cambia|reemplaza|c[aá]mbia(?:me|lo|la|r)?|sustituye|otro|descanso|muy duro|m[aá]s f[aá]cil|solo tengo|\d+\s*min(?:uto)?s?|equipo|no tengo|no quiero|no puedo|poco tiempo|quita(?:me|r)?|me duele|me lastim|lesi[oó]n|sin (?:barra|mancuerna|equipo|m[aá]quina))\b/i.test(
+      text,
+    ) ||
+    /(?:no (?:est[aá]|hay).{0,24}(?:m[aá]quina|barra|equipo)|(?:m[aá]quina|barra|equipo).{0,24}no (?:est[aá]|hay))/i.test(
+      text,
+    )
+  );
+}
+
+/** Minutes the athlete stated in chat ("30 min", "tengo 20 minutos"). Null if none. */
+export function requestedSessionMinutes(text: string | null): number | null {
+  if (!text) return null;
+  const match = text.match(/\b(\d{1,3})\s*(?:min(?:ute|uto)?s?)\b/i);
+  if (!match) return null;
+  const minutes = Number.parseInt(match[1]!, 10);
+  if (!Number.isFinite(minutes) || minutes < 5 || minutes > 240) return null;
+  return minutes;
 }
 
 export function isConfirmGo(text: string | null): boolean {
@@ -106,7 +127,26 @@ export function groundTrainerReply(
   response: TrainerResponse,
   userText: string | null,
   plan: TodayPlan | null | undefined,
+  limits?: { sessionMinutes?: number },
 ): TrainerResponse {
+  return capProposalDuration(groundTrainerReplyInner(response, userText, plan), userText, limits?.sessionMinutes);
+}
+
+function groundTrainerReplyInner(
+  response: TrainerResponse,
+  userText: string | null,
+  plan: TodayPlan | null | undefined,
+): TrainerResponse {
+  const rest = detectRestRequest(userText);
+  if (rest.rest && plan?.status !== "Completed" && plan?.status !== "Skipped") {
+    // "I need a rest day" must never come back as today's workout.
+    const guarded = enforceRestReply(response, {
+      language: rest.language ?? getLanguage(),
+      planLiftNames: (plan?.exercises ?? []).map((exercise) => exercise.exercise_name),
+    });
+    return guarded as TrainerResponse;
+  }
+
   if (!plan) return response;
   const quote = describeTodayPlan(plan);
   if (!quote) return response;
@@ -142,3 +182,15 @@ export function groundTrainerReply(
 
   return response;
 }
+
+function capProposalDuration(
+  response: TrainerResponse,
+  userText: string | null,
+  sessionMinutes?: number,
+): TrainerResponse {
+  if (response.exercises.length === 0) return response;
+  const cap = requestedSessionMinutes(userText) ?? sessionMinutes;
+  if (cap == null) return response;
+  return { ...response, exercises: trimExercisesToMinutes(response.exercises, cap) };
+}
+

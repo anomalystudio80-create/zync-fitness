@@ -10,18 +10,19 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "@/components/ui/ScaledText";
 
 import { Button } from "@/components/ui/Button";
+import { Segmented } from "@/components/ui/Segmented";
+import { InlineError } from "@/components/ui/StateViews";
 import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
 import { Screen } from "@/components/ui/Screen";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { TYPE } from "@/lib/fonts";
-import { GLASS, ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { t, useI18n } from "@/i18n";
 
 type Mode = "signIn" | "signUp";
@@ -90,7 +91,7 @@ export function AuthScreen() {
   };
 
   return (
-    <Screen glow="strong">
+    <Screen glow="subtle">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -100,6 +101,7 @@ export function AuthScreen() {
           keyboardShouldPersistTaps="handled"
           className="px-6"
         >
+          <Text style={styles.welcome}>{t("auth.welcome")}</Text>
           <View className="items-center">
             <View style={styles.markGlow}>
               <LinearGradient
@@ -136,7 +138,18 @@ export function AuthScreen() {
             </>
           ) : null}
 
-          <View className={appleAvailable ? "mt-6 gap-3" : "mt-10 gap-3"}>
+          <Segmented
+            accessibilityLabel={t("auth.welcome")}
+            style={{ marginTop: appleAvailable ? 22 : 32 }}
+            options={[
+              { value: "signIn", label: t("auth.signInTab") },
+              { value: "signUp", label: t("auth.signUpTab") },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+
+          <View style={styles.card}>
             <Field
               label={t("auth.email")}
               value={email}
@@ -156,7 +169,7 @@ export function AuthScreen() {
           </View>
 
           {error || appleError ? (
-            <Text style={styles.error}>{error ?? appleError}</Text>
+            <InlineError message={(error ?? appleError) as string} style={{ marginTop: 14 }} />
           ) : null}
 
           <Button
@@ -248,10 +261,10 @@ function Field({ label, ...input }: FieldProps) {
     <View
       style={[
         styles.field,
-        { borderColor: focused ? GLASS.orangeBorder : GLASS.border },
+        { borderColor: focused ? UI.orangeLine : "transparent", backgroundColor: focused ? UI.orangeTint : "transparent" },
       ]}
     >
-      <Label style={{ fontSize: 11, letterSpacing: 1.4 }}>{label}</Label>
+      <Label style={{ fontSize: 12, letterSpacing: 0.4, color: UI.muted }}>{label}</Label>
       <TextInput
         {...input}
         onFocus={() => setFocused(true)}
@@ -289,11 +302,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.35)",
   },
+  welcome: { ...TYPE.satoshi, alignSelf: "center", marginBottom: 18, fontSize: 14, color: ZYNC.ghost },
   wordmark: {
-    marginTop: 24,
-    fontSize: 38,
-    letterSpacing: 1,
-    textTransform: "uppercase",
+    marginTop: 22,
+    fontSize: 44,
+    lineHeight: 48,
+    letterSpacing: -1.2,
   },
   tagline: {
     marginTop: 10,
@@ -302,19 +316,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: ZYNC.ghost,
-  },
-  error: {
-    ...TYPE.satoshi,
-    marginTop: 16,
-    overflow: "hidden",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,69,58,0.35)",
-    backgroundColor: "rgba(255,69,58,0.12)",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: ZYNC.ember,
   },
   switch: {
     fontSize: 14,
@@ -330,13 +331,23 @@ const styles = StyleSheet.create({
   },
   legalLink: {
     ...TYPE.satoshiBold,
-    color: ZYNC.ink,
+    color: UI.peach,
     textDecorationLine: "underline",
   },
   rule: {
     height: StyleSheet.hairlineWidth,
     flex: 1,
-    backgroundColor: GLASS.borderStrong,
+    backgroundColor: UI.glassBorder,
+  },
+  card: {
+    marginTop: 16,
+    gap: 4,
+    borderRadius: UI.radius.card,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
   },
   mockNote: {
     marginTop: 20,
@@ -346,11 +357,10 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
   },
   field: {
-    borderRadius: 22,
+    borderRadius: UI.radius.row,
     borderWidth: 1,
-    backgroundColor: GLASS.surface,
-    paddingHorizontal: 20,
-    paddingVertical: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   input: {
     ...TYPE.satoshi,

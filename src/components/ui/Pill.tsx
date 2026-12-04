@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { TYPE } from "@/lib/fonts";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 
 type Tone = "orange" | "steel" | "ghost" | "solid";
 
@@ -17,10 +18,12 @@ type PillProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+const GLASS_ORANGE = { bg: "rgba(255,92,0,0.12)", border: "rgba(255,92,0,0.45)" };
+
 const TONES: Record<Tone, { bg: string; border: string; fg: string }> = {
-  orange: { bg: "rgba(255,92,0,0.12)", border: "rgba(255,92,0,0.38)", fg: ZYNC.orange },
+  orange: { bg: GLASS_ORANGE.bg, border: GLASS_ORANGE.border, fg: ZYNC.orange },
   steel: { bg: "rgba(10,132,255,0.14)", border: "rgba(10,132,255,0.35)", fg: ZYNC.steel },
-  ghost: { bg: "rgba(255,255,255,0.06)", border: "rgba(255,255,255,0.10)", fg: ZYNC.ghost },
+  ghost: { bg: UI.glassFill, border: UI.glassBorder, fg: ZYNC.ghost },
   solid: { bg: ZYNC.orange, border: ZYNC.orange, fg: ZYNC.ink },
 };
 

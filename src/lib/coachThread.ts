@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { t } from "@/i18n";
 import { formatHudDate, toDateString, today } from "@/lib/dates";
 import type { TrainerTurn } from "@/services/ai/types";
 import type { ChatMessage, ProposalState } from "@/types/chat";
@@ -88,7 +89,7 @@ export function newDayNotice(date: DateString = today()): ChatMessage {
   return {
     id: `day-${date}`,
     role: "assistant",
-    text: `New day — ${formatHudDate(date)}. Yesterday stays in this thread. Tell me how you feel and I'll programme today.`,
+    text: t("chat.newDay", { date: formatHudDate(date) }),
     createdAt: new Date().toISOString(),
   };
 }

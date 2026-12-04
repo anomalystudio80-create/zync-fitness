@@ -1,8 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LinearGradient } from "expo-linear-gradient";
+
+import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
+import { SHEET_KICKER, SHEET_TITLE, SheetChrome } from "@/components/ui/SheetChrome";
+import { ErrorState, Skeleton } from "@/components/ui/StateViews";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import {
   dayNumber,
@@ -14,7 +20,7 @@ import {
 import { TYPE } from "@/lib/fonts";
 import { indexByDate } from "@/lib/progress";
 import { describeStreak } from "@/lib/streaks";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { fetchWorkoutsInRange } from "@/services/database";
 import type { UserProfile, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
@@ -36,51 +42,71 @@ export function StreakSheet({
   const view = describeStreak(profile);
   const dates = useMemo(() => streakGrid(), []);
   const [workouts, setWorkouts] = useState<WorkoutWithExercises[]>([]);
+  const [gridState, setGridState] = useState<"loading" | "ready" | "error">("loading");
   const byDate = useMemo(() => indexByDate(workouts), [workouts]);
 
   useEffect(() => {
     if (!open || !userId) {
       setWorkouts([]);
+      setGridState("loading");
       return;
     }
     const from = dates[0]!;
     const to = dates[dates.length - 1]!;
-    void fetchWorkoutsInRange(userId, from, to).then(setWorkouts);
+    setGridState("loading");
+    let live = true;
+    void fetchWorkoutsInRange(userId, from, to).then(
+      (rows) => {
+        if (!live) return;
+        setWorkouts(rows);
+        setGridState("ready");
+      },
+      () => {
+        if (live) setGridState("error");
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [dates, open, userId]);
 
-  const tint =
-    view.status === "checked-in"
-      ? ZYNC.orange
-      : view.status === "due"
-        ? ZYNC.ember
-        : ZYNC.ghost;
-
   const sheet = (
-    <Pressable
-      accessibilityLabel={t("streak.dismiss")}
-      onPress={onClose}
-      style={styles.overlay}
-    >
-      <Pressable
-        onPress={(event) => event.stopPropagation()}
-        className="rounded-t-[32px] border-t border-orange/30 bg-surface px-5 pt-3"
-        style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
-      >
-        <View className="mb-4 items-center">
-          <View className="h-1.5 w-12 rounded-full bg-white/20" />
-        </View>
-
+    <SheetChrome dismissLabel={t("streak.dismiss")} onDismiss={onClose} bottomInset={insets.bottom}>
         <View className="flex-row items-center gap-3">
-          <View style={[styles.flame, { backgroundColor: `${tint}26` }]}>
-            <MaterialCommunityIcons name="fire" size={22} color={tint} />
+          <View style={styles.flameGlow}>
+            <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.flame}>
+              <MaterialCommunityIcons name="fire" size={26} color={ZYNC.ink} />
+            </LinearGradient>
           </View>
           <View className="min-w-0 flex-1">
-            <Label style={styles.kicker}>{t("streak.label")}</Label>
-            <Heading style={styles.title}>{view.count} day streak</Heading>
+            <Text style={styles.kicker}>{t("streak.label")}</Text>
+            <Heading style={styles.title} maxFontSizeMultiplier={1.2}>
+              {t("streak.dayStreak", { count: view.count })}
+            </Heading>
             <Body style={styles.hint}>{view.hint}</Body>
           </View>
         </View>
 
+        {gridState === "error" ? (
+          <ErrorState compact style={{ marginTop: 18 }} onRetry={() => {
+            if (!userId) return;
+            setGridState("loading");
+            void fetchWorkoutsInRange(userId, dates[0]!, dates[dates.length - 1]!).then(
+              (rows) => { setWorkouts(rows); setGridState("ready"); },
+              () => setGridState("error"),
+            );
+          }} />
+        ) : gridState === "loading" ? (
+          <View style={{ marginTop: 18, gap: 10 }}>
+            <View className="flex-row justify-between">
+              {WEEKDAYS.map((letter, index) => (
+                <Skeleton key={`${letter}-${index}`} height={12} width={28} radius={6} />
+              ))}
+            </View>
+            <Skeleton height={160} radius={16} />
+          </View>
+        ) : (
+        <View>
         <View className="mt-5 flex-row">
           {WEEKDAYS.map((letter, index) => (
             <View key={`${letter}-${index}`} style={styles.cell}>
@@ -134,8 +160,9 @@ export function StreakSheet({
           <LegendSwatch color={ZYNC.steel} label={t("streak.rest")} />
           <LegendSwatch color={ZYNC.orange} label={t("tabs.today")} />
         </View>
-      </Pressable>
-    </Pressable>
+        </View>
+        )}
+    </SheetChrome>
   );
 
   if (Platform.OS === "web") {
@@ -181,72 +208,34 @@ function WebPortal({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(6,7,12,0.72)",
-    ...(Platform.OS === "web"
-      ? {
-          position: "fixed" as const,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 1000,
-        }
-      : null),
+  flameGlow: {
+    borderRadius: 22,
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.5,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
   },
   flame: {
-    height: 44,
-    width: 44,
+    height: 52,
+    width: 52,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 22,
   },
-  kicker: {
-    fontSize: 10,
-    letterSpacing: 1.4,
-  },
-  title: {
-    marginTop: 2,
-    fontSize: 22,
-  },
-  hint: {
-    marginTop: 2,
-    fontSize: 12,
-    color: ZYNC.ghost,
-  },
-  cell: {
-    width: "14.2857%",
-    alignItems: "center",
-    paddingVertical: 4,
-  },
-  dow: {
-    fontSize: 9,
-    letterSpacing: 1,
-  },
+  kicker: SHEET_KICKER,
+  title: { ...SHEET_TITLE, marginTop: 2 },
+  hint: { marginTop: 4, fontSize: 13, lineHeight: 18, color: ZYNC.ghost },
+  cell: { width: "14.2857%", alignItems: "center", paddingVertical: 5 },
+  dow: { fontSize: 10, letterSpacing: 0.6, color: UI.muted },
   dayHit: {
-    height: 32,
-    width: 32,
+    height: 36,
+    width: 36,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 999,
   },
-  dayToday: {
-    borderWidth: 1,
-    borderColor: ZYNC.orange,
-  },
-  dayNumber: {
-    ...TYPE.satoshiBold,
-    fontSize: 11,
-    color: ZYNC.ink,
-  },
-  dayMuted: {
-    color: ZYNC.ghost,
-    opacity: 0.45,
-  },
-  legend: {
-    fontSize: 10,
-    letterSpacing: 1,
-  },
+  dayToday: { borderWidth: 1.5, borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
+  dayNumber: { ...TYPE.satoshiBold, fontSize: 12, color: ZYNC.ink },
+  dayMuted: { color: UI.muted, opacity: 0.7 },
+  legend: { fontSize: 11, letterSpacing: 0.4, color: ZYNC.ghost },
 });

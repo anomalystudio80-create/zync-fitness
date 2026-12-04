@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 
 export const ONBOARD = ZYNC;
 
@@ -78,10 +78,10 @@ function glowStyle(color: string) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "rgba(28,30,38,0.88)",
+    backgroundColor: ZYNC.surface,
     borderColor: "rgba(255,255,255,0.08)",
     borderWidth: 1,
-    borderRadius: 22,
+    borderRadius: UI.radius.card,
     paddingHorizontal: 16,
     paddingVertical: 14,
   },

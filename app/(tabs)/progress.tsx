@@ -2,9 +2,14 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "expo-router";
 import { type ComponentProps, useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { MonthCalendar, statusMark } from "@/components/progress/MonthCalendar";
+import { WeekCard } from "@/components/today/TodayHero";
+import { ModuleSlot, SectionStack } from "@/components/ui/ModuleSlot";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/StateViews";
+import { summarizeWeek } from "@/lib/weekProgress";
 import { Screen } from "@/components/ui/Screen";
 import { GlowCard } from "@/components/ui/GlowCard";
 import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
@@ -15,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
+  formatShortDate,
   dayNumber,
   formatSessionDate,
   isPlanableDate,
@@ -37,7 +43,7 @@ import {
   retargetProtocolDraft,
 } from "@/lib/protocolSession";
 import { describeStreak } from "@/lib/streaks";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import type { ProtocolDay, TrainingProtocol } from "@/services/aiCoach";
 import { createWorkout, fetchWorkoutsInRange } from "@/services/database";
 import type { DateString, WorkoutWithExercises } from "@/types/database";
@@ -56,6 +62,7 @@ export default function ProgressScreen() {
   const [weekWorkouts, setWeekWorkouts] = useState<WorkoutWithExercises[]>([]);
   const [monthWorkouts, setMonthWorkouts] = useState<WorkoutWithExercises[]>([]);
   const [planning, setPlanning] = useState(false);
+  const [historyState, setHistoryState] = useState<"loading" | "ready" | "error">("loading");
 
   const loadHistory = useCallback(async () => {
     if (!session) {
@@ -73,11 +80,18 @@ export default function ProgressScreen() {
     setMonthWorkouts(monthRows);
   }, [cursor, session]);
 
+  const reloadHistory = useCallback(() => {
+    void loadHistory().then(
+      () => setHistoryState("ready"),
+      () => setHistoryState((current) => (current === "ready" ? "ready" : "error")),
+    );
+  }, [loadHistory]);
+
   useFocusEffect(
     useCallback(() => {
       void refreshBoard();
-      void loadHistory();
-    }, [loadHistory, refreshBoard]),
+      reloadHistory();
+    }, [refreshBoard, reloadHistory]),
   );
 
   const weekDates = useMemo(() => recentDates(CALENDAR_DAYS), []);
@@ -116,6 +130,19 @@ export default function ProgressScreen() {
     });
   }, [protocol, weekWorkouts]);
 
+  // Same weekly ring as Today (Monday week, sessions / split length).
+  const weekSummary = useMemo(
+    () =>
+      summarizeWeek({
+        history: weekWorkouts,
+        todaySession: null,
+        today: today(),
+        weeklyTarget: protocol?.split.length,
+        weightKg: profile?.weight_kg ?? null,
+      }),
+    [profile?.weight_kg, protocol?.split.length, weekWorkouts],
+  );
+
   const sessionList = expanded
     ? selected
       ? selectedWorkout
@@ -152,8 +179,26 @@ export default function ProgressScreen() {
       >
         <View className="px-5 pt-1">
           <PageHeader kicker={t("tabs.progress")} title={t("progress.history")} />
+        </View>
 
-          <View className="mt-4 flex-row gap-2">
+        <SectionStack style={{ marginTop: 16 }}>
+          {historyState === "error" ? (
+            <ErrorState compact body={t("states.historyError")} onRetry={reloadHistory} />
+          ) : null}
+
+          {historyState === "loading" ? (
+            <View style={styles.skeletonCard}>
+              <Skeleton height={118} width={118} radius={59} />
+              <View style={{ flex: 1, gap: 10 }}>
+                <Skeleton height={14} width="70%" />
+                <Skeleton height={14} width="45%" />
+              </View>
+            </View>
+          ) : (
+            <WeekCard summary={weekSummary} celebrate={false} style={{ marginTop: 0 }} />
+          )}
+
+          <View className="flex-row gap-2.5">
             <StatChip
               label={t("streak.label")}
               value={`${streak.count}`}
@@ -165,7 +210,7 @@ export default function ProgressScreen() {
               label={t("progress.trained")}
               value={`${trainingDays}`}
               hint={expanded ? t("progress.thisMonth") : t("progress.thisWeek")}
-              tint={ZYNC.ember}
+              tint={UI.amber}
               icon="dumbbell"
             />
             <StatChip
@@ -176,40 +221,55 @@ export default function ProgressScreen() {
               icon="spa-outline"
             />
           </View>
-        </View>
 
-        <View className="mt-4 px-5">
-          <GlowCard accent="orange">
-            <Label style={styles.section}>{t("recap.thisWeek")}</Label>
-            <Heading style={{ marginTop: 8, fontSize: 20, lineHeight: 25 }}>
+          <View style={styles.recap}>
+            <View className="flex-row items-center justify-between gap-2">
+              <Text style={styles.kicker}>{t("recap.thisWeek")}</Text>
+              <View style={styles.boundsPill}>
+                <Text style={styles.boundsLabel} numberOfLines={1}>
+                  {t("recap.weekBounds", { from: formatShortDate(weekRecap.from), to: formatShortDate(weekRecap.to) })}
+                </Text>
+              </View>
+            </View>
+            <Heading style={styles.recapTitle}>
               {t("recap.weekCounts", {
                 sessions: weekRecap.completedSessions,
                 training: weekRecap.trainingSessions,
                 rest: weekRecap.restSessions,
               })}
             </Heading>
-            <Body style={{ marginTop: 4, fontSize: 12, color: ZYNC.ghost }}>
-              {t("recap.weekBounds", { from: weekRecap.from, to: weekRecap.to })}
-            </Body>
-            {weekRecap.strength.map((change) => (
-              <Body key={change.name} style={{ marginTop: 6, fontSize: 13 }}>
-                {t("recap.strengthLine", {
-                  name: change.name,
-                  previous: change.previous,
-                  current: change.current,
-                })}
-              </Body>
-            ))}
+            {weekRecap.strength.length > 0 ? (
+              <View style={{ marginTop: 10, gap: 8 }}>
+                {weekRecap.strength.map((change) => (
+                  <View key={change.name} style={styles.strengthRow}>
+                    <MaterialCommunityIcons name="trending-up" size={16} color={UI.amber} />
+                    <Body style={{ flex: 1, fontSize: 13, color: UI.softInk }}>
+                      {t("recap.strengthLine", {
+                        name: change.name,
+                        previous: change.previous,
+                        current: change.current,
+                      })}
+                    </Body>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             {weekRecap.notes.map((note) => (
-              <Body key={note} style={{ marginTop: 6, fontSize: 12, color: ZYNC.ghost }}>
+              <Body key={note} style={{ marginTop: 8, fontSize: 13, lineHeight: 18, color: ZYNC.ghost }}>
                 {t(note)}
               </Body>
             ))}
-            <Body style={{ marginTop: 8, fontSize: 13, color: ZYNC.orange }}>
-              {t(weekRecap.nextStepKey, weekRecap.nextStepParams)}
-            </Body>
-          </GlowCard>
-        </View>
+            <View style={styles.nextStep}>
+              <MaterialCommunityIcons name="arrow-right-circle" size={18} color={ZYNC.orange} />
+              <Body style={{ flex: 1, fontSize: 13, lineHeight: 18, color: UI.peach }}>
+                {t(weekRecap.nextStepKey, weekRecap.nextStepParams)}
+              </Body>
+            </View>
+          </View>
+
+          {/* Reserved: future analytics dashboards mount here, not inside the cards above. */}
+          <ModuleSlot id="progress.belowSummary" />
+        </SectionStack>
 
         <View className="mt-4 px-5">
           <GlowCard>
@@ -278,7 +338,13 @@ export default function ProgressScreen() {
           <GlowCard>
             <Label style={styles.section}>{t("progress.volumeByMuscle")}</Label>
             {volume.length === 0 ? (
-              <Body style={styles.empty}>{t("progress.volumeEmpty")}</Body>
+              <EmptyState
+                variant="plain"
+                compact
+                icon="arm-flex-outline"
+                title={t("progress.volumeByMuscle")}
+                body={t("progress.volumeEmpty")}
+              />
             ) : (
               <View className="mt-3 gap-2.5">
                 {volume.map((entry) => (
@@ -311,21 +377,11 @@ export default function ProgressScreen() {
               />
             </View>
           ) : sessionList.length === 0 ? (
-            <GlowCard contentStyle={{ alignItems: "center", paddingHorizontal: 24, paddingVertical: 28 }}>
-              <MaterialCommunityIcons
-                name="calendar-blank-outline"
-                size={22}
-                color={ZYNC.ghost}
-              />
-              <Heading style={styles.emptyTitle}>
-                {expanded && selected ? t("progress.noCheckIn") : t("progress.noSessions")}
-              </Heading>
-              <Body style={styles.empty}>
-                {expanded && selected
-                  ? t("progress.nothingLogged")
-                  : t("progress.checkInCoach")}
-              </Body>
-            </GlowCard>
+            <EmptyState
+              icon="calendar-blank-outline"
+              title={expanded && selected ? t("progress.noCheckIn") : t("progress.noSessions")}
+              body={expanded && selected ? t("progress.nothingLogged") : t("progress.checkInCoach")}
+            />
           ) : (
             <View className="gap-2">
               {sessionList.map((workout) => (
@@ -333,6 +389,9 @@ export default function ProgressScreen() {
               ))}
             </View>
           )}
+        </View>
+        <View className="mt-4">
+          <ModuleSlot id="progress.bottom" />
         </View>
       </ScrollView>
     </Screen>
@@ -378,10 +437,11 @@ function PlanSessionCard({
                   accessibilityState={{ disabled: planning, selected: active }}
                   disabled={planning}
                   onPress={() => onPlan(day)}
-                  className="flex-row items-center gap-2.5 rounded-2xl border px-3 py-2.5 active:opacity-80"
+                  className="flex-row items-center gap-2.5 border px-3 py-3 active:opacity-80"
                   style={{
-                    borderColor: active ? "rgba(255,92,0,0.55)" : ZYNC.line,
-                    backgroundColor: ZYNC.obsidian,
+                    borderRadius: UI.radius.row,
+                    borderColor: active ? UI.orangeLine : UI.cardBorder,
+                    backgroundColor: active ? UI.orangeTint : UI.sunken,
                     opacity: planning ? 0.45 : 1,
                   }}
                 >
@@ -440,14 +500,12 @@ function StatChip({
   icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
 }) {
   return (
-    <GlowCard style={{ flex: 1 }} contentStyle={styles.stat}>
-      <View className="flex-row items-center justify-between">
-        <Label numberOfLines={1} style={styles.statLabel}>{label}</Label>
-        <IconTile icon={icon} tint={tint} size={24} />
-      </View>
-      <Heading style={styles.statValue}>{value}</Heading>
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}. ${hint}`}>
+      <IconTile icon={icon} tint={tint} size={30} />
+      <Heading style={styles.statValue} maxFontSizeMultiplier={1.2}>{value}</Heading>
+      <Text numberOfLines={1} style={styles.statLabel}>{label}</Text>
       <Text numberOfLines={1} style={[styles.statHint, { color: tint }]}>{hint}</Text>
-    </GlowCard>
+    </View>
   );
 }
 
@@ -590,23 +648,58 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   stat: {
+    flex: 1,
+    borderRadius: UI.radius.card,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  statLabel: { ...TYPE.satoshiBold, marginTop: 2, fontSize: 12, color: UI.softInk },
+  statValue: { marginTop: 12, fontSize: 30, lineHeight: 34, letterSpacing: -0.6 },
+  statHint: { ...TYPE.satoshi, marginTop: 2, fontSize: 11 },
+  skeletonCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 18,
+    borderRadius: UI.radius.card,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    padding: 18,
+  },
+  recap: {
+    borderRadius: UI.radius.card,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    padding: 18,
+  },
+  kicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: ZYNC.ghost },
+  boundsPill: {
+    flexShrink: 1,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: UI.glassBorder,
+    backgroundColor: UI.glassFill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  boundsLabel: { ...TYPE.satoshi, fontSize: 11, color: ZYNC.ghost },
+  recapTitle: { marginTop: 10, fontSize: 22, lineHeight: 27, letterSpacing: -0.4 },
+  strengthRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  nextStep: {
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: UI.radius.row,
+    borderWidth: 1,
+    borderColor: UI.orangeLine,
+    backgroundColor: UI.orangeTint,
     paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  statLabel: {
-    fontSize: 10,
-    letterSpacing: 1,
-  },
-  statValue: {
-    marginTop: 6,
-    fontSize: 26,
-    lineHeight: 30,
-  },
-  statHint: {
-    ...TYPE.satoshi,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
+    paddingVertical: 10,
   },
   dayLetter: {
     fontSize: 9,
@@ -626,7 +719,7 @@ const styles = StyleSheet.create({
     height: 8,
     overflow: "hidden",
     borderRadius: 999,
-    backgroundColor: ZYNC.line,
+    backgroundColor: "#262833",
   },
   fill: {
     height: "100%",

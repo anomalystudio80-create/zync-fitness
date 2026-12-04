@@ -1,4 +1,5 @@
-import { Text, type TextProps } from "react-native";
+import { type TextProps } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";

@@ -1,6 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { GlowCard } from "@/components/ui/GlowCard";
+import { InlineError, Skeleton } from "@/components/ui/StateViews";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { IconTile } from "@/components/ui/IconRow";
 import { Pill } from "@/components/ui/Pill";
@@ -76,9 +79,14 @@ export function TodayPrimaryCard({
 
       {error ? (
         <View style={styles.errorBox}>
-          <Body style={styles.error}>{error}</Body>
+          <InlineError message={error} />
           {onRetry ? (
-            <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onRetry}
+              style={({ pressed }) => [styles.retry, pressed && { opacity: 0.7 }]}
+            >
+              <MaterialCommunityIcons name="refresh" size={14} color={ZYNC.ink} />
               <Text style={styles.retryLabel}>{t("common.tryAgain")}</Text>
             </Pressable>
           ) : null}
@@ -86,7 +94,11 @@ export function TodayPrimaryCard({
       ) : null}
 
       {loading && !session ? (
-        <Body style={styles.hint}>{t("today.building")}</Body>
+        <View style={{ marginTop: 10, gap: 8 }} accessibilityLiveRegion="polite">
+          <Body style={styles.hint}>{t("today.building")}</Body>
+          <Skeleton height={12} width="80%" />
+          <Skeleton height={12} width="55%" />
+        </View>
       ) : null}
 
       {loggedToday && recap ? (
@@ -270,10 +282,14 @@ const styles = StyleSheet.create({
     color: ZYNC.ember,
   },
   retry: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     alignSelf: "flex-start",
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: ZYNC.line,
+    borderColor: "rgba(255,255,255,0.12)",
+    backgroundColor: "rgba(255,255,255,0.07)",
     paddingHorizontal: 12,
     paddingVertical: 6,
   },

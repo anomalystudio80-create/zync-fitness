@@ -45,6 +45,14 @@ export function formatSessionDate(value: DateString): string {
   });
 }
 
+/** Compact day + month, e.g. "29 nov" / "Nov 29". */
+export function formatShortDate(value: DateString): string {
+  return parseDateString(value).toLocaleDateString(dateLocale(), {
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export function weekdayLetter(value: DateString): string {
   return parseDateString(value).toLocaleDateString(dateLocale(), {
     weekday: "narrow",

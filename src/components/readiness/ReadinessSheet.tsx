@@ -1,13 +1,17 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GradientButton } from "@/components/ui/GradientButton";
+import { ProgressRing } from "@/components/ui/ProgressRing";
+import { Segmented } from "@/components/ui/Segmented";
+import { SHEET_KICKER, SHEET_TITLE, SheetChrome } from "@/components/ui/SheetChrome";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import type { ReadinessBandItem, ReadinessView } from "@/lib/readiness";
 import { SLEEP_NIGHTS, type SleepNight } from "@/lib/sleepCheck";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import type { ProtocolDay } from "@/services/aiCoach";
 import { t } from "@/i18n";
 
@@ -48,51 +52,27 @@ export function ReadinessSheet({
     view.sleep === "rough" && pending && !started && !loggedToday && Boolean(onEase);
 
   const sheet = (
-    <Pressable
-      accessibilityLabel={t("readiness.dismiss")}
-      onPress={onClose}
-      style={styles.overlay}
-    >
-      <Pressable
-        onPress={(event) => event.stopPropagation()}
-        className="rounded-t-[32px] border-t border-orange/30 bg-surface px-5 pt-3"
-        style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
-      >
-        <View className="mb-4 items-center">
-          <View className="h-1.5 w-12 rounded-full bg-white/20" />
-        </View>
-
-        <Label style={styles.kicker}>{t("readiness.label")}</Label>
+    <SheetChrome dismissLabel={t("readiness.dismiss")} onDismiss={onClose} bottomInset={insets.bottom}>
+        <Text style={styles.kicker}>{t("readiness.label")}</Text>
         <Heading style={styles.headline}>{view.headline}</Heading>
 
         {view.score !== null ? (
-          <View className="mt-4">
-            <Text style={styles.score}>{view.score}</Text>
-            <Body style={styles.caption}>
-              {t("readiness.caption")}
-            </Body>
+          <View style={styles.scoreRow}>
+            <ProgressRing size={108} stroke={10} progress={Math.max(0, Math.min(1, view.score / 100))} glow={view.score >= 80}>
+              <Text style={styles.score} maxFontSizeMultiplier={1.2}>{view.score}</Text>
+            </ProgressRing>
+            <Body style={styles.caption}>{t("readiness.caption")}</Body>
           </View>
         ) : null}
 
-        <Label style={[styles.kicker, { marginTop: 18 }]}>{t("readiness.sleep")}</Label>
-        <View style={styles.sleepRow}>
-          {SLEEP_NIGHTS.map((night) => {
-            const selected = view.sleep === night;
-            return (
-              <Pressable
-                key={night}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => onSleep(night)}
-                style={[styles.sleepChip, selected && styles.sleepChipOn]}
-              >
-                <Text style={[styles.sleepLabel, selected && styles.sleepLabelOn]}>
-                  {sleepLabel(night)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Text style={[styles.kicker, { marginTop: 18 }]}>{t("readiness.sleep")}</Text>
+        <Segmented
+          accessibilityLabel={t("readiness.sleep")}
+          style={{ marginTop: 8 }}
+          options={SLEEP_NIGHTS.map((night) => ({ value: night, label: sleepLabel(night) }))}
+          value={view.sleep ?? "ok"}
+          onChange={onSleep}
+        />
 
         <View className="mt-5 gap-3">
           <Band title={t("readiness.load")} tint={ZYNC.steel} items={view.load} empty={t("readiness.loadEmpty")} />
@@ -173,8 +153,7 @@ export function ReadinessSheet({
             style={{ marginTop: 12 }}
           />
         ) : null}
-      </Pressable>
-    </Pressable>
+    </SheetChrome>
   );
 
   if (Platform.OS === "web") {
@@ -215,7 +194,7 @@ function Band({
   withEta?: boolean;
 }) {
   return (
-    <View>
+    <View style={styles.bandCard}>
       <View className="flex-row items-center gap-2">
         <View style={[styles.dot, { backgroundColor: tint }]} />
         <Label style={styles.band}>{title}</Label>
@@ -249,92 +228,22 @@ function WebPortal({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(6,7,12,0.72)",
-    ...(Platform.OS === "web"
-      ? {
-          position: "fixed" as const,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 1000,
-        }
-      : null),
-  },
-  kicker: {
-    fontSize: 10,
-    letterSpacing: 1.4,
-  },
-  headline: {
-    marginTop: 4,
-    fontSize: 22,
-  },
-  score: {
-    ...TYPE.clash,
-    fontSize: 40,
-    lineHeight: 44,
-    color: ZYNC.ink,
-  },
-  caption: {
-    marginTop: 4,
-    fontSize: 12,
-    lineHeight: 17,
-    color: ZYNC.ghost,
-  },
-  sleepRow: {
-    marginTop: 8,
-    flexDirection: "row",
-    gap: 8,
-  },
-  sleepChip: {
-    flex: 1,
-    alignItems: "center",
-    borderRadius: 999,
+  kicker: SHEET_KICKER,
+  headline: SHEET_TITLE,
+  scoreRow: { marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 },
+  score: { ...TYPE.clash, fontSize: 28, lineHeight: 32, color: ZYNC.ink, letterSpacing: -0.6 },
+  caption: { flex: 1, fontSize: 13, lineHeight: 18, color: ZYNC.ghost },
+  band: { fontSize: 11, letterSpacing: 1.2 },
+  bandCard: {
+    borderRadius: UI.radius.row,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.88)",
-    paddingVertical: 8,
+    borderColor: UI.cardBorder,
+    backgroundColor: UI.sunken,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  sleepChipOn: {
-    borderColor: ZYNC.orange,
-    backgroundColor: "rgba(255,92,0,0.18)",
-  },
-  sleepLabel: {
-    ...TYPE.satoshiBold,
-    fontSize: 12,
-    color: ZYNC.ghost,
-  },
-  sleepLabelOn: {
-    color: ZYNC.ink,
-  },
-  band: {
-    fontSize: 10,
-    letterSpacing: 1.2,
-  },
-  dot: {
-    height: 6,
-    width: 6,
-    borderRadius: 3,
-  },
-  row: {
-    marginTop: 4,
-    marginLeft: 14,
-    fontSize: 13,
-    color: ZYNC.ink,
-  },
-  empty: {
-    marginTop: 4,
-    marginLeft: 14,
-    fontSize: 12,
-    color: ZYNC.ghost,
-  },
-  protocol: {
-    marginTop: 16,
-    fontSize: 12,
-    lineHeight: 17,
-    color: ZYNC.ghost,
-  },
+  dot: { height: 8, width: 8, borderRadius: 4 },
+  row: { marginTop: 6, marginLeft: 16, fontSize: 14, color: ZYNC.ink },
+  empty: { marginTop: 6, marginLeft: 16, fontSize: 13, color: ZYNC.ghost },
+  protocol: { marginTop: 16, fontSize: 13, lineHeight: 18, color: ZYNC.ghost },
 });

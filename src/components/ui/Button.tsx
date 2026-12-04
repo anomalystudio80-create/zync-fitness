@@ -1,7 +1,8 @@
 import { GradientButton } from "@/components/ui/GradientButton";
 import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
 

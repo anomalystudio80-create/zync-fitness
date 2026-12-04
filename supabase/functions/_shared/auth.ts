@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "jsr:@supabase/supabase-js@2";
-import { corsHeaders } from "./cors.ts";
+import { COACH_UNAVAILABLE } from "./cors.ts";
 import {
   SETUP_UNAVAILABLE_MESSAGE,
   classifyBackendError,
@@ -11,11 +11,13 @@ import {
   planEnforcedWrite,
   planPremiumGate,
   premiumEnforcementEnabled,
+  isPremiumNow,
   type AiAction,
   type AiStateSnapshot,
   type EntitlementSnapshot,
   type PremiumLookup,
 } from "./entitlement.ts";
+import { type ScanDenial, freeScanGranted, scanDenialMessage, scanReleaseRpc } from "./mealScan.ts";
 
 const DAILY_AI_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? "60");
 
@@ -24,7 +26,8 @@ export type AuthedRequest = { user: User; admin: SupabaseClient };
 function deny(error: string, status: number): Response {
   return new Response(JSON.stringify({ error }), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    // CORS headers are added by serveWithCors() in each function's entry point.
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -35,7 +38,12 @@ export async function requireUser(req: Request): Promise<AuthedRequest | Respons
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) return deny("Server misconfigured", 500);
+  if (!url || !serviceKey) {
+    console.error("[auth] SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing");
+    return deny(COACH_UNAVAILABLE, 503);
+  }
+  // A real Supabase JWT is ~1 KB. Refuse absurd tokens before a network call.
+  if (token.length > 4096) return deny("Sign in required", 401);
 
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -65,12 +73,89 @@ export async function enforceAiQuota(
   const { data, error } = await admin.rpc("bump_ai_usage", { p_user_id: userId });
   if (error) {
     console.error("ai quota check failed", error.message);
-    return deny("Coach is unavailable right now. Try again soon.", 503);
+    return deny(COACH_UNAVAILABLE, 503);
   }
   if (typeof data === "number" && data > DAILY_AI_LIMIT) {
     return deny("Daily coach limit reached. Try again tomorrow.", 429);
   }
   return null;
+}
+
+export type MealScanGrant = { premium: boolean; remaining: number; free?: boolean };
+
+/**
+ * Meal-photo access, always enforced (independent of PREMIUM_ENFORCEMENT):
+ * Premium, 3 scans per UTC day. Non-Premium users get ONE lifetime scan
+ * (grantFreeScan); after that, 402 before anything else is counted.
+ * Premium comes only from premium_entitlements (webhook-written), never from
+ * the client. The scan also counts toward the shared daily AI cap.
+ * Any setup or read failure is 503 and never grants a scan.
+ */
+export async function enforceMealScanQuota(
+  admin: SupabaseClient,
+  userId: string,
+): Promise<MealScanGrant | Response> {
+  const entitlement = await loadEntitlement(admin, userId);
+  if (entitlement.status !== "ok" && entitlement.status !== "empty") {
+    return deny(SETUP_UNAVAILABLE_MESSAGE, 503);
+  }
+  const premium = entitlement.status === "ok" && isPremiumNow(entitlement.value, Date.now());
+  if (!premium) return await grantFreeScan(admin, userId);
+
+  const { data: calls, error: usageError } = await admin.rpc("bump_ai_usage", { p_user_id: userId });
+  if (usageError) {
+    console.error("ai quota check failed", usageError.message);
+    return deny(COACH_UNAVAILABLE, 503);
+  }
+  if (typeof calls === "number" && calls > DAILY_AI_LIMIT) {
+    return deny("Daily coach limit reached. Try again tomorrow.", 429);
+  }
+
+  const { data, error } = await admin.rpc("consume_meal_scan", { p_user_id: userId });
+  const write = planEnforcedWrite({ errorMessage: error?.message, data });
+  if (write.outcome === "unavailable") {
+    console.error("meal scan consume failed", error?.message ?? write.cause);
+    return deny(write.error, write.status);
+  }
+  if (write.outcome === "exhausted") return scanDenied("scan-daily-limit", 429);
+  return { premium: true, remaining: typeof write.data === "number" ? write.data : 0 };
+}
+
+/**
+ * The one free scan for a non-Premium user. consume_free_meal_scan() inserts
+ * a per-user row under its primary key, so concurrent requests can't both
+ * take it. It's given back if the daily AI cap refuses the call here, or if
+ * the model call fails later (releaseMealScan with free = true).
+ */
+async function grantFreeScan(admin: SupabaseClient, userId: string): Promise<MealScanGrant | Response> {
+  const { data, error } = await admin.rpc("consume_free_meal_scan", { p_user_id: userId });
+  if (error) console.error("free meal scan consume failed", error.message);
+  if (!freeScanGranted({ errorMessage: error?.message, data })) return scanDenied("premium-required", 402);
+
+  const { data: calls, error: usageError } = await admin.rpc("bump_ai_usage", { p_user_id: userId });
+  if (usageError) {
+    console.error("ai quota check failed", usageError.message);
+    await releaseMealScan(admin, userId, true);
+    return deny(COACH_UNAVAILABLE, 503);
+  }
+  if (typeof calls === "number" && calls > DAILY_AI_LIMIT) {
+    await releaseMealScan(admin, userId, true);
+    return deny("Daily coach limit reached. Try again tomorrow.", 429);
+  }
+  return { premium: false, remaining: 0, free: true };
+}
+
+function scanDenied(reason: ScanDenial, status: 402 | 429): Response {
+  return new Response(JSON.stringify({ error: scanDenialMessage(reason), code: reason }), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/** Best effort: give the scan back when the model call failed after counting it. */
+export async function releaseMealScan(admin: SupabaseClient, userId: string, free = false): Promise<void> {
+  const { error } = await admin.rpc(scanReleaseRpc(free), { p_user_id: userId });
+  if (error) console.error("meal scan release failed", error.message);
 }
 
 /**

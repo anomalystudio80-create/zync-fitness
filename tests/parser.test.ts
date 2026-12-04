@@ -152,6 +152,7 @@ test("daily totals never treat unknown or kcal-only macros as a complete known z
   assert.equal(known.protein, 31);
   assert.equal(known.caloriesComplete, true);
   assert.equal(known.macrosComplete, true);
+  assert.equal(known.incompleteCount, 0);
 
   const mixed = sumFuelDay([
     entry({ name: "Chicken breast", calories: 165, protein_g: 31, source: "text" }),
@@ -167,6 +168,7 @@ test("daily totals never treat unknown or kcal-only macros as a complete known z
   assert.equal(mixed.calories, 565);
   assert.equal(mixed.protein, 31);
   assert.equal(mixed.macrosComplete, false);
+  assert.equal(mixed.incompleteCount, 1);
   assert.equal(
     isKcalOnlyEntry(
       entry({
@@ -177,4 +179,31 @@ test("daily totals never treat unknown or kcal-only macros as a complete known z
     ),
     true,
   );
+});
+
+test("one food without catalog data does not wipe the day's known macro totals", () => {
+  const day = [
+    entry({ name: "Chicken breast", calories: 330, protein_g: 62, carbs_g: 0, fat_g: 7, source: "text" }),
+    entry({ name: "Rice", calories: 410, protein_g: 8, carbs_g: 90, fat_g: 1, source: "text" }),
+    entry({ name: "Avocado", calories: 240, protein_g: 3, carbs_g: 13, fat_g: 22, source: "text" }),
+  ];
+  const before = sumFuelDay(day);
+  // "Morcilla": not in the catalog, the athlete typed 200 kcal; macros stay unknown.
+  const withMorcilla = sumFuelDay([
+    ...day,
+    entry({ name: "Morcilla", calories: 200, protein_g: 0, carbs_g: 0, fat_g: 0, source: "manual" }),
+  ]);
+  assert.equal(withMorcilla.calories, before.calories + 200);
+  assert.equal(withMorcilla.protein, before.protein);
+  assert.equal(withMorcilla.carbs, before.carbs);
+  assert.equal(withMorcilla.fat, before.fat);
+  assert.equal(withMorcilla.protein, 73);
+  assert.equal(withMorcilla.carbs, 103);
+  assert.equal(withMorcilla.fat, 30);
+  assert.equal(withMorcilla.macrosComplete, false);
+  assert.equal(withMorcilla.incompleteCount, 1);
+  // Unknown kcal are never invented: a kcal-less food cannot even be persisted.
+  const [unknown] = parseMealText("açaí bowl deluxe");
+  assert.equal(unknown?.calories, null);
+  assert.equal(persistableMacros(unknown!), null);
 });

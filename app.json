@@ -3,7 +3,7 @@
     "name": "Zync",
     "slug": "zync-fitness",
     "scheme": "zync",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -22,9 +22,12 @@
         "CFBundleLocalizations": [
           "en",
           "es"
-        ]
+        ],
+        "CFBundleAllowMixedLocalizations": true,
+        "NSCameraUsageDescription": "Zync uses the camera so you can photograph a meal and get an approximate calorie and macro estimate.",
+        "NSPhotoLibraryUsageDescription": "Zync uses your photos so you can pick a picture of a meal and get an approximate calorie and macro estimate."
       },
-      "buildNumber": "7",
+      "buildNumber": "13",
       "usesAppleSignIn": true
     },
     "android": {
@@ -68,7 +71,9 @@
         }
       ],
       "expo-localization",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-notifications",
+      "./plugins/withoutPushEntitlement.js"
     ],
     "experiments": {
       "typedRoutes": true
@@ -79,6 +84,10 @@
         "projectId": "b0bf8eef-49a8-4877-8d11-77e1e005d48f"
       }
     },
-    "owner": "alwaysflowpedro"
+    "owner": "alwaysflowpedro",
+    "locales": {
+      "es": "./locales/es.json",
+      "en": "./locales/en.json"
+    }
   }
 }

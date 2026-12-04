@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
@@ -49,7 +50,9 @@ export function GradientButton({
       {leadingIcon ? <MaterialCommunityIcons name={leadingIcon} size={size === "lg" ? 20 : 17} color={color} /> : null}
       <Text
         numberOfLines={1}
-        style={[primary ? TYPE.clash : TYPE.satoshiBold, { fontSize: primary ? fontSize : fontSize - 1, color, letterSpacing: 0.3 }]}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        style={[primary ? TYPE.clash : TYPE.satoshiBold, { flexShrink: 1, fontSize: primary ? fontSize : fontSize - 1, color, letterSpacing: 0.3 }]}
       >
         {label}
       </Text>
@@ -72,11 +75,11 @@ export function GradientButton({
       ]}
     >
       {primary && !disabled ? (
-        <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.pill, { height }]}>
+        <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.pill, { minHeight: height, paddingVertical: 8 }]}>
           {body}
         </LinearGradient>
       ) : (
-        <View style={[styles.pill, styles.glass, { height }]}>{body}</View>
+        <View style={[styles.pill, styles.glass, { minHeight: height, paddingVertical: 8 }]}>{body}</View>
       )}
     </Pressable>
   );
@@ -97,5 +100,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.12)",
   },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  row: { maxWidth: "100%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
 });

@@ -1,436 +1,381 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es" data-mode="prelaunch">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Zync | Coming soon to the App Store</title>
-    <meta name="description" content="Zync is a training app for hypertrophy and recovery. Coming soon to the App Store.">
-    <link rel="canonical" href="https://zyncprotocol.com/">
-    <link rel="icon" href="https://zyncprotocol.com/favicon.png" type="image/png">
-    <link rel="apple-touch-icon" href="https://zyncprotocol.com/apple-touch-icon.png" sizes="180x180">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="Zync">
-    <meta property="og:url" content="https://zyncprotocol.com/">
-    <meta property="og:title" content="Zync | Coming soon to the App Store">
-    <meta property="og:description" content="Zync is a training app for hypertrophy and recovery. Coming soon to the App Store.">
-    <meta property="og:image" content="https://zyncprotocol.com/og-image.png">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Zync | Coming soon to the App Store">
-    <meta name="twitter:description" content="Zync is a training app for hypertrophy and recovery. Coming soon to the App Store.">
-    <meta name="twitter:image" content="https://zyncprotocol.com/og-image.png">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
-    
-    <link rel="stylesheet" href="hud.css">
-
-    <style>
-        body {
-            background-color: #0F1015;
-            color: #F8FAFC;
-            font-family: 'Inter', sans-serif; /* Base font is clean sans-serif */
-            overflow-x: hidden;
-            scroll-behavior: smooth;
-        }
-        
-        /* Apply mono font specifically to HUD elements */
-        .font-hud {
-            font-family: 'Space Mono', monospace;
-        }
-
-        /* CRT Scanline Effect Overlay */
-        .scanlines {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: linear-gradient(
-                to bottom,
-                rgba(255,255,255,0),
-                rgba(255,255,255,0) 50%,
-                rgba(0,0,0,0.15) 50%,
-                rgba(0,0,0,0.15)
-            );
-            background-size: 100% 4px;
-            pointer-events: none;
-            z-index: 50;
-            opacity: 0.3;
-        }
-
-        /* HUD Corner Accents */
-        .hud-container {
-            position: relative;
-        }
-        .hud-corner {
-            position: absolute;
-            width: 12px;
-            height: 12px;
-            border-color: #00F0FF;
-            transition: all 0.3s ease;
-        }
-        .hud-corner-tl { top: -1px; left: -1px; border-top: 2px solid; border-left: 2px solid; }
-        .hud-corner-tr { top: -1px; right: -1px; border-top: 2px solid; border-right: 2px solid; }
-        .hud-corner-bl { bottom: -1px; left: -1px; border-bottom: 2px solid; border-left: 2px solid; }
-        .hud-corner-br { bottom: -1px; right: -1px; border-bottom: 2px solid; border-right: 2px solid; }
-
-        /* Grid Background */
-        .bg-grid {
-            background-image: 
-                linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
-            background-size: 40px 40px;
-            background-position: center center;
-        }
-
-        /* Form Input Styling */
-        .cyber-input:focus {
-            outline: none;
-            box-shadow: 0 1px 0 0 #00F0FF;
-        }
-        
-        /* Language Toggle */
-        .lang-active {
-            color: #00F0FF;
-            font-weight: bold;
-            text-shadow: 0 0 5px rgba(0, 240, 255, 0.5);
-        }
-        .lang-inactive {
-            color: #64748B;
-            cursor: pointer;
-        }
-        .lang-inactive:hover {
-            color: #94A3B8;
-        }
-        
-        /* Hide Spanish content by default */
-        [lang="es"] {
-            display: none;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  /* ── SITE MODE ─────────────────────────────────────────────
+     "prelaunch" → "Coming soon to the App Store" + waitlist form
+     "launch"    → "Download on the App Store" button
+     Change this one word when Zync is live on the App Store. */
+  const SITE_MODE = "launch";
+  const APP_STORE_URL = "https://apps.apple.com/app/id6822527767";
+  document.documentElement.dataset.mode = SITE_MODE;
+</script>
+<title>Zync — AI training coach for iPhone and iPad</title>
+<meta name="description" content="Zync plans today's workout, tracks which muscles are still recovering, and adjusts every session to your time, gear and sleep. AI Coach in English and Spanish. For iPhone and iPad.">
+<meta name="theme-color" content="#12131A">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://zyncprotocol.com/">
+<link rel="alternate" hreflang="es" href="https://zyncprotocol.com/?lang=es">
+<link rel="alternate" hreflang="en" href="https://zyncprotocol.com/?lang=en">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<meta name="apple-itunes-app" content="app-id=6822527767">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zync">
+<meta property="og:url" content="https://zyncprotocol.com/">
+<meta property="og:title" content="Zync — AI training coach for iPhone and iPad">
+<meta property="og:description" content="Know what to train today. Zync tracks muscle recovery and adapts every session to your time, gear and sleep. English and Spanish.">
+<meta property="og:image" content="https://zyncprotocol.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_CO">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Zync — AI training coach for iPhone and iPad">
+<meta name="twitter:description" content="Know what to train today. Zync tracks muscle recovery and adapts every session to your time, gear and sleep. English and Spanish.">
+<meta name="twitter:image" content="https://zyncprotocol.com/og-image.png">
+<link rel="preload" href="/fonts/ClashDisplay-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Satoshi-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
 </head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Saltar al contenido</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".16"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4.5 13.5h6L9.5 22l9-11.5h-6z" fill="currentColor"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.75 2.27-1.6 2.78-.41 6.89 1.15 9.14.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.43-3.66zM14.1 5.86c.63-.77 1.06-1.83.94-2.9-.91.04-2.02.61-2.67 1.37-.58.67-1.1 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.27z"/></symbol>
+</svg>
 
-<body class="min-h-screen relative flex flex-col selection:bg-brandPrimary selection:text-zyncBg font-sans">
-    
-    <div class="scanlines"></div>
-    
-    <!-- Background Grid -->
-    <div class="fixed inset-0 bg-grid z-0 opacity-40"></div>
-    <!-- Deep Emerald Glow Effect -->
-    <div class="fixed top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-brandSecondary/10 via-transparent to-transparent z-0 pointer-events-none"></div>
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="/" aria-label="Zync">
+      <img src="/img/icon-192.webp" width="30" height="30" alt="">ZYNC
+    </a>
+    <nav class="nav" aria-label="Site">
+      <span class="nav-links">
+        <a href="#features" data-i18n="nav_features">Funciones</a>
+        <a href="#premium" data-i18n="nav_premium">Premium</a>
+      </span>
+      <div class="lang" role="group" aria-label="Language / Idioma">
+        <button type="button" id="btn-es" aria-pressed="true" lang="es">ES</button>
+        <button type="button" id="btn-en" aria-pressed="false" lang="en">EN</button>
+      </div>
+      <a class="btn btn-primary btn-sm header-cta cta-prelaunch" href="#join" data-i18n="header_join">Únete a la lista</a>
+      <a class="btn btn-primary btn-sm header-cta cta-launch js-appstore" href="https://apps.apple.com/app/id6822527767" data-i18n="header_get">Descargar</a>
+    </nav>
+  </div>
+</header>
 
-    <header class="relative z-20 w-full p-6 flex justify-between items-center border-b border-brandPrimaryDim bg-zyncBg/90 backdrop-blur-md sticky top-0">
-        <div class="flex items-center gap-3">
-            <!-- Glitch block logo -->
-            <div class="w-3 h-8 bg-brandPrimary animate-pulse-fast"></div>
-            <div>
-                <h1 class="text-xl font-bold tracking-widest text-brandPrimary font-hud">ZYNC_PROTOCOL</h1>
-                <p class="text-[10px] text-hudGray font-hud uppercase tracking-wider" data-i18n="version">V.1.0 // COMING SOON TO THE APP STORE</p>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="pill cta-prelaunch"><svg aria-hidden="true"><use href="#i-bolt"/></svg><span data-i18n="pill_soon">Próximamente en el App Store</span></span>
+        <span class="pill cta-launch"><svg aria-hidden="true"><use href="#i-bolt"/></svg><span data-i18n="pill_live">Ya disponible en el App Store</span></span>
+        <h1 id="hero-title"><span data-i18n="hero_1">Sabe qué entrenar hoy.</span> <span class="accent" data-i18n="hero_2">Entrena mejor cada día.</span></h1>
+        <p class="lede" data-i18n="hero_lede">Zync arma tu plan, sabe qué músculos siguen recuperándose y ajusta cada sesión a tu tiempo, tu equipo y cómo dormiste. Con un Coach IA que te responde en español o inglés.</p>
+
+        <div class="hero-cta cta-prelaunch" id="join">
+          <form id="waitlist-form" class="waitlist" novalidate>
+            <label for="email-input" class="sr-only" data-i18n="email_label">Correo electrónico</label>
+            <div class="field">
+              <input id="email-input" class="input" type="email" name="email" required autocomplete="email" inputmode="email" placeholder="tu@correo.com" data-i18n-placeholder="email_ph">
+              <button type="submit" id="submit-btn" class="btn btn-primary"><span id="btn-text" data-i18n="btn_submit">Avísame</span></button>
             </div>
+          </form>
+          <p id="success-message" class="msg msg-ok hidden" role="status" data-i18n="msg_success">Listo. Te escribiremos cuando Zync esté en el App Store.</p>
+          <p id="error-message" class="msg msg-err hidden" role="alert"><span id="error-text"></span></p>
+          <p class="cta-note" data-i18n="cta_note">Solo un correo cuando salga. Sin spam.</p>
         </div>
-        
-        <div class="flex items-center gap-6">
-            <!-- Language Switcher -->
-            <div class="flex items-center gap-2 font-hud text-xs tracking-widest">
-                <span id="btn-es" class="lang-active cursor-pointer" onclick="switchLanguage('es')">ES</span>
-                <span class="text-hudGray">/</span>
-                <span id="btn-en" class="lang-inactive" onclick="switchLanguage('en')">EN</span>
-            </div>
 
-            <!-- Sys Status (Hidden on small mobile) -->
-            <div class="hidden sm:flex flex-col items-end font-hud">
-                <div class="flex items-center gap-2">
-                    <span class="text-[10px] text-hudGray uppercase tracking-wider">Sys_Status:</span>
-                    <span class="text-[10px] text-brandAccent font-bold flex items-center gap-1">
-                        <div class="w-1.5 h-1.5 bg-brandAccent rounded-full shadow-neon-green"></div>
-                        ONLINE
-                    </span>
-                </div>
-                <p class="text-[9px] text-hudGray mt-1">UPLINK_ESTABLISHED <span id="clock" class="text-brandPrimary ml-2">00:00:00</span></p>
-            </div>
+        <div class="hero-cta cta-launch">
+          <a class="appstore-badge js-appstore" href="https://apps.apple.com/app/id6822527767" aria-label="App Store"><img class="b-es" src="img/appstore-es.svg" alt="Descárgalo en el App Store" height="48"><img class="b-en" src="img/appstore-en.svg" alt="Download on the App Store" height="48"></a>
+          <p class="cta-note" data-i18n="cta_note_live">Gratis para empezar. Para iPhone y iPad.</p>
         </div>
-    </header>
 
-    <main class="relative z-10 flex-grow w-full max-w-7xl mx-auto px-6 py-12 md:py-20">
-        
-        <!-- Grid Layout: Info on Left, Waitlist on Right -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-8 items-center">
-            
-            <!-- Left Column: Information -->
-            <div class="flex flex-col gap-8 order-2 lg:order-1">
-                <div>
-                    <div class="inline-flex items-center gap-2 px-3 py-1 bg-brandPrimaryDim border border-brandPrimary/30 rounded-sm mb-6 font-hud">
-                        <div class="w-1.5 h-1.5 bg-brandPrimary"></div>
-                        <span class="text-[10px] text-brandPrimary uppercase tracking-widest font-bold" data-i18n="tagline">Next-Gen Performance Engineering</span>
-                    </div>
-                    
-                    <h2 class="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight mb-6 leading-[1.1] text-white">
-                        <span data-i18n="hero_title_1">Calibrate Your</span> <br />
-                        <span class="text-transparent bg-clip-text bg-gradient-to-r from-brandPrimary to-brandSecondary drop-shadow-sm" data-i18n="hero_title_2">Peak Performance</span>
-                    </h2>
-                    
-                    <p class="text-base md:text-lg text-textMuted max-w-xl leading-relaxed mb-8" data-i18n="hero_desc">
-                        Hyper-optimized, data-driven hypertrophy and fatigue mapping. Zync Protocol eliminates guesswork by analyzing your neural load and recovery metrics to construct the perfect training vector.
-                    </p>
-                </div>
+        <ul class="trust">
+          <li><svg aria-hidden="true"><use href="#i-apple"/></svg><span data-i18n="trust_1">iPhone y iPad</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="trust_2">Español e inglés</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="trust_3">Inicia sesión con Apple</span></li>
+        </ul>
+      </div>
 
-                <!-- Feature Grid -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <!-- Feature 1 -->
-                    <div class="p-5 border border-hudGray/20 bg-zyncPanel/50 rounded-sm relative overflow-hidden group hover:border-brandPrimary/50 transition-colors">
-                        <div class="absolute top-0 left-0 w-1 h-full bg-hudGray/20 group-hover:bg-brandPrimary transition-colors"></div>
-                        <h3 class="text-brandPrimary font-hud text-sm font-bold tracking-widest mb-2 uppercase" data-i18n="feat1_title">Data-Driven Overload</h3>
-                        <p class="text-sm text-textMuted leading-relaxed" data-i18n="feat1_desc">Algorithmic progression models ensure you hit precise intensity thresholds for maximum stimulus.</p>
-                    </div>
-                    
-                    <!-- Feature 2 -->
-                    <div class="p-5 border border-hudGray/20 bg-zyncPanel/50 rounded-sm relative overflow-hidden group hover:border-brandSecondary/50 transition-colors">
-                        <div class="absolute top-0 left-0 w-1 h-full bg-hudGray/20 group-hover:bg-brandSecondary transition-colors"></div>
-                        <h3 class="text-brandSecondary font-hud text-sm font-bold tracking-widest mb-2 uppercase" data-i18n="feat2_title">Fatigue Mapping</h3>
-                        <p class="text-sm text-textMuted leading-relaxed" data-i18n="feat2_desc">Real-time systemic load analysis prevents overtraining and optimizes recovery windows.</p>
-                    </div>
-                </div>
-            </div>
+      <div class="phones" aria-hidden="true">
+        <div class="phone phone-back"><img src="/img/readiness-390.webp" srcset="/img/readiness-390.webp 390w, /img/readiness-780.webp 780w" sizes="240px" width="390" height="848" alt="" loading="eager"></div>
+        <div class="phone"><img src="/img/today-390.webp" srcset="/img/today-390.webp 390w, /img/today-780.webp 780w" sizes="290px" width="390" height="848" alt="" fetchpriority="high"></div>
+      </div>
+    </div>
+  </section>
 
-            <!-- Right Column: Waitlist HUD -->
-            <div class="order-1 lg:order-2 flex justify-center lg:justify-end w-full">
-                <!-- Center Console / HUD Wrapper -->
-                <div class="hud-container w-full max-w-md p-8 bg-zyncPanel/80 border border-brandPrimary/30 backdrop-blur-md shadow-2xl">
-                    <!-- Corners -->
-                    <div class="hud-corner hud-corner-tl"></div>
-                    <div class="hud-corner hud-corner-tr"></div>
-                    <div class="hud-corner hud-corner-bl"></div>
-                    <div class="hud-corner hud-corner-br"></div>
+  <section class="section-block" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker" data-i18n="feat_kicker">Cómo funciona</p>
+        <h2 id="features-title" data-i18n="feat_title">Abre la app. Entrena. Listo.</h2>
+        <p data-i18n="feat_sub">Todo gira alrededor de un botón: Empezar entrenamiento. Lo demás se adapta a ti.</p>
+      </div>
+      <div class="features">
+        <article class="card card-hl">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></div>
+          <h3 data-i18n="f1_t">Hoy, en una pantalla</h3>
+          <p data-i18n="f1_d">Un solo botón para empezar, tus ejercicios, cuánto dura la sesión y tus números de la última vez.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v6m0 0-3 7m3-7 3 7M7 10.5h10"/></svg></div>
+          <h3 data-i18n="f2_t">Mapa de recuperación</h3>
+          <p data-i18n="f2_d">Ve qué grupos musculares siguen cansados y cuáles están listos, para entrenar alrededor de la fatiga. No es una lectura médica.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h6M9 14h4"/></svg></div>
+          <h3 data-i18n="f3_t">Coach IA, en tu idioma</h3>
+          <p data-i18n="f3_d">Cambia un ejercicio, pide un día de descanso o ajusta tu plan hablando con el Coach, en español o inglés.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div>
+          <h3 data-i18n="f4_t">Ajustes rápidos</h3>
+          <p data-i18n="f4_d">¿Solo tienes 20 minutos? ¿La máquina está ocupada? ¿Faltaste ayer? Un toque, ves el cambio y lo confirmas.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 3 5-6"/></svg></div>
+          <h3 data-i18n="f5_t">Resúmenes y progreso</h3>
+          <p data-i18n="f5_d">Resumen al terminar cada sesión y cada semana, volumen por músculo, racha y calendario. Todo sale de lo que registraste.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 3-6 6-10z"/></svg></div>
+          <h3 data-i18n="f6_t">Fuel y sueño</h3>
+          <p data-i18n="f6_d">Registra comidas con calorías y macros frente a un objetivo estimado, y marca cómo dormiste. El Coach lo tiene en cuenta.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-                    <!-- Top Left Data Stream -->
-                    <div class="absolute top-3 left-4 text-[9px] text-brandPrimary opacity-60 font-hud font-bold tracking-widest">
-                        SYS.REQ: <span id="rand-hash">0x8F9A2</span>
-                    </div>
+  <section class="section-block" aria-labelledby="shots-title" style="padding-top:24px">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker" data-i18n="shots_kicker">Dentro de la app</p>
+        <h2 id="shots-title" data-i18n="shots_title">Hecha para el gimnasio, no para la hoja de cálculo.</h2>
+      </div>
+      <div class="showcase" tabindex="0" role="region" aria-label="Screenshots" data-i18n-aria="shots_aria">
+        <figure class="shot"><div class="phone"><img src="/img/today-390.webp" srcset="/img/today-390.webp 390w, /img/today-780.webp 780w" sizes="250px" width="390" height="848" loading="lazy" alt="Pantalla Hoy con el entrenamiento del día y el botón Empezar entrenamiento" data-i18n-alt="alt_today"></div><figcaption><strong data-i18n="s1_t">Hoy</strong><span data-i18n="s1_d">Tu sesión, lista para empezar</span></figcaption></figure>
+        <figure class="shot"><div class="phone"><img src="/img/readiness-390.webp" srcset="/img/readiness-390.webp 390w, /img/readiness-780.webp 780w" sizes="250px" width="390" height="848" loading="lazy" alt="Mapa muscular que muestra qué grupos siguen cansados" data-i18n-alt="alt_readiness"></div><figcaption><strong data-i18n="s2_t">Recuperación</strong><span data-i18n="s2_d">Qué músculos están listos</span></figcaption></figure>
+        <figure class="shot"><div class="phone"><img src="/img/progress-390.webp" srcset="/img/progress-390.webp 390w, /img/progress-780.webp 780w" sizes="250px" width="390" height="848" loading="lazy" alt="Pantalla Progreso con racha, semana y volumen por músculo" data-i18n-alt="alt_progress"></div><figcaption><strong data-i18n="s3_t">Progreso</strong><span data-i18n="s3_d">Volumen por músculo y racha</span></figcaption></figure>
+        <figure class="shot"><div class="phone"><img src="/img/fuel-390.webp" srcset="/img/fuel-390.webp 390w, /img/fuel-780.webp 780w" sizes="250px" width="390" height="848" loading="lazy" alt="Pantalla Fuel con calorías restantes y macros" data-i18n-alt="alt_fuel"></div><figcaption><strong data-i18n="s4_t">Fuel</strong><span data-i18n="s4_d">Calorías y macros del día</span></figcaption></figure>
+      </div>
+    </div>
+  </section>
 
-                    <div class="text-center mt-8 font-hud">
-                        <p class="text-brandPrimary text-xs mb-6 tracking-[0.2em] font-bold uppercase" data-i18n="form_header">
-                            [ Protocol_Initialization ]
-                        </p>
-                        
-                        <h3 class="text-xl text-white font-bold tracking-wider mb-2 uppercase" data-i18n="form_title">Join The Vanguard</h3>
-                        <p class="text-xs text-textMuted mb-8" data-i18n="form_subtitle">Coming soon to the App Store. Leave your email and we will let you know.</p>
+  <section class="section-block" aria-labelledby="ipad-title">
+    <div class="wrap split">
+      <div>
+        <p class="kicker" data-i18n="ipad_kicker">iPhone y iPad</p>
+        <h2 id="ipad-title" data-i18n="ipad_title">Tu entrenamiento, en la pantalla que tengas a mano.</h2>
+        <p data-i18n="ipad_sub">Zync funciona en iPhone y iPad con la misma cuenta.</p>
+        <ul class="checks">
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="c1">App completa en español e inglés, Coach incluido</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="c2">Inicia sesión con Apple o con correo y contraseña</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="c3">Sin rastreadores de analítica ni cookies de publicidad</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="c4">Borra tu cuenta y tus datos desde Perfil cuando quieras</span></li>
+        </ul>
+      </div>
+      <div class="tablet"><img src="/img/ipad-today-1032.webp" width="1032" height="1376" loading="lazy" alt="Zync en iPad mostrando el entrenamiento de hoy" data-i18n-alt="alt_ipad"></div>
+    </div>
+  </section>
 
-                        <div class="w-full">
-                            <form id="waitlist-form" class="flex flex-col gap-5">
-                                <div class="relative w-full text-left">
-                                    <span class="absolute left-0 top-1/2 -translate-y-1/2 text-brandPrimary text-sm">></span>
-                                    <input 
-                                        type="email" 
-                                        id="email-input"
-                                        required
-                                        placeholder="ENTER_EMAIL_ADDRESS" 
-                                        class="cyber-input font-hud w-full bg-transparent border-b border-hudGray text-sm py-3 pl-5 pr-3 text-textMain placeholder-hudGray/50 transition-colors focus:border-brandPrimary"
-                                    >
-                                </div>
-                                <button 
-                                    type="submit" 
-                                    id="submit-btn"
-                                    class="group relative w-full px-6 py-4 bg-brandPrimary/10 border border-brandPrimary text-brandPrimary font-bold text-sm tracking-widest uppercase hover:bg-brandPrimary hover:text-zyncBg transition-all duration-300 shadow-[inset_0_0_10px_rgba(0,240,255,0.15)] hover:shadow-neon"
-                                >
-                                    <span class="relative z-10 flex items-center justify-center gap-2">
-                                        <span id="btn-text" data-i18n="btn_submit">Request_Access</span>
-                                        <span class="group-hover:translate-x-1 transition-transform">]</span>
-                                    </span>
-                                </button>
-                            </form>
-                            
-                            <!-- Success Message (Hidden by default) -->
-                            <div id="success-message" class="hidden mt-6 text-xs text-brandAccent font-bold border border-brandAccent/30 bg-brandAccent/10 py-3 px-4 text-center">
-                                > <span data-i18n="msg_success">ACCESS_REQUEST_LOGGED. AWAIT_INSTRUCTIONS.</span>
-                            </div>
-                            
-                            <!-- Error Message (Hidden by default) -->
-                            <div id="error-message" class="hidden mt-6 text-xs text-red-400 font-bold border border-red-500/30 bg-red-500/10 py-3 px-4 text-center shadow-[0_0_10px_rgba(239,68,68,0.2)]">
-                                > <span id="error-text">SYS.ERR: CONNECTION_FAILED</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Metrics Display -->
-                    <div class="grid grid-cols-3 gap-2 mt-12 pt-6 border-t border-brandPrimaryDim font-hud">
-                        <div class="text-left">
-                            <p class="text-[9px] text-hudGray uppercase mb-1">Target_Acquired</p>
-                            <p class="text-xs text-brandPrimary font-bold" id="metric-1">8,492</p>
-                        </div>
-                        <div class="text-center">
-                            <p class="text-[9px] text-hudGray uppercase mb-1">Neural_Load</p>
-                            <p class="text-xs text-white font-bold" id="metric-2">OPTIMAL</p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-[9px] text-hudGray uppercase mb-1">Sync_Rate</p>
-                            <p class="text-xs text-brandPrimary font-bold" id="metric-3">99.8%</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+  <section class="section-block" id="premium" aria-labelledby="premium-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Zync Premium</p>
+        <h2 id="premium-title" data-i18n="prem_title">Desbloquea tu Coach IA.</h2>
+        <p data-i18n="prem_sub">El Coach ajusta tu entrenamiento cada día según cómo te sientes, cómo dormiste y lo que levantaste.</p>
+      </div>
+      <div class="plans">
+        <div class="plan">
+          <h3 data-i18n="free_t">Gratis</h3>
+          <p class="sub" data-i18n="free_s">Para empezar a entrenar hoy.</p>
+          <ul class="checks">
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="free_1">Tu primer plan de entrenamiento con IA</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="free_2">3 mensajes con el Coach</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="free_3">Hoy, recuperación, progreso y Fuel</span></li>
+          </ul>
         </div>
-    </main>
-
-    <footer class="relative z-10 w-full p-6 border-t border-brandPrimaryDim/30 bg-zyncBg flex flex-col md:flex-row justify-between items-center gap-4 font-hud">
-        <p class="text-[9px] text-hudGray tracking-widest uppercase">
-            &copy; 2026 ZYNC PROTOCOL. ALL RIGHTS RESERVED.
-        </p>
-        
-        <div class="flex gap-6 text-[9px] tracking-widest font-bold uppercase">
-            <a href="/privacy" class="text-hudGray hover:text-brandPrimary transition-colors" data-i18n="link_privacy">// PRIVACY_POLICY</a>
-            <a href="/terms" class="text-hudGray hover:text-brandPrimary transition-colors" data-i18n="link_terms">// TERMS_OF_SERVICE</a>
-            <a href="mailto:hello@zyncprotocol.com" class="text-hudGray hover:text-brandPrimary transition-colors" data-i18n="link_contact">// SECURE_COMMS</a>
+        <div class="plan plan-premium">
+          <h3>Premium</h3>
+          <p class="sub" data-i18n="prem_s">Mensual o anual, a través del App Store.</p>
+          <ul class="checks">
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="p1">Check-ins y ajustes de plan ilimitados con el Coach IA</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="p2">Regenera tu plan cuando cambien tus metas o tu equipo</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="p3">Análisis con IA después de cada sesión</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="p4">El Coach responde en español o inglés</span></li>
+          </ul>
         </div>
-    </footer>
+      </div>
+      <p class="fineprint" data-i18n="prem_fine">Los precios se muestran en la app antes de comprar. La suscripción se renueva automáticamente salvo que la canceles al menos 24 horas antes del fin del período. Adminístrala o cancélala cuando quieras en los ajustes del App Store.</p>
+    </div>
+  </section>
 
-    <script>
-        // Form Submission Logic
-        const form = document.getElementById('waitlist-form');
-        const emailInput = document.getElementById('email-input');
-        const successMessage = document.getElementById('success-message');
-        const errorMessage = document.getElementById('error-message');
-        const errorText = document.getElementById('error-text');
-        const submitBtn = document.getElementById('submit-btn');
-        const btnText = document.getElementById('btn-text');
+  <section class="section-block" aria-labelledby="final-title" style="padding-top:24px">
+    <div class="wrap">
+      <div class="final">
+        <img class="bolt" src="/img/icon-192.webp" width="88" height="88" alt="">
+        <h2 id="final-title" class="cta-prelaunch" data-i18n="final_t">Sé de los primeros en entrenar con Zync.</h2>
+        <h2 class="cta-launch" data-i18n="final_t_live">Tu próximo entrenamiento ya está listo.</h2>
+        <p class="cta-prelaunch" data-i18n="final_s">Déjanos tu correo y te avisamos el día que salga en el App Store.</p>
+        <p class="cta-launch" data-i18n="final_s_live">Descarga Zync y empieza hoy.</p>
+        <div class="hero-cta cta-prelaunch"><a class="btn btn-primary" href="#join" data-i18n="final_btn">Unirme a la lista</a></div>
+        <div class="hero-cta cta-launch">
+          <a class="appstore-badge js-appstore" href="https://apps.apple.com/app/id6822527767" aria-label="App Store"><img class="b-es" src="img/appstore-es.svg" alt="Descárgalo en el App Store" height="48"><img class="b-en" src="img/appstore-en.svg" alt="Download on the App Store" height="48"></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
 
-        // REPLACE THIS WITH YOUR DEPLOYED CLOUDFLARE WORKER URL
-        const WORKER_URL = "https://zync-waitlist.anomalystudio80.workers.dev";
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="copy">© 2026 Zync</p>
+    <nav aria-label="Legal">
+      <a href="/privacy/" data-i18n="l_privacy">Privacidad</a>
+      <a href="/terms/" data-i18n="l_terms">Términos</a>
+      <a href="/delete-account/" data-i18n="l_delete">Eliminar cuenta</a>
+      <a href="mailto:hello@zyncprotocol.com">hello@zyncprotocol.com</a>
+    </nav>
+  </div>
+</footer>
 
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            const email = emailInput.value.trim();
-            if(!email || !emailInput.checkValidity()) return;
+<script>
+(function () {
+  const T = {
+    en: {
+      skip: "Skip to content", nav_features: "Features", nav_premium: "Premium", header_join: "Join the waitlist", header_get: "Download",
+      pill_soon: "Coming soon to the App Store", pill_live: "Now on the App Store",
+      hero_1: "Know what to train today.", hero_2: "Train smarter daily.",
+      hero_lede: "Zync builds your plan, knows which muscles are still recovering, and adjusts every session to your time, your gear and how you slept. With an AI Coach that answers in English or Spanish.",
+      email_label: "Email address", email_ph: "you@email.com", btn_submit: "Notify me", btn_loading: "Sending…",
+      msg_success: "You're on the list. We'll email you when Zync is on the App Store.",
+      err_prefix: "Couldn't save your email: ", err_invalid: "Enter a valid email address.", err_generic: "Something went wrong. Please try again.",
+      cta_note: "One email when it launches. No spam.", as_small: "Download on the", cta_note_live: "Free to start. For iPhone and iPad.",
+      trust_1: "iPhone & iPad", trust_2: "English & Spanish", trust_3: "Sign in with Apple",
+      feat_kicker: "How it works", feat_title: "Open the app. Train. Done.", feat_sub: "Everything revolves around one button: Start workout. The rest adapts to you.",
+      f1_t: "Today, on one screen", f1_d: "One button to start, your exercises, how long the session takes and your numbers from last time.",
+      f2_t: "Recovery map", f2_d: "See which muscle groups are still fatigued and which are ready, so you can train around it. Not a medical reading.",
+      f3_t: "AI Coach, in your language", f3_d: "Swap a lift, ask for a rest day or adjust your plan by talking to the Coach, in English or Spanish.",
+      f4_t: "Quick adjustments", f4_d: "Only have 20 minutes? Equipment taken? Missed yesterday? One tap, preview the change, confirm.",
+      f5_t: "Recaps and progress", f5_d: "A recap after every session and every week, volume by muscle, streak and calendar. All from what you actually logged.",
+      f6_t: "Fuel and sleep", f6_d: "Log meals with calories and macros against an estimated target, and check in on how you slept. The Coach takes it into account.",
+      shots_kicker: "Inside the app", shots_title: "Built for the gym floor, not a spreadsheet.", shots_aria: "App screenshots",
+      s1_t: "Today", s1_d: "Your session, ready to start", s2_t: "Recovery", s2_d: "Which muscles are ready", s3_t: "Progress", s3_d: "Volume by muscle and streak", s4_t: "Fuel", s4_d: "Calories and macros for the day",
+      alt_today: "Today screen with the day's workout and the Start workout button", alt_readiness: "Muscle map showing which groups are still fatigued", alt_progress: "Progress screen with streak, week and volume by muscle", alt_fuel: "Fuel screen with calories left and macros", alt_ipad: "Zync on iPad showing today's workout",
+      ipad_kicker: "iPhone and iPad", ipad_title: "Your training, on whichever screen is closest.", ipad_sub: "Zync runs on iPhone and iPad with the same account.",
+      c1: "Full app in English and Spanish, Coach included", c2: "Sign in with Apple or with email and password", c3: "No analytics trackers or advertising cookies", c4: "Delete your account and data from Profile anytime",
+      prem_title: "Unlock your AI Coach.", prem_sub: "The Coach adjusts your training every day based on how you feel, how you slept, and what you lifted.",
+      free_t: "Free", free_s: "To start training today.", free_1: "Your first AI training plan", free_2: "3 Coach messages", free_3: "Today, recovery, progress and Fuel",
+      prem_s: "Monthly or yearly, through the App Store.",
+      p1: "Unlimited AI Coach check-ins and plan adjustments", p2: "Regenerate your plan whenever your goals or gear change", p3: "AI workout insights after every session", p4: "Coach replies in English or Spanish",
+      prem_fine: "Prices are shown in the app before you buy. Subscription renews automatically unless canceled at least 24 hours before the end of the period. Manage or cancel anytime in your App Store settings.",
+      final_t: "Be one of the first to train with Zync.", final_t_live: "Your next workout is already planned.", final_s: "Leave your email and we'll let you know the day it lands on the App Store.", final_s_live: "Download Zync and start today.", final_btn: "Join the waitlist",
+      l_privacy: "Privacy", l_terms: "Terms", l_delete: "Delete account"
+    },
+    es: {
+      skip: "Saltar al contenido", nav_features: "Funciones", nav_premium: "Premium", header_join: "Únete a la lista", header_get: "Descargar",
+      pill_soon: "Próximamente en el App Store", pill_live: "Ya disponible en el App Store",
+      hero_1: "Sabe qué entrenar hoy.", hero_2: "Entrena mejor cada día.",
+      hero_lede: "Zync arma tu plan, sabe qué músculos siguen recuperándose y ajusta cada sesión a tu tiempo, tu equipo y cómo dormiste. Con un Coach IA que te responde en español o inglés.",
+      email_label: "Correo electrónico", email_ph: "tu@correo.com", btn_submit: "Avísame", btn_loading: "Enviando…",
+      msg_success: "Listo. Te escribiremos cuando Zync esté en el App Store.",
+      err_prefix: "No pudimos guardar tu correo: ", err_invalid: "Escribe un correo válido.", err_generic: "Algo salió mal. Inténtalo de nuevo.",
+      cta_note: "Solo un correo cuando salga. Sin spam.", as_small: "Descárgalo en el", cta_note_live: "Gratis para empezar. Para iPhone y iPad.",
+      trust_1: "iPhone y iPad", trust_2: "Español e inglés", trust_3: "Inicia sesión con Apple",
+      feat_kicker: "Cómo funciona", feat_title: "Abre la app. Entrena. Listo.", feat_sub: "Todo gira alrededor de un botón: Empezar entrenamiento. Lo demás se adapta a ti.",
+      f1_t: "Hoy, en una pantalla", f1_d: "Un solo botón para empezar, tus ejercicios, cuánto dura la sesión y tus números de la última vez.",
+      f2_t: "Mapa de recuperación", f2_d: "Ve qué grupos musculares siguen cansados y cuáles están listos, para entrenar alrededor de la fatiga. No es una lectura médica.",
+      f3_t: "Coach IA, en tu idioma", f3_d: "Cambia un ejercicio, pide un día de descanso o ajusta tu plan hablando con el Coach, en español o inglés.",
+      f4_t: "Ajustes rápidos", f4_d: "¿Solo tienes 20 minutos? ¿La máquina está ocupada? ¿Faltaste ayer? Un toque, ves el cambio y lo confirmas.",
+      f5_t: "Resúmenes y progreso", f5_d: "Resumen al terminar cada sesión y cada semana, volumen por músculo, racha y calendario. Todo sale de lo que registraste.",
+      f6_t: "Fuel y sueño", f6_d: "Registra comidas con calorías y macros frente a un objetivo estimado, y marca cómo dormiste. El Coach lo tiene en cuenta.",
+      shots_kicker: "Dentro de la app", shots_title: "Hecha para el gimnasio, no para la hoja de cálculo.", shots_aria: "Capturas de la app",
+      s1_t: "Hoy", s1_d: "Tu sesión, lista para empezar", s2_t: "Recuperación", s2_d: "Qué músculos están listos", s3_t: "Progreso", s3_d: "Volumen por músculo y racha", s4_t: "Fuel", s4_d: "Calorías y macros del día",
+      alt_today: "Pantalla Hoy con el entrenamiento del día y el botón Empezar entrenamiento", alt_readiness: "Mapa muscular que muestra qué grupos siguen cansados", alt_progress: "Pantalla Progreso con racha, semana y volumen por músculo", alt_fuel: "Pantalla Fuel con calorías restantes y macros", alt_ipad: "Zync en iPad mostrando el entrenamiento de hoy",
+      ipad_kicker: "iPhone y iPad", ipad_title: "Tu entrenamiento, en la pantalla que tengas a mano.", ipad_sub: "Zync funciona en iPhone y iPad con la misma cuenta.",
+      c1: "App completa en español e inglés, Coach incluido", c2: "Inicia sesión con Apple o con correo y contraseña", c3: "Sin rastreadores de analítica ni cookies de publicidad", c4: "Borra tu cuenta y tus datos desde Perfil cuando quieras",
+      prem_title: "Desbloquea tu Coach IA.", prem_sub: "El Coach ajusta tu entrenamiento cada día según cómo te sientes, cómo dormiste y lo que levantaste.",
+      free_t: "Gratis", free_s: "Para empezar a entrenar hoy.", free_1: "Tu primer plan de entrenamiento con IA", free_2: "3 mensajes con el Coach", free_3: "Hoy, recuperación, progreso y Fuel",
+      prem_s: "Mensual o anual, a través del App Store.",
+      p1: "Check-ins y ajustes de plan ilimitados con el Coach IA", p2: "Regenera tu plan cuando cambien tus metas o tu equipo", p3: "Análisis con IA después de cada sesión", p4: "El Coach responde en español o inglés",
+      prem_fine: "Los precios se muestran en la app antes de comprar. La suscripción se renueva automáticamente salvo que la canceles al menos 24 horas antes del fin del período. Adminístrala o cancélala cuando quieras en los ajustes del App Store.",
+      final_t: "Sé de los primeros en entrenar con Zync.", final_t_live: "Tu próximo entrenamiento ya está listo.", final_s: "Déjanos tu correo y te avisamos el día que salga en el App Store.", final_s_live: "Descarga Zync y empieza hoy.", final_btn: "Unirme a la lista",
+      l_privacy: "Privacidad", l_terms: "Términos", l_delete: "Eliminar cuenta"
+    }
+  };
 
-            // UI Loading State
-            submitBtn.disabled = true;
-            submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-            const originalText = btnText.innerText;
-            btnText.innerText = currentLang === 'es' ? 'PROCESANDO...' : 'PROCESSING...';
-            errorMessage.classList.add('hidden');
-            successMessage.classList.add('hidden');
-            
-            try {
-                // Send data to Cloudflare Worker
-                const res = await fetch(WORKER_URL, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email }),
-                });
-                
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(data.error || "Uplink Failed");
+  let lang = "es";
+  try {
+    const q = new URLSearchParams(location.search).get("lang");
+    const saved = localStorage.getItem("zync-lang");
+    if (q === "en" || q === "es") lang = q;
+    else if (saved === "en" || saved === "es") lang = saved;
+  } catch (e) {}
 
-                // UI Success State
-                form.classList.add('hidden');
-                successMessage.classList.remove('hidden');
-                console.log(`[SYS.LOG] Data stream secured for ${email}`);
-                
-            } catch (err) {
-                // UI Error State
-                errorText.innerText = `SYS.ERR: ${err.message.toUpperCase()}`;
-                errorMessage.classList.remove('hidden');
-                
-                // Reset Button
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                btnText.innerText = originalText;
-            }
-        });
+  function apply(next) {
+    lang = next;
+    const t = T[lang];
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-i18n]").forEach(el => { const v = t[el.dataset.i18n]; if (v) el.textContent = v; });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { const v = t[el.dataset.i18nPlaceholder]; if (v) el.placeholder = v; });
+    document.querySelectorAll("[data-i18n-alt]").forEach(el => { const v = t[el.dataset.i18nAlt]; if (v) el.alt = v; });
+    document.querySelectorAll("[data-i18n-aria]").forEach(el => { const v = t[el.dataset.i18nAria]; if (v) el.setAttribute("aria-label", v); });
+    document.getElementById("btn-es").setAttribute("aria-pressed", String(lang === "es"));
+    document.getElementById("btn-en").setAttribute("aria-pressed", String(lang === "en"));
+    try { localStorage.setItem("zync-lang", lang); } catch (e) {}
+  }
+  document.getElementById("btn-es").addEventListener("click", () => apply("es"));
+  document.getElementById("btn-en").addEventListener("click", () => apply("en"));
+  document.querySelectorAll(".js-appstore").forEach(a => { a.href = APP_STORE_URL; });
+  apply(lang);
 
-        // HUD Animations & Data Simulation
-        function updateHUD() {
-            // Update Clock
-            const now = new Date();
-            const timeString = now.toLocaleTimeString('en-US', { hour12: false });
-            document.getElementById('clock').innerText = timeString;
+  // Waitlist (pre-launch). Endpoint unchanged; CORS allows zyncprotocol.com and www.
+  const WORKER_URL = "https://zync-waitlist.anomalystudio80.workers.dev";
+  const form = document.getElementById("waitlist-form");
+  const emailInput = document.getElementById("email-input");
+  const successMessage = document.getElementById("success-message");
+  const errorMessage = document.getElementById("error-message");
+  const errorText = document.getElementById("error-text");
+  const submitBtn = document.getElementById("submit-btn");
+  const btnText = document.getElementById("btn-text");
 
-            // Randomize Hex Hash occasionally
-            if(Math.random() > 0.7) {
-                const randomHex = Math.floor(Math.random()*16777215).toString(16).toUpperCase();
-                document.getElementById('rand-hash').innerText = `0x${randomHex.padStart(6, '0')}`;
-            }
-
-            // Fluctuate Sync Rate slightly to look alive
-            if(Math.random() > 0.8) {
-                const base = 99.0;
-                const fluctuate = (Math.random() * 0.9).toFixed(1);
-                document.getElementById('metric-3').innerText = `${(base + parseFloat(fluctuate)).toFixed(1)}%`;
-            }
-        }
-
-        // Run HUD update every second
-        setInterval(updateHUD, 1000);
-        updateHUD(); // Initial call
-        
-        // Internationalization (i18n) Logic
-        const translations = {
-            en: {
-                version: "V.1.0 // COMING SOON TO THE APP STORE",
-                tagline: "Next-Gen Performance Engineering",
-                hero_title_1: "Calibrate Your",
-                hero_title_2: "Peak Performance",
-                hero_desc: "Hyper-optimized, data-driven hypertrophy and fatigue mapping. Zync Protocol eliminates guesswork by analyzing your neural load and recovery metrics to construct the perfect training vector.",
-                feat1_title: "Data-Driven Overload",
-                feat1_desc: "Algorithmic progression models ensure you hit precise intensity thresholds for maximum stimulus.",
-                feat2_title: "Fatigue Mapping",
-                feat2_desc: "Real-time systemic load analysis prevents overtraining and optimizes recovery windows.",
-                form_header: "[ Protocol_Initialization ]",
-                form_title: "Join The Vanguard",
-                form_subtitle: "Coming soon to the App Store. Leave your email and we will let you know.",
-                btn_submit: "Request_Access",
-                msg_success: "ACCESS_REQUEST_LOGGED. AWAIT_INSTRUCTIONS.",
-                link_privacy: "// PRIVACY_POLICY",
-                link_terms: "// TERMS_OF_SERVICE",
-                link_contact: "// SECURE_COMMS"
-            },
-            es: {
-                version: "V.1.0 // PRÓXIMAMENTE EN EL APP STORE",
-                tagline: "Ingeniería de Rendimiento de Próxima Generación",
-                hero_title_1: "Calibra Tu",
-                hero_title_2: "Máximo Rendimiento",
-                hero_desc: "Mapeo de fatiga e hipertrofia hiperoptimizado y basado en datos. Zync Protocol elimina las suposiciones analizando tu carga neuronal y métricas de recuperación para construir el vector de entrenamiento perfecto.",
-                feat1_title: "Sobrecarga Basada en Datos",
-                feat1_desc: "Los modelos algorítmicos de progresión aseguran que alcances umbrales de intensidad precisos para el máximo estímulo.",
-                feat2_title: "Mapeo de Fatiga",
-                feat2_desc: "El análisis de carga sistémica en tiempo real previene el sobreentrenamiento y optimiza las ventanas de recuperación.",
-                form_header: "[ Inicialización_Protocolo ]",
-                form_title: "Únete a la Vanguardia",
-                form_subtitle: "Próximamente en el App Store. Déjanos tu correo y te avisamos.",
-                btn_submit: "Solicitar_Acceso",
-                msg_success: "SOLICITUD_DE_ACCESO_REGISTRADA. ESPERAR_INSTRUCCIONES.",
-                link_privacy: "// POLÍTICA_DE_PRIVACIDAD",
-                link_terms: "// TÉRMINOS_DE_SERVICIO",
-                link_contact: "// COMUNICACIONES_SEGURAS"
-            }
-        };
-
-        let currentLang = 'es'; // Set default to Spanish based on user request
-
-        function switchLanguage(lang) {
-            currentLang = lang;
-            
-            // Update active states on buttons
-            document.getElementById('btn-es').className = lang === 'es' ? 'lang-active cursor-pointer' : 'lang-inactive';
-            document.getElementById('btn-en').className = lang === 'en' ? 'lang-active cursor-pointer' : 'lang-inactive';
-            
-            // Update input placeholder separately
-            document.getElementById('email-input').placeholder = lang === 'es' ? "INGRESAR_CORREO_ELECTRÓNICO" : "ENTER_EMAIL_ADDRESS";
-
-            // Update all elements with data-i18n attribute
-            document.querySelectorAll('[data-i18n]').forEach(element => {
-                const key = element.getAttribute('data-i18n');
-                if (translations[lang][key]) {
-                    element.innerHTML = translations[lang][key];
-                }
-            });
-        }
-        
-        // Initialize with default language
-        switchLanguage(currentLang);
-    </script>
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const t = T[lang];
+    const email = emailInput.value.trim();
+    errorMessage.classList.add("hidden");
+    successMessage.classList.add("hidden");
+    if (!email || !emailInput.checkValidity()) {
+      errorText.textContent = t.err_invalid;
+      errorMessage.classList.remove("hidden");
+      emailInput.focus();
+      return;
+    }
+    submitBtn.disabled = true;
+    btnText.textContent = t.btn_loading;
+    try {
+      const res = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "");
+      form.classList.add("hidden");
+      successMessage.classList.remove("hidden");
+    } catch (err) {
+      errorText.textContent = err && err.message ? t.err_prefix + err.message : t.err_generic;
+      errorMessage.classList.remove("hidden");
+      submitBtn.disabled = false;
+      btnText.textContent = t.btn_submit;
+    }
+  });
+})();
+</script>
 </body>
 </html>

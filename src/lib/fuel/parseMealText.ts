@@ -1,6 +1,7 @@
 import { FOOD_CATALOG, matchFood, type CatalogFood } from "@/lib/fuel/foods";
 
-export type FoodCertainty = "catalog" | "unknown" | "ambiguous" | "corrected";
+/** "photo": AI estimate from a meal photo; shown as approximate and editable before saving. */
+export type FoodCertainty = "catalog" | "unknown" | "ambiguous" | "corrected" | "photo";
 
 export type ParsedFood = {
   name: string;
@@ -66,7 +67,7 @@ export function foodReadyToSave(food: ParsedFood): boolean {
   if (food.calories == null || !Number.isFinite(food.calories) || food.calories < 0) {
     return false;
   }
-  return food.certainty === "catalog" || food.certainty === "corrected";
+  return food.certainty === "catalog" || food.certainty === "corrected" || food.certainty === "photo";
 }
 
 export function mealReadyToSave(foods: ParsedFood[]): boolean {
@@ -86,7 +87,7 @@ export function applyCalorieCorrection(
   calories: number | null,
 ): ParsedFood {
   if (calories == null || !Number.isFinite(calories) || calories < 0) {
-    if (food.certainty === "catalog") return food;
+    if (food.certainty === "catalog" || food.certainty === "photo") return food;
     return {
       ...food,
       calories: null,
@@ -98,7 +99,7 @@ export function applyCalorieCorrection(
     };
   }
   const rounded = Math.round(calories);
-  if (food.certainty === "catalog" || (food.matched && macrosKnown(food))) {
+  if (food.certainty === "catalog" || food.certainty === "photo" || (food.matched && macrosKnown(food))) {
     return {
       ...food,
       calories: rounded,

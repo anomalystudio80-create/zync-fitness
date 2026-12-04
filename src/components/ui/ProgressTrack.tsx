@@ -7,15 +7,19 @@ import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
 export function ProgressTrack({
   total,
   current,
+  now,
 }: {
   total: number;
+  /** Last filled segment (0-based). */
   current: number;
+  /** Step number read by VoiceOver; defaults to current + 1. */
+  now?: number;
 }) {
   return (
     <View
       className="flex-row gap-2"
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 1, max: total, now: current + 1 }}
+      accessibilityValue={{ min: 1, max: total, now: now ?? current + 1 }}
     >
       {Array.from({ length: total }, (_, index) =>
         index <= current ? (

@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Zync usa la cámara para que tomes una foto de tu comida y obtengas una estimación aproximada de calorías y macros.",
+    "NSPhotoLibraryUsageDescription": "Zync usa tus fotos para que elijas una imagen de tu comida y obtengas una estimación aproximada de calorías y macros."
+  }
+}

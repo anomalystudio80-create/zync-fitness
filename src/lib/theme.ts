@@ -32,3 +32,37 @@ export const HEAT_GRADIENT = {
   warm: ZYNC.orange,
   hot: ZYNC.ember,
 } as const;
+
+/**
+ * Visual refresh (Nov 2026 mockups). Shared tokens so every screen reads the
+ * same: obsidian canvas, #1C1E26 cards with large radii, orange accents,
+ * glass secondary buttons. Indigo/blue glow is reserved for REWARD moments.
+ */
+export const UI = {
+  surface2: "#22242D",
+  sunken: "#16171F",
+  muted: "#5C6478",
+  softInk: "#D0D4DE",
+  amber: "#FFB020",
+  peach: "#FFC28A",
+  panel: "#191A22",
+  cardBorder: "rgba(255,255,255,0.06)",
+  glassFill: "rgba(255,255,255,0.07)",
+  glassBorder: "rgba(255,255,255,0.12)",
+  orangeTint: "rgba(255,92,0,0.10)",
+  orangeLine: "rgba(255,92,0,0.40)",
+  radius: { card: 24, hero: 28, row: 16, pill: 999 },
+} as const;
+
+/** Reward-moment wash (workout complete, streak celebration, macros complete, paywall). */
+export const REWARD = {
+  base: ["#1E1820", "#171452", ZYNC.obsidian] as const,
+  baseStops: [0, 0.36, 0.68] as const,
+  indigo: "#5B4BFF",
+  deepIndigo: "#1A1580",
+  blue: ZYNC.steel,
+  emblem: ["#FF8A2A", ZYNC.orange, ZYNC.ember] as const,
+  /** Orange pick-card gradient from the Today mockup. */
+  pick: ["#FF8A1A", ZYNC.orange, "#E04A00"] as const,
+  confetti: [ZYNC.orange, "#FFB020", "#5B4BFF", ZYNC.steel, "#FFFFFF"] as const,
+} as const;

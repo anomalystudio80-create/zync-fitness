@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { Body, Heading } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
@@ -47,7 +48,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10, paddingHorizontal: 4 },
   label: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.4, color: ZYNC.ghost, textTransform: "uppercase" },
   header: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
-  kicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.6, color: ZYNC.orange, textTransform: "uppercase" },
-  title: { marginTop: 4, fontSize: 30, lineHeight: 36, letterSpacing: -0.2 },
+  // Same header as the Today mockup: quiet grey line over a big Clash title.
+  kicker: { ...TYPE.satoshi, fontSize: 14, letterSpacing: 0.15, color: ZYNC.ghost },
+  title: { marginTop: 4, fontSize: 32, lineHeight: 36, letterSpacing: -0.9 },
   subtitle: { marginTop: 4, fontSize: 14, lineHeight: 20, color: ZYNC.ghost },
 });

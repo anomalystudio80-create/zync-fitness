@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { sexLabel } from "@/lib/bioProfile";
 import { formatHudDate, today } from "@/lib/dates";

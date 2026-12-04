@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { useUserProfile } from "@/hooks/UserProfileProvider";
+import { useCoachStyle } from "@/services/deviceStores";
 import {
   clearCoachThread,
   chatHistoryRolledOver,
@@ -23,7 +24,6 @@ import {
 } from "@/lib/coachThread";
 import { today } from "@/lib/dates";
 import { createId } from "@/lib/id";
-import { NEGOTIATE } from "@/lib/negotiate";
 import { hasCheckedInOn } from "@/lib/streaks";
 import { loadFuelPrompt } from "@/lib/fuel/summary";
 import { readSleepCheck } from "@/lib/sleepCheck";
@@ -61,6 +61,8 @@ import type { CoachMessage, UserProfile, WorkoutWithExercises } from "@/types/da
 import type { ProtocolDay } from "@/services/aiCoach";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 import { t } from "@/i18n";
+import { router } from "expo-router";
+import { trackPaywallEvent } from "@/lib/paywallEvents";
 
 export type CheckInHandlers = {
   /** Pending training session — Today shows the finish card. */
@@ -84,6 +86,7 @@ export function useCheckInChat(
   selectedProtocolDay = 1,
 ): ChatController {
   const { protocol } = useUserProfile();
+  const coachStyle = useCoachStyle();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [isThinking, setIsThinking] = useState(true);
@@ -162,6 +165,7 @@ export function useCheckInChat(
           fuel,
           night,
           selectedProtocolDay,
+          coachStyle.tone,
         );
         const request: TrainerRequest = {
           context,
@@ -173,12 +177,24 @@ export function useCheckInChat(
           await completeCheckIn(request),
           spoken,
           context.today_plan,
+          { sessionMinutes: context.session_minutes },
         );
         lastFailed.current = null;
         commitTurn(spoken, response, setMessages, setQuickReplies, history);
         void persistTurn(profile.id, "assistant", response.message);
       } catch (error) {
         lastFailed.current = { text: spoken };
+        if (error instanceof TrainerError && error.kind === "premium-required") {
+          // Server says the free Coach is used up: open the framed paywall, not a raw error.
+          setMessages((current) => [...current, notice(t("chat.coachLimit"))]);
+          trackPaywallEvent("coach_limit_hit", { source: "server" });
+          router.push({ pathname: "/paywall", params: { moment: "coach-limit" } });
+          return;
+        }
+        if (error instanceof TrainerError && error.kind === "rate-limited") {
+          setMessages((current) => [...current, errorNotice(t("chat.rateLimited"))]);
+          return;
+        }
         const detail =
           error instanceof TrainerError
             ? error.message
@@ -193,14 +209,14 @@ export function useCheckInChat(
           ...current,
           parseFail && fallback
             ? notice(fallback)
-            : errorNotice(t("chat.unreachable", { detail })),
+            : errorNotice(t("chat.unreachableFriendly")),
         ]);
       } finally {
         inflight.current = false;
         setIsThinking(false);
       }
     },
-    [profile, protocol, selectedProtocolDay, snapshot, targetMuscles],
+    [coachStyle.tone, profile, protocol, selectedProtocolDay, snapshot, targetMuscles],
   );
 
   useEffect(() => {
@@ -347,7 +363,7 @@ export function useCheckInChat(
       );
       return;
     }
-    send(NEGOTIATE.notThis);
+    send(t("chat.notThis"));
   };
 
   const offerEasierPlan = useCallback((draft: WorkoutDraft) => {

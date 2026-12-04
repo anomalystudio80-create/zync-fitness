@@ -1,0 +1,20 @@
+# Security headers for zyncprotocol.com (zync-website Worker, static assets).
+# Format: Cloudflare Workers static assets `_headers` (path pattern, then indented headers).
+# This file is read at deploy time and is not served to visitors.
+#
+# CSP notes:
+# - index.html has two inline <script> blocks (SITE_MODE + language/waitlist)
+#   and inline style="" attributes, so 'unsafe-inline' is needed for now.
+#   Moving those scripts to /site.js would let us drop it for scripts.
+# - connect-src allows the waitlist Worker used by the prelaunch form.
+# - Fonts, images and App Store badges are all served from this site ('self');
+#   App Store links are plain <a href> navigations, which CSP does not restrict.
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://zync-waitlist.anomalystudio80.workers.dev; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests

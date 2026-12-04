@@ -168,6 +168,9 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
         setTodaySession(workout);
         setSelectedProtocolDay(day.day);
       })
+      .catch(() => {
+        // Offline or a failed insert: the board retries on the next refresh.
+      })
       .finally(() => {
         queueing.current = false;
       });
@@ -272,9 +275,13 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       void createWorkout(
         session.userId,
         retargetProtocolDraft(day, next, avoid),
-      ).then((workout) => {
-        setTodaySession(workout);
-      });
+      )
+        .then((workout) => {
+          setTodaySession(workout);
+        })
+        .catch(() => {
+          // Keep the current plan when the retarget can't be saved.
+        });
     },
     [
       protocol,
@@ -316,6 +323,9 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
         .then((workout) => {
           setTodaySession(workout);
           setSessionStarted(false);
+        })
+        .catch(() => {
+          // Keep the current plan when the day switch can't be saved.
         })
         .finally(() => {
           pickingDay.current = false;

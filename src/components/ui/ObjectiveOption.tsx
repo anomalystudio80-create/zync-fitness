@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TYPE } from "@/lib/fonts";

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/ScaledText";
 
 import { TYPE } from "@/lib/fonts";
 import { GLASS, ZYNC } from "@/lib/theme";

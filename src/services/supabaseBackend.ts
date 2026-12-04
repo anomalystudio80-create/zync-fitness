@@ -14,6 +14,7 @@ import type {
   StreakResult,
   WorkoutDraft,
 } from "@/services/backendTypes";
+import { appleRevocationCode } from "@/services/appleRevoke";
 import { getSupabase } from "@/services/supabase";
 import type {
   DateString,
@@ -127,7 +128,12 @@ class SupabaseBackend implements Backend {
 
   async deleteAccount(): Promise<void> {
     const supabase = getSupabase();
-    const { error } = await supabase.functions.invoke("delete-account", { body: {} });
+    const body: Record<string, string> = {};
+    // Off unless EXPO_PUBLIC_APPLE_REVOKE=1 is set for the build (see appleRevoke.ts).
+    const { data: current } = await supabase.auth.getUser();
+    const appleCode = await appleRevocationCode(current.user?.app_metadata?.providers);
+    if (appleCode) body.apple_authorization_code = appleCode;
+    const { error } = await supabase.functions.invoke("delete-account", { body });
     if (error) throw new Error("Could not delete your account. Try again.");
     // The auth user is gone server-side; clear the local session too.
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});

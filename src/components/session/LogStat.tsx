@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { View } from "react-native";
+import { Text, TextInput } from "@/components/ui/ScaledText";
 
 import { clampExerciseValue } from "@/lib/exerciseLog";
 import { TYPE } from "@/lib/fonts";

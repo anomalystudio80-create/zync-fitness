@@ -2,7 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { GLASS, ZYNC } from "@/lib/theme";
+import { GLASS, UI, ZYNC } from "@/lib/theme";
 
 type SurfaceCardProps = {
   children: ReactNode;
@@ -24,10 +24,10 @@ export function SurfaceCard({
   const content = (
     <View style={[styles.shell, selected && styles.glow]}>
       <View
-        className={`overflow-hidden rounded-[22px] border ${className}`}
+        className={`overflow-hidden rounded-[24px] border ${className}`}
         style={{
-          borderColor: selected ? GLASS.orangeBorder : GLASS.border,
-          backgroundColor: selected ? "rgba(255,92,0,0.10)" : GLASS.surface,
+          borderColor: selected ? GLASS.orangeBorder : UI.cardBorder,
+          backgroundColor: selected ? UI.orangeTint : ZYNC.surface,
         }}
       >
         <LinearGradient
@@ -50,7 +50,7 @@ export function SurfaceCard({
 }
 
 const styles = StyleSheet.create({
-  shell: { borderRadius: 22 },
+  shell: { borderRadius: UI.radius.card },
   glow: {
     shadowColor: ZYNC.orange,
     shadowOpacity: 0.28,

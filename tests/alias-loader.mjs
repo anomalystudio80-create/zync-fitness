@@ -1,10 +1,19 @@
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const srcRoot = path.resolve(import.meta.dirname, "../src");
 
+const stubs = path.resolve(import.meta.dirname, "stubs");
+const STUBBED = new Map([
+  ["expo-localization", path.join(stubs, "expo-localization.ts")],
+  ["@react-native-async-storage/async-storage", path.join(stubs, "async-storage.ts")],
+]);
+
 export async function resolve(specifier, context, nextResolve) {
+  const stub = STUBBED.get(specifier);
+  if (stub) return asFile(stub, specifier);
+
   if (specifier.startsWith("@/")) {
     return asFile(path.join(srcRoot, specifier.slice(2)), specifier);
   }
@@ -36,5 +45,5 @@ function firstExisting(base) {
     path.join(base, "index.ts"),
     path.join(base, "index.tsx"),
   ];
-  return candidates.find((file) => existsSync(file)) ?? null;
+  return candidates.find((file) => existsSync(file) && statSync(file).isFile()) ?? null;
 }

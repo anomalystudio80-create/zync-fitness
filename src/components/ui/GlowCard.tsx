@@ -2,7 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 
 type Accent = "none" | "orange" | "steel";
 
@@ -19,7 +19,7 @@ type GlowCardProps = {
 };
 
 const ACCENT_BORDER: Record<Accent, string> = {
-  none: "rgba(255,255,255,0.07)",
+  none: UI.cardBorder,
   orange: "rgba(255,92,0,0.45)",
   steel: "rgba(10,132,255,0.4)",
 };
@@ -48,7 +48,7 @@ export function GlowCard({
       style={[
         styles.card,
         { borderColor: ACCENT_BORDER[tone] },
-        selected && { backgroundColor: "rgba(255,92,0,0.10)" },
+        selected && { backgroundColor: UI.orangeTint },
       ]}
     >
       <LinearGradient
@@ -77,12 +77,12 @@ export function GlowCard({
 }
 
 const styles = StyleSheet.create({
-  shell: { borderRadius: 22 },
+  shell: { borderRadius: UI.radius.card },
   glow: { shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   card: {
-    borderRadius: 22,
+    borderRadius: UI.radius.card,
     borderWidth: 1,
-    backgroundColor: "rgba(28,30,38,0.88)",
+    backgroundColor: ZYNC.surface,
     overflow: "hidden",
   },
   sheen: { position: "absolute", top: 0, left: 0, right: 0, height: 60 },

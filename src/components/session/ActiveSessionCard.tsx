@@ -4,10 +4,9 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "@/components/ui/ScaledText";
 
 import { GradientButton } from "@/components/ui/GradientButton";
 import { ZYNC } from "@/components/FlexCard";
@@ -33,6 +32,7 @@ import { muscleLabel } from "@/lib/muscles";
 import {
   composeFeedback,
   FEEL_CHIPS,
+  FEEL_LABEL_KEY,
   type FeelChip,
 } from "@/lib/negotiate";
 import type { WeightUnit } from "@/lib/units";
@@ -40,6 +40,7 @@ import { fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
 import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
+import { UI } from "@/lib/theme";
 
 const BORDER = "#2C2E3A";
 
@@ -256,7 +257,7 @@ export function ActiveSessionCard({
                 style={[styles.feelChip, selected && styles.feelChipOn]}
               >
                 <Text style={[styles.feelChipText, selected && styles.feelChipTextOn]}>
-                  {chip}
+                  {t(FEEL_LABEL_KEY[chip])}
                 </Text>
               </Pressable>
             );
@@ -356,10 +357,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   exercise: {
-    backgroundColor: "rgba(28,30,38,0.88)",
+    backgroundColor: ZYNC.surface,
     borderColor: BORDER,
     borderWidth: 1,
-    borderRadius: 22,
+    borderRadius: UI.radius.card,
     paddingHorizontal: 14,
     paddingVertical: 14,
   },
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
   },
   timed: {
     marginTop: 10,
-    width: 96,
+    minWidth: 96,
   },
   error: {
     fontFamily: FONTS.satoshiMedium,
@@ -417,7 +418,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor: "rgba(28,30,38,0.88)",
+    backgroundColor: ZYNC.surface,
     paddingVertical: 9,
   },
   feelChipOn: {
@@ -439,7 +440,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor: "rgba(28,30,38,0.88)",
+    backgroundColor: ZYNC.surface,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontFamily: FONTS.satoshiMedium,

@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { ONBOARD, SelectCard } from "@/components/onboarding/SelectCard";
 import { sexLabel } from "@/lib/bioProfile";
@@ -81,6 +82,5 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.satoshiBold,
     fontSize: 16,
     color: ONBOARD.ink,
-    fontWeight: "700",
   },
 });

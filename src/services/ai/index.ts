@@ -4,15 +4,21 @@ import { parseTrainerResponse } from "@/services/ai/schema";
 import type { TrainerEngine, TrainerRequest, TrainerResponse } from "@/services/ai/types";
 import { getSupabase, isSupabaseConfigured } from "@/services/supabase";
 import { getLanguage } from "@/i18n";
+import { coachFailureKind, httpStatusOf, type CoachFailureKind } from "@/lib/coachErrors";
 
 export type { TrainerContext, TrainerRequest, TrainerResponse } from "@/services/ai/types";
 export { buildTrainerContext } from "@/services/ai/context";
 export { toWorkoutDraft } from "@/services/ai/types";
 
 export class TrainerError extends Error {
-  constructor(message: string) {
+  /** HTTP status from the Edge Function when there was one (402 = Premium required). */
+  readonly status: number | null;
+  readonly kind: CoachFailureKind;
+  constructor(message: string, status: number | null = null) {
     super(message);
     this.name = "TrainerError";
+    this.status = status;
+    this.kind = coachFailureKind(status);
   }
 }
 
@@ -58,7 +64,7 @@ export async function completeCheckIn(
       error instanceof Error && error.message.trim()
         ? error.message
         : "Couldn't reach trainer";
-    throw error instanceof TrainerError ? error : new TrainerError(message);
+    throw error instanceof TrainerError ? error : new TrainerError(message, httpStatusOf(error));
   }
 }
 

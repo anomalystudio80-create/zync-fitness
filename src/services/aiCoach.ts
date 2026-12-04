@@ -1,7 +1,7 @@
-import { normalizeMuscleGroups } from "@/lib/muscles";
+import { muscleLabel, normalizeMuscleGroups } from "@/lib/muscles";
 import { getSupabase, isSupabaseConfigured } from "@/services/supabase";
 import type { Equipment } from "@/types/database";
-import { getLanguage } from "@/i18n";
+import { getLanguage, t } from "@/i18n";
 
 export const BIOLOGICAL_SEXES = ["male", "female"] as const;
 export type BiologicalSex = (typeof BIOLOGICAL_SEXES)[number];
@@ -190,8 +190,8 @@ export function fallbackTrainingProtocol(
     split: [
       {
         day: 1,
-        title: "Push strength",
-        focus: "Chest, shoulders, triceps",
+        title: t("fallback.pushTitle"),
+        focus: t("fallback.pushFocus"),
         repRange: range,
         exercises: [
           {
@@ -216,8 +216,8 @@ export function fallbackTrainingProtocol(
       },
       {
         day: 2,
-        title: "Pull strength",
-        focus: "Back, lats, biceps",
+        title: t("fallback.pullTitle"),
+        focus: t("fallback.pullFocus"),
         repRange: range,
         exercises: [
           {
@@ -242,8 +242,8 @@ export function fallbackTrainingProtocol(
       },
       {
         day: 3,
-        title: "Lower body",
-        focus: "Quads, glutes, hamstrings",
+        title: t("fallback.lowerTitle"),
+        focus: t("fallback.lowerFocus"),
         repRange: range,
         exercises: [
           {
@@ -270,25 +270,22 @@ export function fallbackTrainingProtocol(
     recovery: {
       strategy:
         userProfile.biologicalSex === "female"
-          ? "Prioritise sleep and slightly longer rest between heavy lower-body days."
-          : "Sleep, protein, and 48 hours before repeating the same region.",
-      restDays: "One full rest or active-recovery day after each training day when possible.",
-      notes: `${userProfile.fitnessLevel} ${userProfile.primaryGoal} fallback protocol.`,
+          ? t("fallback.recoveryFemale")
+          : t("fallback.recoveryDefault"),
+      restDays: t("fallback.restDays"),
+      notes: t("fallback.notes"),
     },
   };
 }
 
 export function fallbackFlexCardInsight(
-  userProfile: BioProfile,
+  _userProfile: BioProfile,
   workout: FlexCardWorkoutPayload,
 ): string {
-  if (workout.isRecovery) return "Recovery locked the streak in.";
-  const muscle = workout.targetedMuscles[0];
-  if (muscle) {
-    const words = `${muscle} feeds ${userProfile.primaryGoal} today.`.split(" ");
-    return words.slice(0, 6).join(" ");
-  }
-  return `${userProfile.primaryGoal} session in the bank.`;
+  if (workout.isRecovery) return t("fallback.insightRecovery");
+  const muscle = normalizeMuscleGroups(workout.targetedMuscles)[0];
+  if (muscle) return t("fallback.insightMuscle", { muscle: muscleLabel(muscle) });
+  return t("fallback.insightSession");
 }
 
 export function isBiologicalSex(value: unknown): value is BiologicalSex {

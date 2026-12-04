@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/ScaledText";
 
 import { ZYNC } from "@/components/FlexCard";
 import { clampExerciseValue, EXERCISE_LIMITS, formatWeight } from "@/lib/exerciseLog";
@@ -271,7 +272,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     flexBasis: 0,
     minWidth: 0,
-    height: 36,
+    minHeight: 36,
     paddingHorizontal: 6,
     borderRadius: 12,
     borderWidth: 1,
@@ -290,7 +291,7 @@ const styles = StyleSheet.create({
   },
   check: {
     width: CHECK_COL,
-    height: 36,
+    minHeight: 36,
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",

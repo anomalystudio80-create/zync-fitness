@@ -1,9 +1,16 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 
 import { LogMealSheet } from "@/components/fuel/LogMealSheet";
+import { MacrosCompleteModal } from "@/components/fuel/MacrosCompleteModal";
+import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
+import { macroRings, macrosComplete, shouldShowMacroComplete, type MacroRing } from "@/lib/fuel/macroComplete";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Screen } from "@/components/ui/Screen";
+import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { PageHeader } from "@/components/ui/SectionHeading";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
@@ -19,6 +26,7 @@ import {
 } from "@/lib/fuel/parseMealText";
 import { entrySourceForFood, persistableMacros, sumFuelDay } from "@/lib/fuel/totals";
 import { afterSessionFoods, beforeSessionFoods } from "@/lib/fuel/suggestions";
+import { foodDisplayName } from "@/lib/fuel/displayName";
 import { computeFuelTarget, type ComputedFuelTarget } from "@/lib/fuel/targets";
 import { describeReadiness } from "@/lib/readiness";
 import { ZYNC } from "@/lib/theme";
@@ -90,6 +98,30 @@ export default function FuelScreen() {
   const target: ComputedFuelTarget | FuelTarget | null = savedTarget ?? computed;
   const approximate = savedTarget ? false : Boolean(computed?.approximate);
   const eaten = useMemo(() => sumFuelDay(entries), [entries]);
+  const [macroShownOn, setMacroShownOn] = useState<string | null | undefined>(undefined);
+  const [macroReward, setMacroReward] = useState<MacroRing[] | null>(null);
+
+  useEffect(() => {
+    setMacroShownOn(undefined);
+    if (!session) return;
+    let live = true;
+    void readDailyFlag(session.userId, "macros-complete").then((value) => {
+      if (live) setMacroShownOn(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, [session]);
+
+  // "¡Macros completados!" once per day, when calories + protein land on target.
+  useEffect(() => {
+    if (!session || !target || macroShownOn === undefined || logSlot || macroReward) return;
+    const day = today();
+    if (!shouldShowMacroComplete({ complete: macrosComplete(eaten, target), today: day, shownOn: macroShownOn })) return;
+    setMacroShownOn(day);
+    setMacroReward(macroRings(eaten, target));
+    void markDailyFlag(session.userId, "macros-complete", day);
+  }, [eaten, logSlot, macroReward, macroShownOn, session, target]);
   const readiness = useMemo(
     () =>
       describeReadiness({
@@ -128,6 +160,8 @@ export default function FuelScreen() {
     Boolean(target) &&
     trainingDay &&
     entries.length > 0 &&
+    // Protein is a known-foods lower bound while an item lacks macros; don't nag on it.
+    eaten.macrosComplete &&
     eaten.calories >= target!.calories * 0.5 &&
     eaten.protein < target!.protein_g;
 
@@ -189,59 +223,69 @@ export default function FuelScreen() {
 
         {schemaMissing ? (
           <View className="mt-4 px-5">
-            <SurfaceCard className="px-4 py-4">
-              <Heading style={{ fontSize: 16 }}>{t("fuel.migrationTitle")}</Heading>
-              <Body style={styles.note}>
-                {t("fuel.migrationBody")}
-              </Body>
-            </SurfaceCard>
+            <ErrorState icon="database-alert-outline" title={t("fuel.migrationTitle")} body={t("fuel.migrationBody")} />
           </View>
         ) : (
           <>
             <View className="mt-4 px-5">
               <SurfaceCard className="px-4 py-4">
                 {!target ? (
-                  <>
-                    <Heading style={{ fontSize: 18 }}>{t("fuel.noTargetTitle")}</Heading>
-                    <Body style={styles.note}>
-                      {t("fuel.noTargetBody")}
-                    </Body>
-                  </>
+                  <EmptyState
+                    variant="plain"
+                    compact
+                    icon="target"
+                    title={t("fuel.noTargetTitle")}
+                    body={t("fuel.noTargetBody")}
+                  />
                 ) : (
                   <>
+                    <View style={styles.heroRow}>
+                      <ProgressRing
+                        size={84}
+                        stroke={9}
+                        progress={target.calories > 0 ? Math.min(1, eaten.calories / target.calories) : 0}
+                        glow={overBy <= 0 && eaten.calories >= target.calories * 0.95}
+                      >
+                        <MaterialCommunityIcons name="fire" size={24} color={overBy > 0 ? ZYNC.ember : ZYNC.orange} />
+                      </ProgressRing>
+                      <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.hero}>
                       {overBy > 0 ? t("fuel.overBy", { n: overBy }) : t("fuel.left", { n: Math.max(0, target.calories - eaten.calories) })}
                     </Text>
                     <Body style={styles.note}>
-                      {!eaten.macrosComplete
-                        ? t("fuel.macrosIncomplete")
-                        : overBy > 0
+                      {overBy > 0
                           ? t("fuel.overNote")
                           : approximate
                             ? t("fuel.approxNote")
                             : t("fuel.loggedNote", { eaten: eaten.calories, target: target.calories })}
                     </Body>
+                    {eaten.incompleteCount > 0 ? (
+                      // One kcal-only food no longer blanks the day: bars sum the known foods,
+                      // and this small note says how many items still lack macros.
+                      <Body style={styles.partialNote}>
+                        {t("fuel.macrosPartial", { count: eaten.incompleteCount })}
+                      </Body>
+                    ) : null}
+                      </View>
+                    </View>
                     <View className="mt-4 gap-2.5">
                       <MacroBar
                         label={t("fuel.protein")}
                         eaten={eaten.protein}
                         goal={target.protein_g}
                         tint={ZYNC.steel}
-                        incomplete={!eaten.macrosComplete}
                       />
                       <MacroBar
                         label={t("fuel.carbs")}
                         eaten={eaten.carbs}
                         goal={target.carbs_g}
                         tint={ZYNC.orange}
-                        incomplete={!eaten.macrosComplete}
                       />
                       <MacroBar
                         label={t("fuel.fat")}
                         eaten={eaten.fat}
                         goal={target.fat_g}
                         tint={ZYNC.ghost}
-                        incomplete={!eaten.macrosComplete}
                       />
                     </View>
                     {proteinShort ? (
@@ -309,7 +353,7 @@ export default function FuelScreen() {
               ) : null}
             </View>
 
-            <Body style={styles.footer}>{t("fuel.photoLater")}</Body>
+            <Body style={styles.footer}>{t("fuel.photoFooter")}</Body>
           </>
         )}
       </ScrollView>
@@ -323,6 +367,11 @@ export default function FuelScreen() {
           setPreset(null);
         }}
         onSave={(foods) => void saveFoods(foods, preset ? "template" : "text")}
+      />
+    <MacrosCompleteModal
+        rings={macroReward}
+        name={profile?.display_name?.trim().split(/\s+/)[0] ?? null}
+        onClose={() => setMacroReward(null)}
       />
     </Screen>
   );
@@ -343,7 +392,7 @@ function SuggestCard({
       <View className="mt-2 gap-1">
         {foods.map((food) => (
           <Body key={food.name} style={{ fontSize: 13 }}>
-            {food.name}
+            {foodDisplayName(food.name)}
             <Text style={{ color: ZYNC.ghost }}>
               {food.calories == null
                 ? `  ${t("fuel.kcalUnknown")}`
@@ -392,14 +441,14 @@ function MealSection({
         entries.map((entry) => (
           <View key={entry.id} className="mt-2 flex-row items-center justify-between gap-3">
             <Body numberOfLines={1} style={{ flex: 1, fontSize: 13 }}>
-              {entry.name}
+              {foodDisplayName(entry.name)}
             </Body>
             <Body style={{ fontSize: 12, color: ZYNC.ghost }}>
               {entry.source === "manual" &&
               entry.protein_g === 0 &&
               entry.carbs_g === 0 &&
               entry.fat_g === 0
-                ? `${entry.calories} kcal · ${t("fuel.kcalAwaiting")}`
+                ? `${entry.calories} kcal · ${t("fuel.macrosAwaiting")}`
                 : `${entry.calories} kcal`}
             </Body>
             <Pressable accessibilityRole="button" onPress={() => onRemove(entry.id)} hitSlop={6}>
@@ -451,10 +500,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.4,
   },
+  heroRow: { flexDirection: "row", alignItems: "center", gap: 16 },
   hero: {
     ...TYPE.clash,
-    fontSize: 40,
-    lineHeight: 46,
+    fontSize: 32,
+    lineHeight: 38,
     color: ZYNC.ink,
   },
   note: {
@@ -462,6 +512,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: ZYNC.ghost,
+  },
+  partialNote: {
+    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 16,
+    color: ZYNC.orange,
   },
   track: {
     marginTop: 4,

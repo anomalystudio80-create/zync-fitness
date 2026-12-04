@@ -1,10 +1,15 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, View } from "react-native";
+
+import { GradientButton } from "@/components/ui/GradientButton";
+import { IconTile } from "@/components/ui/IconRow";
+import { Text } from "@/components/ui/ScaledText";
 
 import { formatExerciseVolume } from "@/lib/exerciseLog";
 import { TYPE } from "@/lib/fonts";
 import { muscleLabel } from "@/lib/muscles";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import type { WorkoutDraft } from "@/services/backendTypes";
 import type { ProposalState } from "@/types/chat";
 import { t } from "@/i18n";
@@ -32,33 +37,44 @@ export function ProposalCard({
   );
 
   const isRecovery = proposal.type === "Active Recovery";
+  const tint = isRecovery ? ZYNC.steel : ZYNC.orange;
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { borderColor: isRecovery ? "rgba(10,132,255,0.32)" : UI.orangeLine }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[isRecovery ? "rgba(10,132,255,0.12)" : "rgba(255,92,0,0.14)", "rgba(28,30,38,0)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.6, y: 0.7 }}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.header}>
-        <MaterialCommunityIcons
-          name={isRecovery ? "spa-outline" : "dumbbell"}
-          size={15}
-          color={isRecovery ? ZYNC.steel : ZYNC.ember}
-        />
-        <Text style={styles.title}>
-          {isRecovery ? t("proposal.recovery") : t("proposal.training")}
-        </Text>
-        <Text style={styles.minutes}>~{minutes} min</Text>
+        <IconTile icon={isRecovery ? "spa-outline" : "dumbbell"} tint={tint} size={36} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.title} numberOfLines={2}>
+            {isRecovery ? t("proposal.recovery") : t("proposal.training")}
+          </Text>
+          <Text style={styles.minutes}>
+            ~{Math.round(minutes)} min · {t("coachUi.exercises", { count: proposal.exercises.length })}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.list}>
         {proposal.exercises.map((exercise, index) => (
-          <View key={`${exercise.exercise_name}-${index}`}>
-            <View className="flex-row items-baseline justify-between">
-              <Text style={styles.exercise}>{exercise.exercise_name}</Text>
-              <Text style={styles.volume}>{formatExerciseVolume(exercise)}</Text>
+          <View key={`${exercise.exercise_name}-${index}`} style={styles.row}>
+            <View style={styles.index}>
+              <Text style={styles.indexLabel}>{index + 1}</Text>
             </View>
-            {exercise.target_muscles.length > 0 ? (
-              <Text style={styles.muscles}>
-                {exercise.target_muscles.map(muscleLabel).join(" · ")}
-              </Text>
-            ) : null}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View className="flex-row items-baseline justify-between">
+                <Text style={styles.exercise}>{exercise.exercise_name}</Text>
+                <Text style={styles.volume}>{formatExerciseVolume(exercise)}</Text>
+              </View>
+              {exercise.target_muscles.length > 0 ? (
+                <Text style={styles.muscles}>{exercise.target_muscles.map(muscleLabel).join(" · ")}</Text>
+              ) : null}
+            </View>
           </View>
         ))}
       </View>
@@ -72,48 +88,31 @@ export function ProposalCard({
       ) : onAccept ? (
         <View style={styles.actions}>
           {onDecline ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={onDecline}
-              className="flex-1 py-2.5 active:opacity-70"
-            >
-              <Text style={styles.decline}>{t("proposal.notThis")}</Text>
-            </Pressable>
+            <GradientButton label={t("proposal.notThis")} onPress={onDecline} variant="glass" size="md" style={{ flex: 1 }} />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
+          <GradientButton
+            label={isRecovery ? t("proposal.checkInRest") : replace ? t("proposal.replace") : t("proposal.start")}
             onPress={onAccept}
-            style={[
-              styles.accept,
-              { backgroundColor: isRecovery ? "rgba(10,132,255,0.12)" : "rgba(255,69,58,0.12)" },
-            ]}
-          >
-            <Text style={[styles.acceptLabel, { color: isRecovery ? ZYNC.steel : ZYNC.ember }]}>
-              {isRecovery
-                ? t("proposal.checkInRest")
-                : replace
-                  ? t("proposal.replace")
-                  : t("proposal.start")}
-            </Text>
-          </Pressable>
+            size="md"
+            icon={isRecovery ? undefined : "arrow-right"}
+            style={{ flex: 1.4 }}
+          />
         </View>
       ) : null}
     </View>
   );
 }
 
-function StatusFooter({
-  label,
-  tone,
-}: {
-  label: string;
-  tone: "hot" | "muted";
-}) {
+function StatusFooter({ label, tone }: { label: string; tone: "hot" | "muted" }) {
+  const hot = tone === "hot";
   return (
     <View style={styles.footer}>
-      <Text style={[styles.footerLabel, { color: tone === "hot" ? ZYNC.orange : ZYNC.ghost }]}>
-        {label}
-      </Text>
+      <MaterialCommunityIcons
+        name={hot ? "check-circle" : "clock-outline"}
+        size={15}
+        color={hot ? ZYNC.orange : ZYNC.ghost}
+      />
+      <Text style={[styles.footerLabel, { color: hot ? ZYNC.orange : ZYNC.ghost }]}>{label}</Text>
     </View>
   );
 }
@@ -126,93 +125,41 @@ function estimateMinutes(exercise: WorkoutDraft["exercises"][number]): number {
 
 const styles = StyleSheet.create({
   card: {
-    marginTop: 8,
+    marginTop: 10,
     overflow: "hidden",
-    borderRadius: 22,
+    borderRadius: UI.radius.card,
     borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.35)",
-    backgroundColor: "rgba(28,30,38,0.92)",
+    backgroundColor: ZYNC.surface,
   },
-  header: {
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
+  title: { ...TYPE.clash, fontSize: 17, lineHeight: 22, color: ZYNC.ink, letterSpacing: -0.2 },
+  minutes: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost },
+  list: { gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  row: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  index: {
+    marginTop: 1,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: UI.sunken,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+  },
+  indexLabel: { ...TYPE.satoshiBold, fontSize: 11, color: ZYNC.ghost },
+  exercise: { ...TYPE.satoshiBold, flex: 1, paddingRight: 8, fontSize: 14, color: ZYNC.ink },
+  volume: { ...TYPE.satoshi, fontSize: 12, color: UI.softInk },
+  muscles: { ...TYPE.satoshi, marginTop: 2, fontSize: 11, color: UI.muted },
+  actions: { flexDirection: "row", gap: 10, paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
+  footer: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.08)",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  title: {
-    ...TYPE.satoshiBold,
-    flex: 1,
-    fontSize: 12,
-    color: ZYNC.ink,
-  },
-  minutes: {
-    ...TYPE.satoshi,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: ZYNC.ghost,
-  },
-  list: {
-    gap: 10,
-    paddingHorizontal: 14,
+    justifyContent: "center",
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: UI.cardBorder,
     paddingVertical: 12,
   },
-  exercise: {
-    ...TYPE.satoshi,
-    flex: 1,
-    paddingRight: 8,
-    fontSize: 12,
-    color: ZYNC.ink,
-  },
-  volume: {
-    ...TYPE.satoshi,
-    fontSize: 11,
-    color: ZYNC.ghost,
-  },
-  muscles: {
-    ...TYPE.satoshi,
-    marginTop: 2,
-    fontSize: 10,
-    color: ZYNC.ghost,
-  },
-  actions: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.08)",
-  },
-  decline: {
-    ...TYPE.satoshiBold,
-    textAlign: "center",
-    fontSize: 12,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    color: ZYNC.ghost,
-  },
-  accept: {
-    flex: 1,
-    paddingVertical: 12,
-    backgroundColor: "rgba(255,92,0,0.10)",
-  },
-  acceptLabel: {
-    ...TYPE.satoshiBold,
-    textAlign: "center",
-    fontSize: 12,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
-  footer: {
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.08)",
-    paddingVertical: 10,
-  },
-  footerLabel: {
-    ...TYPE.satoshiBold,
-    textAlign: "center",
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
+  footerLabel: { ...TYPE.satoshiBold, fontSize: 12, letterSpacing: 0.4 },
 });

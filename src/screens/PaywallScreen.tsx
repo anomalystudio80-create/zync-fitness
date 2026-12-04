@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,10 +11,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import type { PurchasesPackage } from "react-native-purchases";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, G, Path, RadialGradient, Stop } from "react-native-svg";
@@ -28,20 +28,87 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Body, Heading } from "@/components/ui/Typography";
 import { useI18n } from "@/i18n";
 import { TYPE } from "@/lib/fonts";
+import { useAuth } from "@/hooks/useAuth";
+import { OBJECTIVE_META } from "@/lib/objectives";
+import { isPaywallMoment, shouldShowClosingOffer, type PaywallMoment } from "@/lib/paywallMoments";
+import { loadMomentState, recordMomentShown } from "@/lib/paywallMomentsStore";
+import { getReminderCapability } from "@/lib/trialReminder";
+import { trackPaywallEvent } from "@/lib/paywallEvents";
+import { defaultPackageId, intlMoney, priceAnchor, type PriceAnchor } from "@/lib/paywallPricing";
 import { useSubscription } from "@/lib/subscription";
+import {
+  trialTimeline,
+  type IntroOffer,
+  type ReminderCapability,
+  type TimelineStep,
+} from "@/lib/subscription/trial";
 import { ZYNC } from "@/lib/theme";
 
 const TERMS_URL = "https://zyncprotocol.com/terms/";
 const PRIVACY_URL = "https://zyncprotocol.com/privacy/";
 const HERO_HEIGHT = 220;
 
-type TFn = (k: string, o?: Record<string, unknown>) => string;
+export type TFn = (k: string, o?: Record<string, unknown>) => string;
+
+/** Hero copy per entry point; `moment` comes from the automatic paywall triggers. */
+const HERO_KEYS: Record<PaywallMoment | "default", { kicker: string; title: string; accent: string; subhead: string }> = {
+  default: { kicker: "paywall.kicker", title: "paywall.heroTitle", accent: "paywall.heroAccent", subhead: "paywall.subhead" },
+  "first-workout": {
+    kicker: "paywall.firstWorkoutKicker",
+    title: "paywall.firstWorkoutTitle",
+    accent: "paywall.firstWorkoutAccent",
+    subhead: "paywall.firstWorkoutSubhead",
+  },
+  "week-one": {
+    kicker: "paywall.weekOneKicker",
+    title: "paywall.weekOneTitle",
+    accent: "paywall.weekOneAccent",
+    subhead: "paywall.weekOneSubhead",
+  },
+  "plan-ready": {
+    kicker: "paywall.planReadyKicker",
+    title: "paywall.planReadyTitle",
+    accent: "paywall.planReadyAccent",
+    subhead: "paywall.planReadySubhead",
+  },
+  "photo-scan": {
+    kicker: "paywall.photoKicker",
+    title: "paywall.photoTitle",
+    accent: "paywall.photoAccent",
+    subhead: "paywall.photoSubhead",
+  },
+  "coach-limit": {
+    kicker: "paywall.coachLimitKicker",
+    title: "paywall.coachLimitHeroTitle",
+    accent: "paywall.coachLimitAccent",
+    subhead: "paywall.coachLimitSubhead",
+  },
+};
 
 export function PaywallScreen() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { packages, isLoading, isPremium, isEnabled, purchase, restore, refreshOfferings } =
-    useSubscription();
+  const {
+    packages,
+    isLoading,
+    isPremium,
+    isEnabled,
+    purchase,
+    restore,
+    refreshOfferings,
+    introOffer,
+    canRedeemCode,
+    redeemOfferCode,
+    closingOffer,
+  } = useSubscription();
+  const { session, profile } = useAuth();
+  const userId = session?.userId ?? null;
+  const [reminder, setReminder] = useState<ReminderCapability>("denied");
+  const redeemStarted = useRef(false);
+  const params = useLocalSearchParams<{ moment?: string }>();
+  const moment: PaywallMoment | null = isPaywallMoment(params.moment) ? params.moment : null;
+  const source = moment ?? "manual";
+  const hero = HERO_KEYS[moment ?? "default"];
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
 
@@ -50,32 +117,64 @@ export function PaywallScreen() {
   }, [refreshOfferings]);
 
   useEffect(() => {
-    if (!selected && packages[0]) setSelected(packages[0].identifier);
+    void getReminderCapability().then(setReminder);
+  }, []);
+
+  useEffect(() => {
+    // Yearly stays the default selection.
+    if (!selected && packages.length > 0) setSelected(defaultPackageId(packages));
   }, [packages, selected]);
 
-  const close = () => {
+  const dismiss = () => {
     if (router.canGoBack()) router.back();
     else router.replace("/(tabs)");
   };
 
-  const chosen = packages.find((p) => p.identifier === selected) ?? null;
+  /** "user" = the X; purchases, restores and redemptions close with "done". */
+  const close = (reason: "user" | "done" = "user") => {
+    trackPaywallEvent("paywall_closed", { source, reason });
+    if (reason !== "user" || !userId || !closingOffer || isPremium) {
+      dismiss();
+      return;
+    }
+    // First close ever: one real App Store offer, then never again.
+    void loadMomentState(userId)
+      .then(async (state) => {
+        if (!shouldShowClosingOffer({ state, isPremium, offerAvailable: true, source })) return false;
+        await recordMomentShown(userId, "closing-offer");
+        return true;
+      })
+      .catch(() => false)
+      .then((show) => (show ? router.replace("/paywall-offer") : dismiss()));
+  };
 
-  // Yearly vs. 12 × monthly, from real store prices only.
-  const savePct = useMemo(() => {
-    const yearly = packages.find((p) => p.packageType === "ANNUAL")?.product.price;
-    const monthly = packages.find((p) => p.packageType === "MONTHLY")?.product.price;
-    if (!yearly || !monthly) return 0;
-    const pct = Math.round((1 - yearly / (monthly * 12)) * 100);
-    return pct > 0 ? pct : 0;
-  }, [packages]);
+  const chosen = packages.find((p) => p.identifier === selected) ?? null;
+  const chosenOffer = chosen ? introOffer(chosen) : null;
+  // Kicker advertises the trial only when StoreKit says this Apple ID can get it.
+  const trialOffer = packages.map((p) => introOffer(p)).find((o) => o?.free) ?? null;
+
+  const shownLogged = useRef(false);
+  useEffect(() => {
+    if (shownLogged.current || isLoading) return;
+    shownLogged.current = true;
+    trackPaywallEvent("paywall_shown", { source, trialEligible: Boolean(trialOffer), premium: isPremium });
+  }, [isLoading, isPremium, source, trialOffer]);
+
+  // Yearly vs. 12 × monthly and yearly-per-month, from live store prices only.
+  const anchor = useMemo(() => priceAnchor(packages, intlMoney), [packages]);
+  const savePct = anchor.savePct;
 
   const buy = async () => {
     if (!chosen) return;
     setBusy("buy");
+    const props = { source, product: chosen.product.identifier, trial: Boolean(chosenOffer?.free) };
+    trackPaywallEvent("purchase_started", props);
     try {
       const outcome = await purchase(chosen);
-      if (outcome === "purchased") close();
+      trackPaywallEvent(outcome === "purchased" ? "purchase_completed" : "purchase_cancelled", props);
+      if (outcome === "purchased") close("done");
     } catch (error) {
+      trackPaywallEvent("purchase_failed", props);
       Alert.alert(t("paywall.errorTitle"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(null);
@@ -86,21 +185,54 @@ export function PaywallScreen() {
     setBusy("restore");
     try {
       const ok = await restore();
+      trackPaywallEvent(ok ? "restore_completed" : "restore_empty", { source });
       Alert.alert(ok ? t("paywall.restoredTitle") : t("paywall.nothingTitle"), ok ? t("paywall.restoredBody") : t("paywall.nothingBody"));
-      if (ok) close();
+      if (ok) close("done");
     } catch (error) {
+      trackPaywallEvent("restore_failed", { source });
       Alert.alert(t("paywall.errorTitle"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(null);
     }
   };
 
+  const onRedeem = async () => {
+    try {
+      await redeemOfferCode();
+      redeemStarted.current = true;
+      trackPaywallEvent("offer_code_sheet_opened", { source });
+    } catch {
+      // The sheet can fail if the App Store terms haven't been accepted on this device.
+      Alert.alert(t("paywall.redeemErrorTitle"), t("paywall.redeemErrorBody"));
+    }
+  };
+
+  // Apple's sheet has no result callback: Premium arriving after it opened means it worked.
+  useEffect(() => {
+    if (!isPremium || !redeemStarted.current) return;
+    redeemStarted.current = false;
+    trackPaywallEvent("offer_code_redeemed", { source });
+    Alert.alert(t("paywall.redeemedTitle"), t("paywall.redeemedBody"), [{ text: t("paywall.redeemedOk"), onPress: () => close("done") }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPremium]);
+
   const features: { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string }[] = [
     { icon: "lightning-bolt", label: t("paywall.feature1") },
     { icon: "refresh", label: t("paywall.feature2") },
     { icon: "chart-timeline-variant", label: t("paywall.feature3") },
+    { icon: "camera-outline", label: t("paywall.feature5") },
     { icon: "translate", label: t("paywall.feature4") },
   ];
+
+  const timeline = isPremium ? null : trialTimeline(chosenOffer, reminder);
+  const chargeLine = chosen ? `${chosen.product.priceString}${perLabel(t, chosen)}` : "";
+  const subhead =
+    moment === "plan-ready" && profile
+      ? t(hero.subhead, {
+          goal: OBJECTIVE_META[profile.objective]?.label ?? "",
+          minutes: profile.session_minutes,
+        })
+      : t(hero.subhead);
 
   const ctaDisabled = !chosen || isPremium || busy !== null;
 
@@ -114,11 +246,16 @@ export function PaywallScreen() {
         <Hero topInset={insets.top} />
 
         <View style={styles.body}>
-          <Pill label={t("paywall.kicker")} tone="orange" icon="lightning-bolt" uppercase style={styles.kicker} />
+          <Pill
+            label={
+              trialOffer && !isPremium
+                ? t("paywall.trialKicker", { count: trialOffer.count, unit: unitLabel(t, trialOffer.unit, trialOffer.count) })
+                : t(hero.kicker)
+            } tone="orange" icon="lightning-bolt" uppercase style={styles.kicker} />
 
-          <Heading style={styles.title}>{t("paywall.heroTitle")}</Heading>
-          <Heading style={[styles.title, styles.titleAccent]}>{t("paywall.heroAccent")}</Heading>
-          <Body style={styles.sub}>{t("paywall.subhead")}</Body>
+          <Heading style={styles.title}>{t(hero.title)}</Heading>
+          <Heading style={[styles.title, styles.titleAccent]}>{t(hero.accent)}</Heading>
+          <Body style={styles.sub}>{subhead}</Body>
 
           {isPremium ? (
             <View style={styles.premiumNote}>
@@ -139,7 +276,9 @@ export function PaywallScreen() {
                 <PackageCard
                   key={pkg.identifier}
                   pkg={pkg}
+                  offer={introOffer(pkg)}
                   savePct={savePct}
+                  anchor={anchor}
                   selected={pkg.identifier === selected}
                   onPress={() => setSelected(pkg.identifier)}
                 />
@@ -147,7 +286,15 @@ export function PaywallScreen() {
             )}
           </View>
 
-          <SectionHeading label={t("paywall.included")} style={{ marginTop: 26 }} />
+          {timeline ? <TrialTimeline steps={timeline} chargeLine={chargeLine} /> : null}
+
+          {/* Honest loss framing: what stays free and what Premium adds. */}
+          {!isPremium && packages.length > 0 ? <Body style={styles.keepLine}>{t("paywall.keepLine")}</Body> : null}
+
+          <SectionHeading
+            label={moment === "plan-ready" ? t("paywall.includedPlan") : t("paywall.included")}
+            style={{ marginTop: 26 }}
+          />
           <GlowCard contentStyle={{ paddingVertical: 4 }}>
             {features.map((f, i) => (
               <IconRow key={f.label} icon={f.icon} title={f.label} divider={i > 0} />
@@ -163,7 +310,13 @@ export function PaywallScreen() {
         {packages.length > 0 ? (
           <>
             <GradientButton
-              label={chosen?.product.introPrice ? t("paywall.ctaIntro") : t("paywall.cta")}
+              label={
+                chosenOffer?.free
+                  ? t("paywall.ctaTrial", { count: chosenOffer.count, unit: unitLabel(t, chosenOffer.unit, chosenOffer.count) })
+                  : moment === "plan-ready"
+                    ? t("paywall.ctaPlan")
+                    : t("paywall.cta")
+              }
               icon="arrow-right"
               onPress={() => void buy()}
               disabled={ctaDisabled}
@@ -171,11 +324,24 @@ export function PaywallScreen() {
               style={{ marginTop: 6 }}
             />
             {chosen ? (
-              <Text style={styles.reassureText}>{renewLine(t, chosen)}</Text>
+              <Text style={styles.reassureText}>{renewLine(t, chosen, chosenOffer)}</Text>
             ) : null}
           </>
         ) : !isLoading ? (
           <Body style={[styles.fine, { marginTop: 16 }]}>{t("paywall.noCharge")}</Body>
+        ) : null}
+
+        {canRedeemCode ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t("paywall.redeemHint")}
+            onPress={() => void onRedeem()}
+            disabled={busy !== null}
+            hitSlop={8}
+            style={({ pressed }) => [styles.redeem, (pressed || busy !== null) && { opacity: 0.6 }]}
+          >
+            <Text style={styles.redeemText}>{t("paywall.redeemCode")}</Text>
+          </Pressable>
         ) : null}
 
         <View style={styles.links}>
@@ -192,7 +358,7 @@ export function PaywallScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("paywall.close")}
-        onPress={close}
+        onPress={() => close("user")}
         hitSlop={12}
         style={({ pressed }) => [styles.close, { top: insets.top + 10 }, pressed && { opacity: 0.6 }]}
       >
@@ -321,6 +487,54 @@ function Hero({ topInset }: { topInset: number }) {
   );
 }
 
+/** Vertical trial timeline: today → reminder (only if we can send it) → first charge. */
+function TrialTimeline({ steps, chargeLine }: { steps: TimelineStep[]; chargeLine: string }) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.timeline} accessibilityRole="summary">
+      <SectionHeading label={t("paywall.timelineTitle")} style={{ marginTop: 0, marginBottom: 6 }} />
+      {steps.map((step, index) => {
+        const last = index === steps.length - 1;
+        const title = step.kind === "today" ? t("paywall.timelineToday") : t("paywall.timelineDay", { day: step.day });
+        const body =
+          step.kind === "today"
+            ? t("paywall.timelineTodayBody")
+            : step.kind === "reminder"
+              ? t("paywall.timelineReminderBody")
+              : step.kind === "heads-up"
+                ? t("paywall.timelineHeadsUpBody")
+                : t("paywall.timelineChargeBody", { price: chargeLine });
+        const icon: keyof typeof MaterialCommunityIcons.glyphMap =
+          step.kind === "today" ? "lock-open-variant" : step.kind === "charge" ? "credit-card-outline" : "bell-ring-outline";
+        return (
+          <View key={`${step.kind}-${step.day}`} style={styles.tlRow}>
+            <View style={styles.tlRail}>
+              <View style={[styles.tlDot, step.kind === "today" && styles.tlDotOn]}>
+                <MaterialCommunityIcons name={icon} size={14} color={step.kind === "today" ? ZYNC.ink : ZYNC.orange} />
+              </View>
+              {last ? null : <View style={styles.tlLine} />}
+            </View>
+            <View style={{ flex: 1, paddingBottom: last ? 0 : 14 }}>
+              <Text style={styles.tlTitle}>{title}</Text>
+              <Body style={styles.tlBody}>{body}</Body>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+export function perLabel(t: TFn, pkg: PurchasesPackage): string {
+  return pkg.packageType === "ANNUAL"
+    ? t("paywall.perYear")
+    : pkg.packageType === "MONTHLY"
+      ? t("paywall.perMonth")
+      : pkg.packageType === "WEEKLY"
+        ? t("paywall.perWeek")
+        : "";
+}
+
 function FooterLink({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable
@@ -337,13 +551,17 @@ function FooterLink({ label, onPress, disabled }: { label: string; onPress: () =
 
 function PackageCard({
   pkg,
+  offer,
   selected,
   savePct,
+  anchor,
   onPress,
 }: {
   pkg: PurchasesPackage;
+  offer: IntroOffer | null;
   selected: boolean;
   savePct: number;
+  anchor: PriceAnchor;
   onPress: () => void;
 }) {
   const { t } = useI18n();
@@ -357,25 +575,20 @@ function PackageCard({
         ? t("paywall.weekly")
         : product.title;
   const per = yearly ? t("paywall.perYear") : pkg.packageType === "MONTHLY" ? t("paywall.perMonth") : "";
-  const intro = product.introPrice;
-  const introCount = intro ? intro.periodNumberOfUnits * Math.max(1, intro.cycles) : 0;
-  const introLine = intro
-    ? intro.price === 0
-      ? t("paywall.introFreeShort", {
-          count: introCount,
-          unit: unitLabel(t, intro.periodUnit, introCount),
-        })
+  // Only offers this Apple ID is eligible for; otherwise fall back to plain pricing.
+  const introLine = offer
+    ? offer.free
+      ? t("paywall.introFreeShort", { count: offer.count, unit: unitLabel(t, offer.unit, offer.count) })
       : t("paywall.introPaid", {
-          price: intro.priceString,
-          count: introCount,
-          unit: unitLabel(t, intro.periodUnit, introCount),
+          price: offer.priceString,
+          count: offer.count,
+          unit: unitLabel(t, offer.unit, offer.count),
         })
     : null;
-  const subLine =
-    introLine ??
-    (yearly && product.pricePerMonthString
-      ? t("paywall.perMonthEquiv", { price: product.pricePerMonthString })
-      : null);
+  // Yearly: per-month equivalent + the monthly price next to it (all live store prices).
+  const perMonthLine = yearly && anchor.yearlyPerMonth ? t("paywall.perMonthEquiv", { price: anchor.yearlyPerMonth }) : null;
+  const anchorLine =
+    yearly && anchor.monthlyPrice && savePct > 0 ? t("paywall.anchorMonthly", { price: anchor.monthlyPrice }) : null;
 
   return (
     <Pressable
@@ -401,9 +614,9 @@ function PackageCard({
             </View>
           ) : null}
         </View>
-        {subLine ? (
-          <Body style={[styles.cardSub, introLine ? { color: ZYNC.orange } : null]}>{subLine}</Body>
-        ) : null}
+        {introLine ? <Body style={[styles.cardSub, { color: ZYNC.orange }]}>{introLine}</Body> : null}
+        {perMonthLine ? <Body style={[styles.cardSub, styles.perMonthLine]}>{perMonthLine}</Body> : null}
+        {anchorLine ? <Body style={[styles.cardSub, styles.anchorLine]}>{anchorLine}</Body> : null}
       </View>
       <Text style={styles.price}>
         {product.priceString}
@@ -414,7 +627,7 @@ function PackageCard({
 }
 
 /** One-line renewal summary for the selected plan, shown under the CTA. */
-function renewLine(t: TFn, pkg: PurchasesPackage): string {
+export function renewLine(t: TFn, pkg: PurchasesPackage, offer: IntroOffer | null): string {
   const product = pkg.product;
   const per =
     pkg.packageType === "ANNUAL"
@@ -424,12 +637,10 @@ function renewLine(t: TFn, pkg: PurchasesPackage): string {
         : pkg.packageType === "WEEKLY"
           ? t("paywall.perWeek")
           : "";
-  const intro = product.introPrice;
-  if (intro && intro.price === 0) {
-    const count = intro.periodNumberOfUnits * Math.max(1, intro.cycles);
+  if (offer?.free) {
     return t("paywall.renewTrial", {
-      count,
-      unit: unitLabel(t, intro.periodUnit, count),
+      count: offer.count,
+      unit: unitLabel(t, offer.unit, offer.count),
       price: product.priceString,
       per,
     });
@@ -437,7 +648,7 @@ function renewLine(t: TFn, pkg: PurchasesPackage): string {
   return t("paywall.renewPlain", { price: product.priceString, per });
 }
 
-function unitLabel(t: TFn, unit: string, count: number): string {
+export function unitLabel(t: TFn, unit: string, count: number): string {
   const plural = count === 1 ? "" : "s";
   switch (unit) {
     case "DAY":
@@ -539,8 +750,39 @@ const styles = StyleSheet.create({
   },
   saveText: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 0.4, color: ZYNC.ink },
   kicker: { alignSelf: "center" },
+  keepLine: { marginTop: 18, fontSize: 13, lineHeight: 18, color: ZYNC.ghost, textAlign: "center", paddingHorizontal: 8 },
+  perMonthLine: { color: ZYNC.ink },
+  anchorLine: { marginTop: 2, fontSize: 12 },
   reassureText: { ...TYPE.satoshi, marginTop: 10, paddingHorizontal: 12, fontSize: 12, lineHeight: 16, color: ZYNC.ghost, textAlign: "center" },
   fine: { fontSize: 11, lineHeight: 15, color: "rgba(143,155,179,0.75)", marginTop: 16, textAlign: "center" },
   links: { flexDirection: "row", justifyContent: "space-between", marginTop: 2, paddingHorizontal: 8 },
   link: { ...TYPE.satoshi, fontSize: 13, color: ZYNC.ghost },
+  redeem: { alignSelf: "center", paddingVertical: 8, marginTop: 4 },
+  timeline: {
+    marginTop: 22,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,92,0,0.35)",
+    backgroundColor: "rgba(255,92,0,0.06)",
+    padding: 16,
+  },
+  tlRow: { flexDirection: "row", gap: 12 },
+  tlRail: { alignItems: "center", width: 28 },
+  tlDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,92,0,0.5)",
+    backgroundColor: ZYNC.obsidian,
+  },
+  tlDotOn: { backgroundColor: ZYNC.orange, borderColor: ZYNC.orange },
+  tlLine: { flex: 1, width: 2, marginVertical: 2, backgroundColor: "rgba(255,92,0,0.35)" },
+  tlTitle: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
+  tlBody: { fontSize: 13, lineHeight: 18, color: ZYNC.ghost, marginTop: 2 },
+  redeemText: { ...TYPE.satoshi, fontSize: 13, color: ZYNC.ink, textDecorationLine: "underline" },
 });
+
+export { styles as paywallStyles };

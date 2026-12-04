@@ -1,9 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/ScaledText";
 
 import { TYPE } from "@/lib/fonts";
-import { ZYNC } from "@/lib/theme";
+import { REWARD, UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
 export function Composer({
@@ -44,13 +46,12 @@ export function Composer({
         accessibilityLabel={t("chat.send")}
         onPress={submit}
         disabled={!canSend}
-        style={[styles.send, { backgroundColor: canSend ? ZYNC.orange : "rgba(255,255,255,0.10)" }]}
+        style={({ pressed }) => [styles.send, !canSend && styles.sendOff, pressed && canSend && { transform: [{ scale: 0.94 }] }]}
       >
-        <MaterialCommunityIcons
-          name="arrow-up"
-          size={18}
-          color={canSend ? ZYNC.ink : ZYNC.ghost}
-        />
+        {canSend ? (
+          <LinearGradient colors={REWARD.pick} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        ) : null}
+        <MaterialCommunityIcons name="arrow-up" size={20} color={canSend ? ZYNC.ink : UI.muted} />
       </Pressable>
     </View>
   );
@@ -75,7 +76,7 @@ export function QuickReplies({
           accessibilityRole="button"
           onPress={() => onSelect(reply)}
           disabled={disabled}
-          style={styles.chip}
+          style={({ pressed }) => [styles.chip, disabled && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}
         >
           <Text style={styles.chipLabel}>{reply}</Text>
         </Pressable>
@@ -86,41 +87,48 @@ export function QuickReplies({
 
 const styles = StyleSheet.create({
   field: {
-    minHeight: 44,
+    minHeight: 48,
     flex: 1,
-    borderRadius: 16,
+    justifyContent: "center",
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.88)",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderColor: UI.glassBorder,
+    backgroundColor: UI.glassFill,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   input: {
     ...TYPE.satoshi,
-    maxHeight: 96,
+    maxHeight: 110,
     padding: 0,
-    fontSize: 14,
+    fontSize: 15,
     color: ZYNC.ink,
     outlineStyle: "none",
   } as never,
   send: {
-    height: 44,
-    width: 44,
+    height: 48,
+    width: 48,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 24,
+    overflow: "hidden",
+    shadowColor: ZYNC.orange,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
+  sendOff: { backgroundColor: UI.glassFill, borderWidth: 1, borderColor: UI.glassBorder, shadowOpacity: 0 },
   chip: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.88)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderColor: UI.orangeLine,
+    backgroundColor: UI.orangeTint,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
   },
   chipLabel: {
-    ...TYPE.satoshi,
-    fontSize: 11,
-    color: ZYNC.ghost,
+    ...TYPE.satoshiBold,
+    fontSize: 12,
+    color: UI.peach,
   },
 });

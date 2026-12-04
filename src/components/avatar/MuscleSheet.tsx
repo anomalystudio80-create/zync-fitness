@@ -1,11 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { type ReactNode, useEffect, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { IconTile } from "@/components/ui/IconRow";
+import { SHEET_KICKER, SHEET_TITLE, SheetChrome } from "@/components/ui/SheetChrome";
 import { TYPE } from "@/lib/fonts";
 import { tapGroupLabel, type MuscleGroup } from "@/lib/muscles";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
 type MuscleSheetProps = {
@@ -38,29 +41,10 @@ export function MuscleSheet({
   };
 
   const sheet = (
-    <Pressable
-      accessibilityLabel={t("muscleSheet.dismiss")}
-      onPress={onClose}
-      style={styles.overlay}
-    >
-      <Pressable
-        onPress={(event) => event.stopPropagation()}
-        className="rounded-t-[32px] border-t border-orange/30 bg-surface px-5 pt-3"
-        style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
-      >
-        <View className="mb-4 items-center">
-          <View className="h-1.5 w-12 rounded-full bg-white/20" />
-        </View>
-
-        <Text style={styles.kicker}>
-          {t("labels.muscle.generic")}
-        </Text>
-        <Text style={styles.title}>
-          {title}
-        </Text>
-        <Text style={styles.body}>
-          Tell the coach how this group feels, or pin it as today&apos;s target.
-        </Text>
+    <SheetChrome dismissLabel={t("muscleSheet.dismiss")} onDismiss={onClose} bottomInset={insets.bottom}>
+        <Text style={styles.kicker}>{t("labels.muscle.generic")}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <Text style={styles.body}>{t("muscleSheet.body")}</Text>
 
         <View className="mt-5 gap-2">
           <SheetAction
@@ -85,8 +69,7 @@ export function MuscleSheet({
             onPress={() => act(onTargetToday)}
           />
         </View>
-      </Pressable>
-    </Pressable>
+    </SheetChrome>
   );
 
   if (Platform.OS === "web") {
@@ -127,11 +110,9 @@ function SheetAction({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="flex-row items-center gap-3 rounded-[22px] border border-white/10 bg-white/5 px-4 py-3.5 active:opacity-80"
+      style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}
     >
-      <View className="h-10 w-10 items-center justify-center rounded-[14px] bg-orange/15">
-        <MaterialCommunityIcons name={icon} size={18} color={color} />
-      </View>
+      <IconTile icon={icon} tint={color} size={40} />
       <View className="flex-1">
         <Text style={styles.actionLabel}>{label}</Text>
         <Text style={styles.actionHint}>{hint}</Text>
@@ -156,49 +137,20 @@ function WebPortal({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(6,7,12,0.72)",
-    ...(Platform.OS === "web"
-      ? {
-          position: "fixed" as const,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 1000,
-        }
-      : null),
+  kicker: SHEET_KICKER,
+  title: { ...TYPE.clash, ...SHEET_TITLE, color: ZYNC.ink },
+  body: { ...TYPE.satoshi, marginTop: 6, fontSize: 14, lineHeight: 20, color: ZYNC.ghost },
+  action: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: UI.radius.row,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: UI.sunken,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  kicker: {
-    ...TYPE.satoshiBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-    color: ZYNC.ghost,
-  },
-  title: {
-    ...TYPE.clash,
-    marginTop: 4,
-    fontSize: 22,
-    color: ZYNC.ink,
-  },
-  body: {
-    ...TYPE.satoshi,
-    marginTop: 4,
-    fontSize: 13,
-    color: ZYNC.ghost,
-  },
-  actionLabel: {
-    ...TYPE.satoshiBold,
-    fontSize: 14,
-    color: ZYNC.ink,
-  },
-  actionHint: {
-    ...TYPE.satoshi,
-    marginTop: 2,
-    fontSize: 11,
-    color: ZYNC.ghost,
-  },
+  actionLabel: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
+  actionHint: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, lineHeight: 17, color: ZYNC.ghost },
 });

@@ -4,16 +4,17 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "@/components/ui/ScaledText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GradientButton } from "@/components/ui/GradientButton";
-import { Body, Heading, Label } from "@/components/ui/Typography";
+import { SHEET_KICKER, SHEET_TITLE, SheetChrome } from "@/components/ui/SheetChrome";
+import { Body, Heading } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import type { AdjustmentPreview } from "@/lib/sessionAdjustments";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 import type { WorkoutWithExercises } from "@/types/database";
 
@@ -49,13 +50,8 @@ export function AdjustSheet({
         : t("adjust.equipTitle");
 
   const sheet = (
-    <Pressable accessibilityLabel={t("adjust.dismiss")} onPress={onClose} style={styles.overlay}>
-      <Pressable
-        onPress={(event) => event.stopPropagation()}
-        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
-      >
-        <View style={styles.grab} />
-        <Label style={styles.kicker}>{t("adjust.kicker")}</Label>
+    <SheetChrome dismissLabel={t("adjust.dismiss")} onDismiss={onClose} bottomInset={insets.bottom}>
+        <Text style={styles.kicker}>{t("adjust.kicker")}</Text>
         <Heading style={styles.title}>{title}</Heading>
         <Body style={styles.legal}>{t("adjust.notMedical")}</Body>
 
@@ -81,11 +77,13 @@ export function AdjustSheet({
         ) : null}
 
         {preview ? (
-          <Body style={styles.body}>
-            {preview.ok
-              ? t(preview.summaryKey, preview.summaryParams)
-              : t(preview.reasonKey, preview.reasonParams)}
-          </Body>
+          <View style={styles.preview}>
+            <Body style={styles.body}>
+              {preview.ok
+                ? t(preview.summaryKey, preview.summaryParams)
+                : t(preview.reasonKey, preview.reasonParams)}
+            </Body>
+          </View>
         ) : null}
 
         {preview?.ok ? (
@@ -97,11 +95,14 @@ export function AdjustSheet({
           />
         ) : null}
 
-        <Pressable accessibilityRole="button" onPress={onClose} style={styles.skip}>
-          <Text style={styles.skipLabel}>{t("adjust.close")}</Text>
-        </Pressable>
-      </Pressable>
-    </Pressable>
+        <GradientButton
+          label={t("adjust.close")}
+          variant="glass"
+          size="md"
+          onPress={onClose}
+          style={{ marginTop: 10 }}
+        />
+    </SheetChrome>
   );
 
   if (Platform.OS === "web") {
@@ -123,43 +124,28 @@ export function AdjustSheet({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(6,7,12,0.72)",
+  kicker: { ...SHEET_KICKER, color: UI.peach },
+  title: SHEET_TITLE,
+  legal: { marginTop: 6, fontSize: 13, lineHeight: 18, color: ZYNC.ghost },
+  body: { fontSize: 14, lineHeight: 20, color: UI.softInk },
+  preview: {
+    marginTop: 14,
+    borderRadius: UI.radius.row,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: UI.sunken,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.obsidian,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
-  grab: {
-    alignSelf: "center",
-    width: 40,
-    height: 4,
-    borderRadius: 999,
-    backgroundColor: ZYNC.line,
-    marginBottom: 12,
-  },
-  kicker: { fontSize: 10, letterSpacing: 1.4, color: ZYNC.orange },
-  title: { marginTop: 6, fontSize: 22 },
-  legal: { marginTop: 6, fontSize: 12, color: ZYNC.ghost },
-  body: { marginTop: 14, fontSize: 14, lineHeight: 20, color: ZYNC.ink },
   lifts: { marginTop: 12, gap: 8 },
   lift: {
-    borderRadius: 12,
+    borderRadius: UI.radius.row,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(28,30,38,0.88)",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: UI.cardBorder,
+    backgroundColor: UI.sunken,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  liftOn: { borderColor: ZYNC.orange, backgroundColor: "rgba(255,92,0,0.10)" },
-  liftLabel: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
-  skip: { marginTop: 10, alignItems: "center", paddingVertical: 10 },
-  skipLabel: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ghost },
+  liftOn: { borderColor: UI.orangeLine, backgroundColor: UI.orangeTint },
+  liftLabel: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
 });

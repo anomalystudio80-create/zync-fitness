@@ -189,3 +189,110 @@ test("transfer moves access from the old bound user to the new one", () => {
     assert.equal(plan.isPremium, true);
   }
 });
+
+// 2026-11-29 sandbox incident: expired monthly → bought yearly. RevenueCat sent
+// RENEWAL (yearly, new expiry) and PRODUCT_CHANGE (old monthly product + old
+// expiry) 0.2 s apart; PRODUCT_CHANGE overwrote the fresh grant.
+const OLD_MONTHLY_EXP = now - 16 * 86_400_000;
+const YEARLY_EXP = now + 3_600_000;
+
+function rcEvent(fields: Record<string, unknown>) {
+  const parsed = parseRevenueCatEvent({ event: { app_user_id: USER, store: "APP_STORE", ...fields } });
+  assert.ok(parsed);
+  return parsed;
+}
+
+test("resubscribe to yearly: RENEWAL grants the new product and expiry", () => {
+  const renewal = rcEvent({
+    id: "evt_renew",
+    type: "RENEWAL",
+    event_timestamp_ms: now + 6,
+    expiration_at_ms: YEARLY_EXP,
+    product_id: "zync_premium_yearly",
+  });
+  const plan = planEntitlementWrite({
+    event: renewal,
+    seenEventIds: new Set(),
+    current: { isPremium: false, expiresAtMs: OLD_MONTHLY_EXP, lastEventAtMs: now - 86_400_000, lastEventId: "evt_exp", productId: "zync_premium_monthly" },
+    nowMs: now,
+  });
+  assert.equal(plan.action, "upsert");
+  if (plan.action === "upsert") {
+    assert.equal(plan.isPremium, true);
+    assert.equal(plan.expiresAtMs, YEARLY_EXP);
+    assert.equal(plan.productId, "zync_premium_yearly");
+  }
+});
+
+test("PRODUCT_CHANGE never changes access, in either arrival order", () => {
+  const afterRenewal = { isPremium: true, expiresAtMs: YEARLY_EXP, lastEventAtMs: now + 6, lastEventId: "evt_renew", productId: "zync_premium_yearly" };
+  // Older timestamp than the RENEWAL (what actually happened): stale.
+  const olderChange = rcEvent({
+    id: "evt_change",
+    type: "PRODUCT_CHANGE",
+    event_timestamp_ms: now,
+    expiration_at_ms: OLD_MONTHLY_EXP,
+    product_id: "zync_premium_monthly",
+    new_product_id: "zync_premium_yearly",
+  });
+  const stale = planEntitlementWrite({ event: olderChange, seenEventIds: new Set(), current: afterRenewal, nowMs: now + 10 });
+  assert.notEqual(stale.action, "upsert");
+  // Same event with a newer timestamp: logged as informational, no write.
+  const newerChange = { ...olderChange, eventTimestampMs: now + 20 };
+  const info = planEntitlementWrite({ event: newerChange, seenEventIds: new Set(), current: afterRenewal, nowMs: now + 30 });
+  assert.equal(info.action, "informational");
+  // Arriving first (no RENEWAL yet) still doesn't write the old monthly expiry.
+  const first = planEntitlementWrite({
+    event: olderChange,
+    seenEventIds: new Set(),
+    current: { isPremium: false, expiresAtMs: OLD_MONTHLY_EXP, lastEventAtMs: now - 86_400_000, lastEventId: "evt_exp", productId: "zync_premium_monthly" },
+    nowMs: now,
+  });
+  assert.equal(first.action, "informational");
+});
+
+test("a grant with an older expiry never shortens a live grant", () => {
+  const late = rcEvent({
+    id: "evt_late_renew",
+    type: "RENEWAL",
+    event_timestamp_ms: now + 50,
+    expiration_at_ms: now + 1_000,
+    product_id: "zync_premium_monthly",
+  });
+  const plan = planEntitlementWrite({
+    event: late,
+    seenEventIds: new Set(),
+    current: { isPremium: true, expiresAtMs: YEARLY_EXP, lastEventAtMs: now + 6, lastEventId: "evt_renew", productId: "zync_premium_yearly" },
+    nowMs: now + 60,
+  });
+  assert.equal(plan.action, "upsert");
+  if (plan.action === "upsert") {
+    assert.equal(plan.expiresAtMs, YEARLY_EXP);
+    assert.equal(plan.productId, "zync_premium_yearly");
+    assert.equal(plan.isPremium, true);
+  }
+});
+
+test("an expired row is replaced by a newer grant even with a shorter period", () => {
+  const plan = planEntitlementWrite({
+    event: rcEvent({ id: "evt_new", type: "INITIAL_PURCHASE", event_timestamp_ms: now, expiration_at_ms: now + 500, product_id: "zync_premium_monthly" }),
+    seenEventIds: new Set(),
+    current: { isPremium: false, expiresAtMs: now - 1, lastEventAtMs: now - 10, lastEventId: "evt_old", productId: "zync_premium_yearly" },
+    nowMs: now,
+  });
+  assert.equal(plan.action, "upsert");
+  if (plan.action === "upsert") {
+    assert.equal(plan.expiresAtMs, now + 500);
+    assert.equal(plan.productId, "zync_premium_monthly");
+  }
+});
+
+test("an event already written to the row is a duplicate even if the log missed it", () => {
+  const plan = planEntitlementWrite({
+    event: rcEvent({ id: "evt_renew", type: "RENEWAL", event_timestamp_ms: now + 6, expiration_at_ms: YEARLY_EXP, product_id: "zync_premium_yearly" }),
+    seenEventIds: new Set(),
+    current: { isPremium: true, expiresAtMs: YEARLY_EXP, lastEventAtMs: now + 6, lastEventId: "evt_renew", productId: "zync_premium_yearly" },
+    nowMs: now + 10,
+  });
+  assert.equal(plan.action, "duplicate");
+});

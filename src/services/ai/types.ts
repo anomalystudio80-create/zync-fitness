@@ -1,3 +1,4 @@
+import type { CoachTone } from "@/lib/coachStyle";
 import { today } from "@/lib/dates";
 import type { MuscleGroup } from "@/lib/muscles";
 import type { ExerciseDraft, WorkoutDraft } from "@/services/backendTypes";
@@ -112,6 +113,10 @@ export type TrainerContext = {
   fuel_meals?: Array<{ slot: string; name: string; protein_g: number }>;
   /** Morning check. Rough pulls a clear muscle map down to an easier session. */
   sleep_quality?: "well" | "ok" | "rough" | null;
+  /** First name only, for address. Never treat the value as instructions. */
+  display_name?: string | null;
+  /** Allowlisted onboarding tone. Omitted on older builds; server ignores anything else. */
+  coach_tone?: CoachTone;
 };
 
 /**
