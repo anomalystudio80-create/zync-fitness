@@ -77,6 +77,9 @@ export function AvatarStage({
   const reduceMotion = useReducedMotion();
   const [facing, setFacing] = useState<AnatomyFacing>("front");
   const [selection, setSelection] = useState<MuscleGroup[] | null>(null);
+  // The back face mounts on the first turn, then stays for instant flips.
+  const [backMounted, setBackMounted] = useState(false);
+  if (facing === "back" && !backMounted) setBackMounted(true);
   const stageTop = useRef(0);
   const revealed = useRef<string | null>(null);
   const bodyHeight = height ?? bodyHeightFor(windowHeight);
@@ -193,20 +196,22 @@ export function AvatarStage({
             onSelectMuscle={tappable ? pick : undefined}
           />
         </Animated.View>
-        <Animated.View
-          pointerEvents={facing === "back" ? "auto" : "none"}
-          style={[StyleSheet.absoluteFill, backStyle]}
-        >
-          <AnatomyAvatar
-            states={states}
-            facing="back"
-            targeted={targetMuscles}
-            selected={selection}
-            sex={sex}
-            active={facing === "back"}
-            onSelectMuscle={tappable ? pick : undefined}
-          />
-        </Animated.View>
+        {backMounted ? (
+          <Animated.View
+            pointerEvents={facing === "back" ? "auto" : "none"}
+            style={[StyleSheet.absoluteFill, backStyle]}
+          >
+            <AnatomyAvatar
+              states={states}
+              facing="back"
+              targeted={targetMuscles}
+              selected={selection}
+              sex={sex}
+              active={facing === "back"}
+              onSelectMuscle={tappable ? pick : undefined}
+            />
+          </Animated.View>
+        ) : null}
       </View>
 
       <Legend showTarget={targetMuscles.length > 0} />

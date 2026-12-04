@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo } from "react";
+import { memo, type RefObject, useEffect, useId, useMemo, useRef } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -16,7 +16,7 @@ import Animated, {
 import Svg, { Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 
 import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
-import { type FacePath, prepareTrace, resolveFill } from "@/components/avatar/bodyTrace";
+import { type FacePath, type MuscleLayer, prepareTrace, resolveFill } from "@/components/avatar/bodyTrace";
 import { traceForSex } from "@/components/avatar/traces";
 import { fatigueOf, shouldPulse } from "@/lib/bodyMap";
 import { FATIGUE } from "@/lib/fatigue";
@@ -71,6 +71,8 @@ export function AnatomyAvatar({
   const face = facing === "front" ? trace.front : trace.back;
   const pinned = useMemo(() => new Set(targeted), [targeted]);
   const lifted = face.muscles.filter((layer) => selected?.includes(layer.muscle));
+  const selectRef = useRef(onSelectMuscle);
+  selectRef.current = onSelectMuscle;
 
   const pulse = useSharedValue(0);
   const pulsing = active && !reduceMotion && face.muscles.some((layer) => shouldPulse(fatigueOf(states, layer.muscle)));
@@ -130,9 +132,7 @@ export function AnatomyAvatar({
         <Ellipse cx={floor.cx} cy={floor.cy} rx={floor.rx} ry={floor.ry} fill={`url(#${gid}floor)`} />
 
         <AnimatedG animatedProps={baseProps}>
-          {face.base.map((path, index) => (
-            <Path key={index} d={path.d} fill={resolveFill(path.fill, gid)} />
-          ))}
+          <BaseLayer paths={face.base} gid={gid} />
           {face.muscles
             .filter((layer) => pinned.has(layer.muscle))
             .map((layer) => (
@@ -165,30 +165,54 @@ export function AnatomyAvatar({
           />
         ))}
 
-        {onSelectMuscle ? (
-          <G fill="#000000" fillOpacity={0.001}>
-            {/* Wide invisible strokes catch near misses on thin muscles (forearms, calves);
-                exact fills go on top so a tap inside a muscle always picks that muscle. */}
-            {face.muscles.map((layer) => (
-              <G key={`near-${layer.muscle}`} stroke="#000000" strokeOpacity={0.001} strokeWidth={28} strokeLinejoin="round">
-                {layer.paths.map((path, index) => (
-                  <Path key={index} d={path.d} {...pressProps(() => onSelectMuscle(layer.muscle))} />
-                ))}
-              </G>
-            ))}
-            {face.muscles.map((layer) => (
-              <G key={`hit-${layer.muscle}`}>
-                {layer.paths.map((path, index) => (
-                  <Path key={index} d={path.d} {...pressProps(() => onSelectMuscle(layer.muscle))} />
-                ))}
-              </G>
-            ))}
-          </G>
-        ) : null}
+        {onSelectMuscle ? <HitLayer muscles={face.muscles} onSelect={selectRef} /> : null}
       </Svg>
     </View>
   );
 }
+
+/** ~150 static traced paths; memoised so selection and heat changes skip them. */
+const BaseLayer = memo(function BaseLayer({ paths, gid }: { paths: FacePath[]; gid: string }) {
+  return (
+    <G>
+      {paths.map((path, index) => (
+        <Path key={index} d={path.d} fill={resolveFill(path.fill, gid)} />
+      ))}
+    </G>
+  );
+});
+
+/**
+ * Invisible tap targets. Wide strokes catch near misses on thin muscles
+ * (forearms, calves) and the gaps between traced pieces; exact fills go on
+ * top so a tap inside a muscle always picks that muscle.
+ */
+const HitLayer = memo(function HitLayer({
+  muscles,
+  onSelect,
+}: {
+  muscles: MuscleLayer[];
+  onSelect: RefObject<((muscle: MuscleGroup) => void) | undefined>;
+}) {
+  return (
+    <G fill="#000000" fillOpacity={0.001}>
+      {muscles.map((layer) => (
+        <G key={`near-${layer.muscle}`} stroke="#000000" strokeOpacity={0.001} strokeWidth={44} strokeLinejoin="round">
+          {layer.paths.map((path, index) => (
+            <Path key={index} d={path.d} {...pressProps(() => onSelect.current?.(layer.muscle))} />
+          ))}
+        </G>
+      ))}
+      {muscles.map((layer) => (
+        <G key={`hit-${layer.muscle}`}>
+          {layer.paths.map((path, index) => (
+            <Path key={index} d={path.d} {...pressProps(() => onSelect.current?.(layer.muscle))} />
+          ))}
+        </G>
+      ))}
+    </G>
+  );
+});
 
 /**
  * react-native-svg's web shim turns `onPress` into `onClick` but also spreads
