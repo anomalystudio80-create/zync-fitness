@@ -91,10 +91,14 @@ export default function TodayScreen() {
   const showLogger = Boolean(pending && sessionStarted);
   const scrollRef = useRef<ScrollView>(null);
   const scrolledToLogger = useRef(false);
+  const scrollY = useRef(0);
+  const viewportHeight = useRef(0);
+  const mapSectionY = useRef(0);
+  const mapStageY = useRef(0);
   const [streakOpen, setStreakOpen] = useState(false);
   const [readinessOpen, setReadinessOpen] = useState(false);
   const [showProtocol, setShowProtocol] = useState(false);
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(true);
   const [adjustKind, setAdjustKind] = useState<AdjustKind | null>(null);
   const [preview, setPreview] = useState<AdjustmentPreview | null>(null);
   const [adjusting, setAdjusting] = useState(false);
@@ -147,6 +151,16 @@ export default function TodayScreen() {
   ];
 
   const isRecoveryPlan = pending?.type === "Active Recovery";
+  // Scroll the muscle detail into view, but never past the top of the body, so the
+  // lifted muscle stays on screen even on an iPhone SE.
+  const revealMapDetail = ({ stageTop, detailBottom }: { stageTop: number; detailBottom: number }) => {
+    const cardTop = mapSectionY.current + mapStageY.current;
+    const wanted = cardTop + detailBottom + 16 - viewportHeight.current;
+    const target = Math.min(wanted, cardTop + stageTop - 8);
+    if (viewportHeight.current > 0 && target > scrollY.current + 1) {
+      scrollRef.current?.scrollTo({ y: target, animated: true });
+    }
+  };
   const startAndRevealLogger = () => {
     scrolledToLogger.current = false;
     startProtocolSession();
@@ -308,6 +322,13 @@ export default function TodayScreen() {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(event) => {
+          viewportHeight.current = event.nativeEvent.layout.height;
+        }}
       >
         <View className="px-5">
           <TodayHeader
@@ -473,7 +494,12 @@ export default function TodayScreen() {
           </View>
         ) : null}
 
-        <View className="mt-3 px-5">
+        <View
+          className="mt-3 px-5"
+          onLayout={(event) => {
+            mapSectionY.current = event.nativeEvent.layout.y;
+          }}
+        >
           <GlowCard contentStyle={styles.rowCard}>
             <IconRow
               icon="human"
@@ -490,15 +516,21 @@ export default function TodayScreen() {
             />
           </GlowCard>
           {showMap ? (
-            <View className="mt-2">
+            <View
+              className="mt-2"
+              onLayout={(event) => {
+                mapStageY.current = event.nativeEvent.layout.y;
+              }}
+            >
               <AvatarStage
                 states={snapshot?.byMuscle ?? {}}
                 caption={caption}
-                height={400}
                 targetMuscles={mapTargets}
+                recentWorkouts={recentWorkouts}
                 onMarkSore={markSore}
                 onMarkRecovered={markRecovered}
                 onTargetToday={targetToday}
+                onRevealDetail={revealMapDetail}
               />
               {targetMuscles.length > 0 ? (
                 <Body style={styles.targetHint}>

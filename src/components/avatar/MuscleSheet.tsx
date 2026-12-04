@@ -1,18 +1,36 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { type ReactNode, useEffect, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
-import { Text } from "@/components/ui/ScaledText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEffect } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  useAnimatedProps,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import Svg, { Circle } from "react-native-svg";
 
-import { IconTile } from "@/components/ui/IconRow";
-import { SHEET_KICKER, SHEET_TITLE, SheetChrome } from "@/components/ui/SheetChrome";
+import { Text } from "@/components/ui/ScaledText";
+import {
+  bandLabel,
+  lastTrainedLabel,
+  readyInLabel,
+  tipLabel,
+  type MuscleDetail,
+} from "@/lib/bodyMap";
 import { TYPE } from "@/lib/fonts";
-import { tapGroupLabel, type MuscleGroup } from "@/lib/muscles";
+import { haptics } from "@/lib/haptics";
+import { heatPaint } from "@/lib/heat";
+import type { MuscleGroup } from "@/lib/muscles";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 type MuscleSheetProps = {
-  muscles: MuscleGroup[] | null;
+  detail: MuscleDetail;
   onClose: () => void;
   onMarkSore: (muscles: MuscleGroup[]) => void;
   onMarkRecovered: (muscles: MuscleGroup[]) => void;
@@ -20,137 +38,267 @@ type MuscleSheetProps = {
 };
 
 /**
- * Dark bottom sheet for avatar taps. Native uses Modal; web portals to
- * document.body so Expo Router's transformed tab screens cannot offset it.
+ * Inline detail for a tapped muscle group, shown under the body so the lifted
+ * muscle stays visible: recovery ring, last session, ready-in, one suggestion,
+ * then the three coach actions. Stays open after an action so the colour change
+ * on the body and the new numbers are the confirmation.
  */
 export function MuscleSheet({
-  muscles,
+  detail,
   onClose,
   onMarkSore,
   onMarkRecovered,
   onTargetToday,
 }: MuscleSheetProps) {
-  const insets = useSafeAreaInsets();
-  const open = muscles !== null && muscles.length > 0;
-  const title = muscles ? tapGroupLabel(muscles) : "";
+  const accent = bandAccent(detail.fatigue);
 
   const act = (handler: (muscles: MuscleGroup[]) => void) => {
-    if (!muscles) return;
-    handler(muscles);
-    onClose();
+    haptics.success();
+    handler(detail.muscles);
   };
 
-  const sheet = (
-    <SheetChrome dismissLabel={t("muscleSheet.dismiss")} onDismiss={onClose} bottomInset={insets.bottom}>
-        <Text style={styles.kicker}>{t("labels.muscle.generic")}</Text>
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-        <Text style={styles.body}>{t("muscleSheet.body")}</Text>
-
-        <View className="mt-5 gap-2">
-          <SheetAction
-            icon="fire"
-            label={t("muscleSheet.sore")}
-            hint={t("muscleSheet.soreHint")}
-            tone="ember"
-            onPress={() => act(onMarkSore)}
-          />
-          <SheetAction
-            icon="snowflake"
-            label={t("muscleSheet.recovered")}
-            hint={t("muscleSheet.recoveredHint")}
-            tone="ice"
-            onPress={() => act(onMarkRecovered)}
-          />
-          <SheetAction
-            icon="target"
-            label={t("muscleSheet.target")}
-            hint={t("muscleSheet.targetHint")}
-            tone="ink"
-            onPress={() => act(onTargetToday)}
-          />
-        </View>
-    </SheetChrome>
-  );
-
-  if (Platform.OS === "web") {
-    return open ? <WebPortal>{sheet}</WebPortal> : null;
-  }
-
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="slide"
-      presentationStyle="overFullScreen"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
-      {sheet}
-    </Modal>
+    <Animated.View entering={FadeInDown.duration(260)} style={styles.panel}>
+      <View style={styles.head}>
+        <RecoveryRing recovery={detail.recovery} color={accent} />
+        <View style={styles.headText}>
+          <Text style={[styles.band, { color: accent }]}>{bandLabel(detail.band)}</Text>
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
+            {detail.label}
+          </Text>
+          {detail.targeted ? (
+            <View style={styles.planChip}>
+              <MaterialCommunityIcons name="target" size={11} color={ZYNC.steel} />
+              <Text style={styles.planLabel}>{t("muscleSheet.inPlan")}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("muscleSheet.dismiss")}
+          hitSlop={10}
+          onPress={onClose}
+          style={({ pressed }) => [styles.close, pressed && { opacity: 0.7 }]}
+        >
+          <MaterialCommunityIcons name="close" size={16} color={ZYNC.ghost} />
+        </Pressable>
+      </View>
+
+      <View style={styles.stats}>
+        <Stat label={t("muscleSheet.lastTrained")} value={lastTrainedLabel(detail.lastTrained)} />
+        <View style={styles.statDivider} />
+        <Stat label={t("muscleSheet.readyIn")} value={readyInLabel(detail)} accent={detail.hoursUntilReady > 0 ? accent : undefined} />
+      </View>
+
+      <Animated.View key={detail.tip} entering={FadeIn.duration(200)} style={styles.tipRow}>
+        <MaterialCommunityIcons name="lightning-bolt" size={14} color={ZYNC.orange} />
+        <Text style={styles.tip}>{tipLabel(detail.tip)}</Text>
+      </Animated.View>
+
+      <View style={styles.actions}>
+        <ActionButton
+          icon="fire"
+          label={t("muscleSheet.soreShort")}
+          a11yLabel={t("muscleSheet.sore")}
+          hint={t("muscleSheet.soreHint")}
+          tint={ZYNC.ember}
+          onPress={() => act(onMarkSore)}
+        />
+        <ActionButton
+          icon="snowflake"
+          label={t("muscleSheet.recoveredShort")}
+          a11yLabel={t("muscleSheet.recovered")}
+          hint={t("muscleSheet.recoveredHint")}
+          tint="#A9BEE6"
+          onPress={() => act(onMarkRecovered)}
+        />
+        <ActionButton
+          icon="target"
+          label={t("muscleSheet.targetShort")}
+          a11yLabel={t("muscleSheet.target")}
+          hint={t("muscleSheet.targetHint")}
+          tint={ZYNC.steel}
+          onPress={() => act(onTargetToday)}
+        />
+      </View>
+      <Text style={styles.body}>{t("muscleSheet.body")}</Text>
+    </Animated.View>
   );
 }
 
-function SheetAction({
+/** Ring and kicker colour: the ramp's own hue at full strength (cool when ready). */
+export function bandAccent(fatigue: number): string {
+  return heatPaint(fatigue).color;
+}
+
+function RecoveryRing({ recovery, color }: { recovery: number; color: string }) {
+  const reduceMotion = useReducedMotion();
+  const size = 58;
+  const stroke = 5;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const progress = useSharedValue(reduceMotion ? recovery / 100 : 0);
+
+  useEffect(() => {
+    const next = recovery / 100;
+    progress.value = reduceMotion ? next : withTiming(next, { duration: 600, easing: Easing.out(Easing.cubic) });
+  }, [progress, recovery, reduceMotion]);
+
+  const arcProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - progress.value),
+  }));
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${t("muscleSheet.recovery")} ${recovery} %`}
+      style={{ width: size, height: size }}
+    >
+      <Svg width={size} height={size} style={{ transform: [{ rotate: "-90deg" }] }}>
+        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={UI.surface2} strokeWidth={stroke} fill="none" />
+        <AnimatedCircle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${circumference} ${circumference}`}
+          animatedProps={arcProps}
+          fill="none"
+        />
+      </Svg>
+      <View style={[StyleSheet.absoluteFill, styles.ringCenter]}>
+        <Text style={styles.ringValue}>
+          {recovery}
+          <Text style={styles.ringUnit}>%</Text>
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Stat({ label, value, accent }: { label: string; value: string; accent?: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.statValue, accent ? { color: accent } : null]}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function ActionButton({
   icon,
   label,
+  a11yLabel,
   hint,
-  tone,
+  tint,
   onPress,
 }: {
   icon: "fire" | "snowflake" | "target";
   label: string;
+  a11yLabel: string;
   hint: string;
-  tone: "ember" | "ice" | "ink";
+  tint: string;
   onPress: () => void;
 }) {
-  const color =
-    tone === "ember" ? ZYNC.ember : tone === "ice" ? ZYNC.steel : ZYNC.ink;
-
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={hint}
       onPress={onPress}
-      style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
     >
-      <IconTile icon={icon} tint={color} size={40} />
-      <View className="flex-1">
-        <Text style={styles.actionLabel}>{label}</Text>
-        <Text style={styles.actionHint}>{hint}</Text>
+      <View style={[styles.actionIcon, { backgroundColor: `${tint}22` }]}>
+        <MaterialCommunityIcons name={icon} size={16} color={tint} />
       </View>
+      <Text numberOfLines={1} style={styles.actionLabel}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
-function WebPortal({ children }: { children: ReactNode }) {
-  const [target, setTarget] = useState<Element | null>(null);
-
-  useEffect(() => {
-    setTarget(document.body);
-  }, []);
-
-  if (!target) return null;
-
-  const { createPortal } = require("react-dom") as {
-    createPortal: (node: ReactNode, container: Element) => ReactNode;
-  };
-  return createPortal(children, target) as ReactNode;
-}
-
 const styles = StyleSheet.create({
-  kicker: SHEET_KICKER,
-  title: { ...TYPE.clash, ...SHEET_TITLE, color: ZYNC.ink },
-  body: { ...TYPE.satoshi, marginTop: 6, fontSize: 14, lineHeight: 20, color: ZYNC.ghost },
-  action: {
-    flexDirection: "row",
-    alignItems: "center",
+  panel: {
     gap: 12,
-    borderRadius: UI.radius.row,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: UI.cardBorder,
     backgroundColor: UI.sunken,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    padding: 14,
   },
-  actionLabel: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
-  actionHint: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, lineHeight: 17, color: ZYNC.ghost },
+  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headText: { flex: 1, minWidth: 0 },
+  band: {
+    ...TYPE.satoshiBold,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  title: { ...TYPE.clash, marginTop: 1, fontSize: 22, lineHeight: 27, letterSpacing: -0.4, color: ZYNC.ink },
+  planChip: {
+    marginTop: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(10,132,255,0.14)",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  planLabel: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 0.4, color: ZYNC.steel },
+  close: {
+    height: 30,
+    width: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 15,
+    backgroundColor: UI.glassFill,
+  },
+  ringCenter: { alignItems: "center", justifyContent: "center" },
+  ringValue: { ...TYPE.clash, fontSize: 16, color: ZYNC.ink },
+  ringUnit: { ...TYPE.satoshiBold, fontSize: 10, color: ZYNC.ghost },
+  stats: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    backgroundColor: UI.panel,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  stat: { flex: 1, minWidth: 0 },
+  statDivider: { width: 1, alignSelf: "stretch", marginHorizontal: 12, backgroundColor: ZYNC.line },
+  statLabel: {
+    ...TYPE.satoshiBold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: ZYNC.ghost,
+  },
+  statValue: { ...TYPE.satoshiBold, marginTop: 3, fontSize: 15, color: ZYNC.ink },
+  tipRow: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  tip: { ...TYPE.satoshi, flex: 1, fontSize: 13, lineHeight: 18, color: UI.softInk },
+  actions: { flexDirection: "row", gap: 8 },
+  action: {
+    flex: 1,
+    minHeight: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: UI.radius.row,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: UI.surface2,
+    paddingHorizontal: 6,
+    paddingVertical: 10,
+  },
+  actionPressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
+  actionIcon: { height: 28, width: 28, alignItems: "center", justifyContent: "center", borderRadius: 9 },
+  actionLabel: { ...TYPE.satoshiBold, fontSize: 12, color: ZYNC.ink },
+  body: { ...TYPE.satoshi, fontSize: 11, lineHeight: 15, color: ZYNC.ghost },
 });
