@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { UI, ZYNC } from "@/lib/theme";
+import { WEB_FIXED_FILL } from "@/components/ui/webFixedFill";
 
 /**
  * Shared bottom-sheet chrome for the visual refresh: dimmed overlay, orange
@@ -51,16 +52,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
     backgroundColor: "rgba(6,7,12,0.72)",
-    ...(Platform.OS === "web"
-      ? {
-          position: "fixed" as const,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 1000,
-        }
-      : null),
+    ...WEB_FIXED_FILL,
   },
   sheet: {
     borderTopLeftRadius: 32,
