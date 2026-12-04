@@ -143,6 +143,8 @@ export type MuscleTip = "ready" | "readyTarget" | "recovering" | "loaded" | "coo
 export type MuscleDetail = {
   muscles: MuscleGroup[];
   label: string;
+  /** Per-muscle recovery when a tap group has more than one muscle (arms). */
+  members: { muscle: MuscleGroup; label: string; recovery: number }[];
   fatigue: number;
   recovery: number;
   band: RecoveryBand;
@@ -190,6 +192,14 @@ export function muscleDetail({
   return {
     muscles: [...muscles],
     label: tapGroupLabel(muscles),
+    members:
+      muscles.length > 1
+        ? muscles.map((muscle) => ({
+            muscle,
+            label: muscleLabel(muscle),
+            recovery: recoveryPercent(fatigueOf(states, muscle)),
+          }))
+        : [],
     fatigue,
     recovery: recoveryPercent(fatigue),
     band,

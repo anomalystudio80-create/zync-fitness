@@ -241,6 +241,11 @@ test("detail for the arms reports the worse arm and the longer wait", () => {
   });
   assert.equal(detail.fatigue, 70);
   assert.equal(detail.label, "Brazos");
+  assert.deepEqual(
+    detail.members.map((member) => `${member.label} ${member.recovery}`),
+    ["Bíceps 70", "Tríceps 30"],
+  );
+  assert.deepEqual(muscleDetail({ muscles: ["chest"], states: {}, now: NOW }).members, []);
   assert.equal(Math.round(detail.hoursUntilReady), Math.round((70 - FATIGUE.HEATMAP) / (100 / 48)));
 });
 

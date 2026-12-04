@@ -66,6 +66,11 @@ export function MuscleSheet({
           <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
             {detail.label}
           </Text>
+          {detail.members.length > 0 ? (
+            <Text numberOfLines={1} style={styles.members}>
+              {detail.members.map((member) => `${member.label} ${member.recovery}%`).join(" · ")}
+            </Text>
+          ) : null}
           {detail.targeted ? (
             <View style={styles.planChip}>
               <MaterialCommunityIcons name="target" size={11} color={ZYNC.steel} />
@@ -127,7 +132,7 @@ export function MuscleSheet({
 }
 
 /** Ring and kicker colour: the ramp's own hue at full strength (cool when ready). */
-export function bandAccent(fatigue: number): string {
+function bandAccent(fatigue: number): string {
   return heatPaint(fatigue).color;
 }
 
@@ -240,6 +245,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   title: { ...TYPE.clash, marginTop: 1, fontSize: 22, lineHeight: 27, letterSpacing: -0.4, color: ZYNC.ink },
+  members: { ...TYPE.satoshiBold, marginTop: 2, fontSize: 12, color: ZYNC.ghost },
   planChip: {
     marginTop: 4,
     flexDirection: "row",
