@@ -3,8 +3,11 @@ import { BODY_GLASS, heatOutline, heatPaint } from "@/lib/heat";
 import type { MuscleGroup } from "@/lib/muscles";
 import { ZYNC } from "@/lib/theme";
 
-/** Room around the figure for the rim glow and the floor shadow. */
-export const ART_PAD = { x: 22, top: 12, bottom: 30 } as const;
+/**
+ * Hybrid art uses the raster's own pixel grid (720×1280). No pad — the Image
+ * and the SVG overlay must share one coordinate system.
+ */
+export const ART_PAD = { x: 0, top: 0, bottom: 0 } as const;
 
 export function artViewBox(face: FaceArt): { x: number; y: number; width: number; height: number } {
   return {
@@ -15,8 +18,8 @@ export function artViewBox(face: FaceArt): { x: number; y: number; width: number
   };
 }
 
-/** Stroke widths in canvas units, shared by the app renderer and the export. */
-export const ART_STROKE = { rim: 1.8, outline: 1.7, fiber: 0.9, detail: 1.1, selected: 3 } as const;
+/** Stroke widths in image units (720×1280 canvas). */
+export const ART_STROKE = { rim: 2.4, outline: 2.2, fiber: 1.1, detail: 1.4, selected: 4 } as const;
 
 type SvgOptions = {
   /** Fatigue per muscle id; anything missing is drawn recovered. */
@@ -25,6 +28,8 @@ type SvgOptions = {
   selected?: readonly MuscleGroup[];
   background?: boolean;
   title?: string;
+  /** Hybrid export: masks only (raster base is separate). */
+  hybrid?: boolean;
 };
 
 function musclePath(piece: ArtPiece, options: SvgOptions): string {
@@ -43,57 +48,35 @@ function musclePath(piece: ArtPiece, options: SvgOptions): string {
 }
 
 /**
- * One face as a standalone SVG document: glass body, every muscle as its own
- * closed path with a stable id, fiber striations and anatomy lines.
+ * One face as a standalone SVG document. Hybrid exports are mask overlays
+ * only; the raster base is composited in the app.
  */
 export function faceToSvg(face: FaceArt, options: SvgOptions = {}): string {
   const box = artViewBox(face);
-  const floorY = face.bounds[3] + 4;
   const lines: string[] = [];
   lines.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.x} ${box.y} ${box.width} ${box.height}" width="${box.width}" height="${box.height}">`,
   );
   if (options.title) lines.push(`<title>${options.title}</title>`);
-  lines.push(
-    "<defs>",
-    `<linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">`,
-    `<stop offset="0" stop-color="${BODY_GLASS.top}"/><stop offset="0.5" stop-color="${BODY_GLASS.mid}"/><stop offset="1" stop-color="${BODY_GLASS.bottom}"/>`,
-    "</linearGradient>",
-    `<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">`,
-    `<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.26"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.26"/>`,
-    "</linearGradient>",
-    `<radialGradient id="floor" cx="0.5" cy="0.5" r="0.5">`,
-    `<stop offset="0" stop-color="#000000" stop-opacity="0.6"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>`,
-    "</radialGradient>",
-    "</defs>",
-  );
   if (options.background !== false) {
     lines.push(`<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="${ZYNC.obsidian}"/>`);
   }
-  lines.push(`<ellipse cx="${face.width / 2}" cy="${floorY}" rx="${face.width * 0.3}" ry="12" fill="url(#floor)"/>`);
-  lines.push(
-    `<g id="rim-glow" fill="none" stroke="${BODY_GLASS.glow}" stroke-linejoin="round">`,
-    `<path d="${face.silhouette}" stroke-width="16" stroke-opacity="0.05"/>`,
-    `<path d="${face.silhouette}" stroke-width="9" stroke-opacity="0.08"/>`,
-    `<path d="${face.silhouette}" stroke-width="4.5" stroke-opacity="0.16"/>`,
-    "</g>",
-  );
-  lines.push(
-    `<path id="body" d="${face.silhouette}" fill="url(#glass)" fill-opacity="0.94" stroke="${BODY_GLASS.rim}" stroke-opacity="0.85" stroke-width="${ART_STROKE.rim}" stroke-linejoin="round"/>`,
-  );
-  lines.push(
-    `<path id="anatomy-lines" d="${face.details}" fill="none" stroke="${BODY_GLASS.line}" stroke-opacity="0.28" stroke-width="${ART_STROKE.detail}" stroke-linecap="round"/>`,
-  );
+  if (!options.hybrid) {
+    const floorY = face.bounds[3] + 4;
+    lines.push(
+      "<defs>",
+      `<linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">`,
+      `<stop offset="0" stop-color="${BODY_GLASS.top}"/><stop offset="0.5" stop-color="${BODY_GLASS.mid}"/><stop offset="1" stop-color="${BODY_GLASS.bottom}"/>`,
+      "</linearGradient>",
+      "</defs>",
+    );
+    lines.push(`<ellipse cx="${face.width / 2}" cy="${floorY}" rx="${face.width * 0.3}" ry="12" fill="#000000" fill-opacity="0.45"/>`);
+    lines.push(
+      `<path id="body" d="${face.silhouette}" fill="url(#glass)" fill-opacity="0.94" stroke="${BODY_GLASS.rim}" stroke-opacity="0.85" stroke-width="${ART_STROKE.rim}" stroke-linejoin="round"/>`,
+    );
+  }
   lines.push(`<g id="muscles">`);
   for (const piece of face.pieces) lines.push(musclePath(piece, options));
-  lines.push("</g>");
-  lines.push(`<g id="muscle-gloss" fill="url(#gloss)">`);
-  for (const piece of face.pieces) lines.push(`<path d="${piece.d}"/>`);
-  lines.push("</g>");
-  lines.push(
-    `<g id="fibers" fill="none" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="${ART_STROKE.fiber}" stroke-linecap="round">`,
-  );
-  for (const piece of face.pieces) lines.push(`<path id="${piece.id}-fibers" d="${piece.fibers}"/>`);
   lines.push("</g>", "</svg>");
   return lines.join("\n");
 }

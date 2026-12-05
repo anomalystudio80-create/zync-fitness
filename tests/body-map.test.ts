@@ -84,17 +84,17 @@ test("heat ramp stops sit on the shared FATIGUE thresholds", () => {
   assert.equal(OUTLINE_RAMP.color.length, HEAT_RAMP.fatigue.length);
 });
 
-test("heatPaint maps recovery onto frost, amber and Zync orange", () => {
-  // Listo: frosted white-cyan glass, the same up to the edge of FRESH_MAX.
-  assert.equal(heatPaint(0).color, BODY_GLASS.frost.toLowerCase());
-  assert.deepEqual(heatPaint(FATIGUE.FRESH_MAX - 10), heatPaint(0));
-  assert.ok(heatPaint(0).opacity <= 0.35);
+test("heatPaint maps recovery onto clear, amber and Zync orange", () => {
+  // Listo: no fill so the raster base shows through.
+  assert.equal(heatPaint(0).opacity, 0);
+  assert.ok(heatPaint(FATIGUE.FRESH_MAX - 1).opacity < 0.72);
   // Recuperando: amber.
   assert.equal(heatPaint(FATIGUE.FRESH_MAX).color, BODY_GLASS.amber.toLowerCase());
-  // Fatigado: solid brand orange from AI_AVOID up.
+  assert.ok(heatPaint(FATIGUE.FRESH_MAX).opacity >= 0.7);
+  // Fatigado: brand orange at ~85% from AI_AVOID up.
   for (const fatigue of [FATIGUE.AI_AVOID, 82, 100]) {
     assert.equal(heatPaint(fatigue).color, ZYNC.orange.toLowerCase(), `at ${fatigue}`);
-    assert.ok(heatPaint(fatigue).opacity >= 0.97);
+    assert.ok(Math.abs(heatPaint(fatigue).opacity - 0.85) < 1e-9, `at ${fatigue}`);
   }
   assert.equal(ZYNC.orange, "#FF5C00");
 });
@@ -117,9 +117,11 @@ test("heatPaint is continuous: no buckets, and 51 no longer looks like 99", () =
     const jump = Math.max(...a.map((channel, i) => Math.abs(channel - (b[i] ?? 0))));
     assert.ok(jump <= 25, `colour jumps ${jump} between ${fatigue - 1} and ${fatigue}`);
     const opacityJump = Math.abs(heatPaint(fatigue).opacity - heatPaint(fatigue - 1).opacity);
-    assert.ok(opacityJump <= 0.06, `opacity jumps ${opacityJump} at ${fatigue}`);
+    // Recovered is fully clear; amber appears at FRESH_MAX in one step.
+    const limit = fatigue === FATIGUE.FRESH_MAX ? 0.75 : 0.06;
+    assert.ok(opacityJump <= limit, `opacity jumps ${opacityJump} at ${fatigue}`);
   }
-  assert.ok(distinct.size > 30, `only ${distinct.size} colours`);
+  assert.ok(distinct.size > 20, `only ${distinct.size} colours`);
 });
 
 test("heatPaint gets warmer and stronger as fatigue rises past FRESH_MAX", () => {
@@ -141,7 +143,7 @@ test("heatPaint clamps junk input", () => {
   assert.deepEqual(heatPaint(Number.NaN), heatPaint(0));
 });
 
-test("a target pin brightens a recovered muscle, but fatigue wins", () => {
+test("a target pin paints a recovered muscle steel, but fatigue wins", () => {
   assert.equal(heatPaint(0, true).color, BODY_GLASS.frostBright.toLowerCase());
   assert.ok(heatPaint(0, true).opacity > heatPaint(0).opacity + 0.4);
   for (const fatigue of [FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, 75, 100]) {
@@ -150,14 +152,15 @@ test("a target pin brightens a recovered muscle, but fatigue wins", () => {
   }
 });
 
-test("every muscle outline is lighter than its fill, so the edge stays visible", () => {
+test("fatigued and recovering outlines stay crisp on the fill", () => {
   const lum = (hex: string) => {
     const [r = 0, g = 0, b = 0] = rgb(hex);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  for (let fatigue = 0; fatigue <= 100; fatigue += 5) {
+  assert.equal(heatOutline(0).opacity, 0);
+  for (let fatigue = FATIGUE.FRESH_MAX; fatigue <= 100; fatigue += 5) {
     const outline = heatOutline(fatigue);
-    assert.ok(outline.opacity >= 0.6, `outline fades at ${fatigue}`);
+    assert.ok(outline.opacity >= 0.9, `outline fades at ${fatigue}`);
     assert.ok(lum(outline.color) > lum(heatSwatch(fatigue)), `outline is lost in the fill at ${fatigue}`);
   }
 });
@@ -165,7 +168,6 @@ test("every muscle outline is lighter than its fill, so the edge stays visible",
 test("the legend dots are the paint the body draws", () => {
   const legend = heatLegend();
   assert.deepEqual(legend.map((row) => row.key), ["fatigued", "recovering", "ready"]);
-  assert.equal(legend[0]?.fill, ZYNC.orange.toLowerCase());
   assert.equal(legend[0]?.fill, heatSwatch(100));
   assert.equal(legend[1]?.fill, heatSwatch(FATIGUE.FRESH_MAX));
   assert.equal(legend[2]?.fill, heatSwatch(0));

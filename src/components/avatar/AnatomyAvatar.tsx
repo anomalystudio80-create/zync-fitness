@@ -1,5 +1,5 @@
 import { memo, type RefObject, useEffect, useId, useMemo, useRef } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Image, Platform, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -16,18 +16,18 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import {
   ART_STROKE,
   type ArtPiece,
   artViewBox,
   faceArt,
-  faceFibers,
   type FaceArt,
   type MuscleLayer,
   muscleLayers,
 } from "@/components/avatar/art";
+import { bodyBase } from "@/components/avatar/art/baseImages";
 import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
 import { fatigueOf, shouldPulse } from "@/lib/bodyMap";
 import { FATIGUE } from "@/lib/fatigue";
@@ -49,9 +49,9 @@ const SCAN_REST_MS = 6400;
 const SCAN_BAND = 150;
 /** Opacity of the other muscles while one group is selected. */
 const DIMMED = 0.64;
-/** Hit strokes in canvas units: small groups get the wider one. */
-const HIT_STROKE = { small: 46, large: 26 } as const;
-const SMALL_GROUP_AREA = 5200;
+/** Hit strokes in image units: small groups get the wider one. */
+const HIT_STROKE = { small: 36, large: 20 } as const;
+const SMALL_GROUP_AREA = 9000;
 
 type AnatomyAvatarProps = {
   states?: Partial<MuscleStateMap>;
@@ -68,10 +68,9 @@ type AnatomyAvatarProps = {
 };
 
 /**
- * Anatomical body map drawn from the hand-authored art: a smoky glass figure
- * with a cyan rim, and every muscle as its own closed path. Each catalog group
- * paints with one animated fill and outline from the recovery ramp, so colour
- * stays exactly inside the muscle's own edge.
+ * Hybrid body map: a raster smoky-glass figure with SVG masks that fill,
+ * outline and catch taps per catalog muscle. Recovered muscles stay clear so
+ * the base image shows through; fatigued / recovering paint orange / amber.
  */
 export function AnatomyAvatar({
   states = {},
@@ -86,10 +85,12 @@ export function AnatomyAvatar({
   const reduceMotion = useReducedMotion();
   const rawId = useId();
   const gid = useMemo(() => rawId.replace(/[^a-zA-Z0-9]/g, "") || "a", [rawId]);
-  const face = faceArt(sex, facing);
+  const model = sex === "female" ? "female" : "male";
+  const face = faceArt(model, facing);
   const layers = muscleLayers(face);
   const box = artViewBox(face);
   const viewBox = `${box.x} ${box.y} ${box.width} ${box.height}`;
+  const base = bodyBase(model, facing);
   const pinned = useMemo(() => new Set(targeted), [targeted]);
   const lifted = useMemo(() => liftedSides(face, selected), [face, selected]);
   const selectRef = useRef(onSelectMuscle);
@@ -125,35 +126,19 @@ export function AnatomyAvatar({
       style={compact ? styles.compact : styles.stage}
     >
       <View style={[styles.art, { aspectRatio: box.width / box.height }]}>
-        <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+        <Image source={base} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityIgnoresInvertColors />
+        <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={StyleSheet.absoluteFill}>
           <Defs>
-            <LinearGradient id={`${gid}glass`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={BODY_GLASS.top} />
-              <Stop offset="0.5" stopColor={BODY_GLASS.mid} />
-              <Stop offset="1" stopColor={BODY_GLASS.bottom} />
-            </LinearGradient>
-            <LinearGradient id={`${gid}gloss`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.26} />
-              <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
-              <Stop offset="1" stopColor="#000000" stopOpacity={0.26} />
-            </LinearGradient>
             <LinearGradient id={`${gid}scan`} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={BODY_GLASS.glow} stopOpacity={0} />
               <Stop offset="0.8" stopColor={BODY_GLASS.glow} stopOpacity={0.2} />
               <Stop offset="0.96" stopColor={BODY_GLASS.rim} stopOpacity={0.75} />
               <Stop offset="1" stopColor={BODY_GLASS.rim} stopOpacity={0} />
             </LinearGradient>
-            <RadialGradient id={`${gid}floor`} cx="50%" cy="50%" rx="50%" ry="50%">
-              <Stop offset="0" stopColor="#000000" stopOpacity={0.6} />
-              <Stop offset="1" stopColor="#000000" stopOpacity={0} />
-            </RadialGradient>
             <ClipPath id={`${gid}clip`}>
               <Path d={face.silhouette} />
             </ClipPath>
           </Defs>
-
-          <Ellipse cx={face.width / 2} cy={face.bounds[3] + 4} rx={face.width * 0.3} ry={12} fill={`url(#${gid}floor)`} />
-          <BodyLayer face={face} gid={gid} />
 
           <AnimatedG animatedProps={dimProps}>
             {layers.map((layer) => (
@@ -166,7 +151,6 @@ export function AnatomyAvatar({
                 reduceMotion={reduceMotion}
               />
             ))}
-            <TextureLayer pieces={face.pieces} fibers={faceFibers(face)} gid={gid} />
           </AnimatedG>
 
           {!compact && active && !reduceMotion ? <ScanLine face={face} gid={gid} /> : null}
@@ -179,7 +163,6 @@ export function AnatomyAvatar({
             side={side}
             viewBox={viewBox}
             box={box}
-            gid={gid}
             states={states}
             pinned={pinned}
             pulse={pulse}
@@ -190,65 +173,6 @@ export function AnatomyAvatar({
     </View>
   );
 }
-
-/** Rim glow, glass body and anatomy lines. Static, so selection and heat changes skip it. */
-const BodyLayer = memo(function BodyLayer({ face, gid }: { face: FaceArt; gid: string }) {
-  return (
-    <G>
-      <G fill="none" stroke={BODY_GLASS.glow} strokeLinejoin="round">
-        <Path d={face.silhouette} strokeWidth={16} strokeOpacity={0.05} />
-        <Path d={face.silhouette} strokeWidth={9} strokeOpacity={0.08} />
-        <Path d={face.silhouette} strokeWidth={4.5} strokeOpacity={0.16} />
-      </G>
-      <Path
-        d={face.silhouette}
-        fill={`url(#${gid}glass)`}
-        fillOpacity={0.94}
-        stroke={BODY_GLASS.rim}
-        strokeOpacity={0.85}
-        strokeWidth={ART_STROKE.rim}
-        strokeLinejoin="round"
-      />
-      <Path
-        d={face.details}
-        fill="none"
-        stroke={BODY_GLASS.line}
-        strokeOpacity={0.28}
-        strokeWidth={ART_STROKE.detail}
-        strokeLinecap="round"
-      />
-    </G>
-  );
-});
-
-/** Per-muscle top light and the fiber striations, laid over the animated fills. */
-const TextureLayer = memo(function TextureLayer({
-  pieces,
-  fibers,
-  gid,
-}: {
-  pieces: readonly ArtPiece[];
-  fibers: string;
-  gid: string;
-}) {
-  return (
-    <G>
-      <G fill={`url(#${gid}gloss)`}>
-        {pieces.map((piece) => (
-          <Path key={piece.id} d={piece.d} />
-        ))}
-      </G>
-      <Path
-        d={fibers}
-        fill="none"
-        stroke="#FFFFFF"
-        strokeOpacity={0.26}
-        strokeWidth={ART_STROKE.fiber}
-        strokeLinecap="round"
-      />
-    </G>
-  );
-});
 
 /** A soft line that sweeps down the figure now and then, clipped to the body. */
 function ScanLine({ face, gid }: { face: FaceArt; gid: string }) {
@@ -410,7 +334,6 @@ type Lifted = {
   key: string;
   groups: { muscle: MuscleGroup; d: string }[];
   pieces: ArtPiece[];
-  fibers: string;
   /** Centre the group scales around, in canvas units. */
   cx: number;
   cy: number;
@@ -438,7 +361,6 @@ function liftedSides(face: FaceArt, selected: readonly MuscleGroup[] | null): Li
           .join(""),
       })),
       pieces,
-      fibers: pieces.map((piece) => piece.fibers).join(""),
       cx: (minX + maxX) / 2,
       cy: (minY + maxY) / 2,
     });
@@ -447,15 +369,13 @@ function liftedSides(face: FaceArt, selected: readonly MuscleGroup[] | null): Li
 }
 
 /**
- * The selected muscle, redrawn above the dimmed body with a bright outline.
- * It lives in its own view so the slight scale and pulse are plain view
- * transforms around the muscle's centre.
+ * The selected muscle, redrawn above the dimmed body with a bright outline and
+ * a gentle pulse scale around the muscle's centre.
  */
 function LiftedSide({
   side,
   viewBox,
   box,
-  gid,
   states,
   pinned,
   pulse,
@@ -464,7 +384,6 @@ function LiftedSide({
   side: Lifted;
   viewBox: string;
   box: { x: number; y: number; width: number; height: number };
-  gid: string;
   states: Partial<MuscleStateMap>;
   pinned: Set<MuscleGroup>;
   pulse: SharedValue<number>;
@@ -491,14 +410,6 @@ function LiftedSide({
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transformOrigin: origin }, style]}>
       <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
-        <Defs>
-          <LinearGradient id={`${gid}liftgloss`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.3} />
-            <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
-            <Stop offset="1" stopColor="#000000" stopOpacity={0.22} />
-          </LinearGradient>
-        </Defs>
-        <Path d={side.pieces.map((piece) => piece.d).join("")} fill={BODY_GLASS.mid} />
         {side.groups.map((group) => (
           <MusclePaint
             key={group.muscle}
@@ -510,19 +421,6 @@ function LiftedSide({
             lifted
           />
         ))}
-        <G fill={`url(#${gid}liftgloss)`}>
-          {side.pieces.map((piece) => (
-            <Path key={piece.id} d={piece.d} />
-          ))}
-        </G>
-        <Path
-          d={side.fibers}
-          fill="none"
-          stroke="#FFFFFF"
-          strokeOpacity={0.3}
-          strokeWidth={ART_STROKE.fiber}
-          strokeLinecap="round"
-        />
       </Svg>
     </Animated.View>
   );

@@ -70,33 +70,33 @@ export const BODY_GLASS = {
 /**
  * Muscle fill by fatigue (recovery = 100 - fatigue). Stops sit on the shared
  * FATIGUE thresholds:
- *  - up to FRESH_MAX: frosted white-cyan glass, i.e. "listo"
+ *  - up to FRESH_MAX: no fill — the raster base shows through ("listo")
  *  - FRESH_MAX to AI_AVOID: amber into brand orange, i.e. "recuperando"
- *  - above AI_AVOID: solid brand orange, i.e. "fatigado"
+ *  - above AI_AVOID: Zync orange at ~85% with a crisp outline, i.e. "fatigado"
  * Interpolated between stops, never bucketed.
  */
 export const HEAT_RAMP = {
-  fatigue: [0, FATIGUE.FRESH_MAX - 10, FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, FATIGUE.AI_AVOID, 100],
-  color: [BODY_GLASS.frost, BODY_GLASS.frost, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, ZYNC.orange],
-  opacity: [0.3, 0.3, 0.86, 0.92, 0.97, 1],
+  fatigue: [0, FATIGUE.FRESH_MAX - 1, FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, FATIGUE.AI_AVOID, 100],
+  color: [BODY_GLASS.amber, BODY_GLASS.amber, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, ZYNC.orange],
+  opacity: [0, 0, 0.72, 0.8, 0.85, 0.85],
 } as const;
 
 /**
  * Same ramp for a muscle pinned to today's plan: a recovered pinned muscle is
- * bright frost instead of smoky. Once fatigue passes FRESH_MAX the heat
- * colours take over (fatigue wins over the pin).
+ * steel frost so protocol targets still read on the map. Once fatigue reaches
+ * FRESH_MAX the heat colours take over (fatigue wins over the pin).
  */
 export const TARGET_RAMP = {
   fatigue: HEAT_RAMP.fatigue,
   color: [BODY_GLASS.frostBright, BODY_GLASS.frostBright, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, ZYNC.orange],
-  opacity: [0.84, 0.84, 0.86, 0.92, 0.97, 1],
+  opacity: [0.55, 0.55, 0.72, 0.8, 0.85, 0.85],
 } as const;
 
 /** Outline drawn on every muscle's own edge: a lighter tint of its fill. */
 export const OUTLINE_RAMP = {
   fatigue: HEAT_RAMP.fatigue,
-  color: ["#BFEFFF", "#BFEFFF", "#FFD98A", "#FFC08A", "#FFA970", "#FFB98C"],
-  opacity: [0.62, 0.62, 0.95, 0.95, 1, 1],
+  color: ["#FFD98A", "#FFD98A", "#FFD98A", "#FFC08A", "#FFA970", "#FFB98C"],
+  opacity: [0, 0, 0.95, 0.95, 1, 1],
 } as const;
 
 export type HeatPaint = { color: string; opacity: number };
