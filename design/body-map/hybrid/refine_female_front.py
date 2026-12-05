@@ -127,17 +127,17 @@ DELTOID_FRONT_L = R(
     ]
 )
 
-# Lateral deltoid — outer shoulder silhouette (narrower than male; max ~494)
+# Lateral deltoid — outer shoulder silhouette (narrower than male; max ~492)
 DELTOID_SIDE_L = R(
     [
         (468, 276),
-        (480, 282),
-        (488, 296),
-        (492, 316),
-        (494, 340),
-        (492, 366),
-        (486, 386),
-        (478, 396),
+        (478, 282),
+        (486, 294),
+        (490, 314),
+        (492, 338),
+        (490, 364),
+        (484, 384),
+        (476, 394),
         (470, 392),
         *list(reversed(_DELT_SPLIT)),
     ]
@@ -383,19 +383,19 @@ RECTUS_FEMORIS_L = R(
     ]
 )
 
-# Vastus lateralis — outer thigh to silhouette (~x 464 mid-thigh)
+# Vastus lateralis — outer thigh hugging silhouette (~x 466–468 mid-thigh)
 VASTUS_LAT_L = R(
     [
         (428, 624),
-        (444, 626),
-        (456, 638),
-        (462, 662),
-        (464, 700),
-        (462, 745),
-        (454, 790),
-        (442, 828),
-        (430, 844),
-        (424, 838),
+        (446, 624),
+        (458, 636),
+        (464, 658),
+        (468, 695),
+        (466, 740),
+        (458, 785),
+        (446, 825),
+        (434, 844),
+        (426, 840),
         *list(reversed(_RF_VL)),
     ]
 )
@@ -429,14 +429,14 @@ _TIB_GAS = [
 TIBIALIS_L = R(
     [
         (414, 858),
-        (428, 854),
-        (440, 862),
-        (450, 885),
-        (454, 920),
-        (452, 960),
-        (444, 1000),
-        (432, 1035),
-        (420, 1052),
+        (430, 852),
+        (444, 860),
+        (454, 882),
+        (458, 915),
+        (456, 955),
+        (448, 995),
+        (436, 1030),
+        (422, 1050),
         (412, 1048),
         *list(reversed(_TIB_GAS)),
     ]

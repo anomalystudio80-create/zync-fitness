@@ -1,7 +1,7 @@
 # Approximate alignments
 
 Muscles whose mask edges are close but not pixel-perfect against the raster
-fiber valleys. Update this file as each view is refined.
+fiber valleys.
 
 ## male-front
 - trapezius

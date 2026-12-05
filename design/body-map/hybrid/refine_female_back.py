@@ -133,15 +133,16 @@ TERES_MAJOR_L = R(
 )
 
 # Posterior deltoid — teardrop; lateral edge shared with side delt
+# Shared seam (top→bottom): (240,290) (236,308) (234,330) (236,355) (240,378)
 DELTOID_REAR_L = R(
     [
         (266, 294),
         (252, 288),
-        (240, 290),  # side/rear split top
-        (234, 304),
-        (232, 326),
-        (234, 350),
-        (240, 374),
+        (240, 290),  # seam top
+        (236, 308),
+        (234, 330),
+        (236, 355),
+        (240, 378),
         (250, 390),  # inferior tip into triceps
         (262, 386),
         (266, 368),
@@ -152,23 +153,23 @@ DELTOID_REAR_L = R(
     ]
 )
 
-# Lateral deltoid — outer shoulder; keep inside silhouette (~218+)
+# Lateral deltoid — outer shoulder; hug silhouette (~218–228)
 DELTOID_SIDE_L = R(
     [
-        (240, 290),
+        (240, 290),  # seam top
         (228, 284),
         (220, 292),
         (218, 310),
-        (218, 334),
-        (218, 358),
-        (220, 382),
-        (224, 404),
-        (232, 412),
-        (240, 406),
-        (242, 384),
-        (240, 356),
-        (234, 326),
-        (234, 304),
+        (218, 336),
+        (218, 360),
+        (220, 384),
+        (226, 404),
+        (234, 412),
+        (242, 404),
+        (240, 378),  # seam bottom
+        (236, 355),
+        (234, 330),
+        (236, 308),
     ]
 )
 
@@ -325,7 +326,7 @@ GLUTEUS_MEDIUS_L = R(
     ]
 )
 
-# Gluteus maximus — wider female cheek to gluteal fold (~y=720)
+# Gluteus maximus — wider female cheek; curved gluteal fold ~y=710–728
 # Upper-outer seam shared with medius
 GLUTEUS_MAXIMUS_L = R(
     [
@@ -333,28 +334,31 @@ GLUTEUS_MAXIMUS_L = R(
         (352, 590),
         (340, 592),
         (322, 598),
-        (316, 602),  # medius seam
+        (316, 604),  # medius seam
         (296, 608),
         (274, 608),
         (258, 598),
-        (248, 620),
-        (240, 650),
-        (238, 680),
-        (246, 705),
-        (264, 720),
-        (290, 728),
-        (318, 730),
-        (342, 720),
-        (S, 705),
+        (244, 618),
+        (236, 648),
+        (234, 678),
+        (240, 702),
+        (254, 718),
+        (274, 726),
+        (298, 730),
+        (322, 728),
+        (344, 716),
+        (S, 702),
         (S, 645),
     ]
 )
 
 # Hamstring outer (biceps femoris) — medial seam ~x=292 with inner
+# Top follows curved gluteal fold
 HAMSTRING_OUTER_L = R(
     [
-        (248, 718),
-        (268, 726),
+        (240, 708),
+        (254, 720),
+        (274, 728),
         (288, 734),
         (292, 760),  # valley seam
         (292, 805),
@@ -362,26 +366,26 @@ HAMSTRING_OUTER_L = R(
         (282, 880),
         (268, 878),
         (254, 835),
-        (246, 780),
-        (244, 740),
+        (244, 780),
+        (238, 735),
     ]
 )
 
 # Hamstring inner — shares valley seam with outer
 HAMSTRING_INNER_L = R(
     [
-        (292, 728),
-        (314, 726),
-        (334, 736),
-        (342, 770),
-        (336, 820),
-        (324, 860),
+        (292, 732),
+        (310, 728),
+        (328, 732),
+        (340, 748),
+        (342, 780),
+        (336, 825),
+        (324, 865),
         (310, 882),
         (296, 878),
         (292, 850),  # valley seam
         (292, 805),
         (292, 760),
-        (292, 735),
     ]
 )
 

@@ -134,9 +134,9 @@ DELTOID_REAR_L = R(
         (252, 278),
         (238, 280),  # side/rear split top
         (232, 294),
-        (228, 316),
+        (230, 316),
         (230, 340),
-        (236, 362),
+        (232, 362),
         (248, 378),  # inferior tip into triceps
         (260, 374),
         (266, 358),
@@ -147,7 +147,8 @@ DELTOID_REAR_L = R(
     ]
 )
 
-# Lateral deltoid — outer shoulder; keep inside silhouette (~210+)
+# Lateral deltoid — outer shoulder; stop at delt/triceps horizontal valley
+# Medial seam shared with rear: (238,280)→(232,294)→(230,316)→(230,340)→(232,362)
 DELTOID_SIDE_L = R(
     [
         (238, 280),
@@ -156,13 +157,11 @@ DELTOID_SIDE_L = R(
         (212, 300),
         (210, 324),
         (210, 348),
-        (212, 372),
-        (216, 394),
-        (224, 404),
-        (232, 398),
-        (234, 376),
-        (232, 346),
-        (228, 316),
+        (214, 368),
+        (222, 378),  # insertion / triceps valley
+        (232, 362),  # seam
+        (230, 340),
+        (230, 316),
         (232, 294),
     ]
 )
@@ -180,13 +179,13 @@ LATISSIMUS_L = R(
         (334, 408),
         (344, 434),
         (352, 450),
-        (350, 470),  # hand off to erector lateral
-        (346, 490),
-        (342, 510),
-        (332, 528),
-        (314, 538),
-        (294, 532),
-        (274, 512),
+        (348, 470),  # hand off to erector lateral
+        (342, 490),
+        (336, 515),
+        (332, 540),
+        (318, 548),
+        (298, 540),
+        (276, 518),
         (258, 482),
         (250, 448),
         (248, 412),
@@ -200,33 +199,33 @@ ERECTOR_L = R(
     [
         (S, 460),
         (352, 458),
-        (350, 470),  # shared with lat handoff
-        (346, 490),
-        (342, 510),
-        (338, 535),
-        (342, 552),
+        (348, 470),  # shared with lat handoff
+        (342, 490),
+        (336, 515),
+        (332, 540),
+        (338, 556),
         (350, 560),
         (S, 560),  # sacral handoff to glute max
         (S, 510),
     ]
 )
 
-# External oblique — flank above glute medius, lateral of lat tip
-# Lower seam shared with glute medius top.
+# External oblique — flank above glute medius, lateral of lat tip / erector
+# Lower seam shared with glute medius top. Stay lateral of erector (~x≤330).
 OBLIQUE_L = R(
     [
-        (314, 538),
-        (332, 528),
-        (342, 510),
-        (344, 528),
-        (338, 545),
-        (324, 555),
-        (304, 560),
-        (284, 558),
+        (318, 548),
+        (328, 540),
+        (330, 520),
+        (332, 532),
+        (328, 548),
+        (316, 558),
+        (300, 560),
+        (282, 556),
         (270, 548),
-        (276, 538),
-        (294, 536),
-        (306, 536),
+        (278, 540),
+        (296, 540),
+        (310, 544),
     ]
 )
 
@@ -250,15 +249,13 @@ TRICEPS_LONG_L = R(
     ]
 )
 
-# Triceps lateral head — outer belly; medial seam shared with long head
+# Triceps lateral head — outer belly; rises to delt insertion valley
 TRICEPS_LATERAL_L = R(
     [
-        (224, 404),
-        (232, 398),
-        (234, 376),
-        (236, 362),
+        (222, 378),  # under side-delt insertion
+        (232, 362),
         (232, 386),
-        (228, 400),  # seam
+        (228, 400),  # seam with long head
         (228, 430),
         (228, 470),
         (228, 508),
@@ -266,7 +263,8 @@ TRICEPS_LATERAL_L = R(
         (210, 506),
         (206, 475),
         (208, 435),
-        (212, 412),
+        (210, 405),
+        (214, 388),
     ]
 )
 
@@ -294,11 +292,11 @@ FOREARM_EXT_L = R(
 FOREARM_FLEX_L = R(
     [
         (218, 516),
-        (228, 520),
-        (232, 538),
-        (224, 578),
-        (212, 618),
-        (202, 648),
+        (230, 520),
+        (236, 540),
+        (228, 580),
+        (216, 620),
+        (204, 650),
         (194, 656),  # seam
         (200, 648),
         (208, 618),
@@ -312,11 +310,12 @@ FOREARM_FLEX_L = R(
 GLUTEUS_MEDIUS_L = R(
     [
         (270, 548),  # shared oblique
-        (284, 558),
-        (304, 560),
-        (324, 555),
-        (330, 568),
-        (320, 582),
+        (282, 556),
+        (300, 560),
+        (316, 558),
+        (328, 548),
+        (328, 568),
+        (318, 582),
         (300, 590),
         (278, 592),
         (260, 584),
@@ -325,99 +324,99 @@ GLUTEUS_MEDIUS_L = R(
     ]
 )
 
-# Gluteus maximus — to gluteal fold (~y=680); medial hard against sacral cleft
-# Upper-outer seam shared with medius.
+# Gluteus maximus — to gluteal fold (~y=670–685); medial hard against sacral cleft
+# Upper-outer seam shared with medius. Fold curves up toward midline.
 GLUTEUS_MAXIMUS_L = R(
     [
         (S, 560),
         (350, 560),
         (338, 564),
         (330, 568),
-        (320, 582),  # medius seam
+        (318, 582),  # medius seam
         (300, 590),
         (278, 592),
         (260, 584),
-        (252, 602),
-        (248, 632),
-        (250, 660),
-        (260, 680),
-        (280, 694),
-        (305, 702),
-        (330, 702),
-        (348, 692),
-        (S, 678),
-        (S, 620),
+        (254, 605),
+        (250, 635),
+        (252, 660),
+        (262, 676),
+        (280, 686),
+        (305, 688),
+        (330, 682),
+        (348, 670),
+        (S, 660),
+        (S, 610),
     ]
 )
 
-# Hamstring outer (biceps femoris) — medial seam ~x=294 with inner
+# Hamstring outer (biceps femoris) — medial seam ~x=294; tapers into popliteal V
 HAMSTRING_OUTER_L = R(
     [
-        (258, 700),
-        (276, 708),
-        (292, 718),
-        (294, 755),  # valley seam
-        (294, 800),
-        (294, 840),
-        (286, 862),
-        (272, 860),
-        (256, 820),
-        (248, 770),
-        (250, 725),
+        (256, 692),
+        (272, 700),
+        (288, 712),
+        (294, 750),  # valley seam
+        (294, 795),
+        (292, 835),
+        (282, 858),
+        (268, 862),  # lateral popliteal tip
+        (256, 830),
+        (248, 780),
+        (248, 730),
     ]
 )
 
-# Hamstring inner — shares valley seam with outer; stay inside medial thigh
+# Hamstring inner — shares valley seam; tapers into medial popliteal tip
 HAMSTRING_INNER_L = R(
     [
-        (294, 710),
-        (314, 714),
-        (330, 726),
-        (338, 760),
-        (332, 805),
-        (320, 848),
-        (308, 866),
-        (298, 862),
-        (294, 840),  # valley seam
-        (294, 800),
-        (294, 755),
-        (294, 720),
+        (294, 698),
+        (312, 704),
+        (328, 718),
+        (336, 755),
+        (330, 800),
+        (318, 840),
+        (306, 860),
+        (294, 862),  # medial popliteal tip / valley end
+        (294, 835),
+        (294, 795),
+        (294, 750),
+        (294, 715),
     ]
 )
 
-# Gastrocnemius medial — stay inside medial calf (~≤316); valley seam ~x=286
+# Gastrocnemius medial — bulbous belly; valley seam ~x=286; top under popliteal
 GASTROC_MED_L = R(
     [
-        (288, 876),
-        (304, 872),
-        (316, 884),
-        (318, 922),
-        (316, 968),
-        (308, 1000),
-        (298, 1010),
-        (288, 1006),
-        (286, 980),  # valley seam
-        (286, 940),
-        (286, 900),
+        (288, 868),
+        (302, 862),
+        (314, 872),
+        (320, 900),
+        (322, 940),
+        (318, 980),
+        (308, 1006),
+        (296, 1012),
+        (286, 1004),  # valley seam
+        (286, 970),
+        (286, 920),
         (286, 880),
     ]
 )
 
-# Gastrocnemius lateral — shares central calf valley seam at x≈286
+# Gastrocnemius lateral — shares central calf valley; outer bulge ~y=920–940
 GASTROC_LAT_L = R(
     [
-        (252, 880),
-        (270, 872),
-        (286, 880),  # valley seam
-        (286, 900),
-        (286, 940),
-        (286, 980),
-        (274, 1004),
-        (260, 1008),
-        (248, 996),
-        (242, 955),
-        (242, 910),
-        (248, 886),
+        (250, 870),
+        (268, 862),
+        (286, 868),  # valley seam
+        (286, 880),
+        (286, 920),
+        (286, 970),
+        (286, 1004),
+        (272, 1010),
+        (256, 1000),
+        (242, 960),
+        (238, 920),
+        (242, 888),
     ]
 )
 
@@ -508,6 +507,7 @@ def build_pieces() -> list[dict]:
 def build_silhouette() -> list[list[float]]:
     """Figure outline hugging the visible body edge (clockwise from crown)."""
     # Anatomical-left half (image left) going down from crown, then mirrored up.
+    # Outer samples from brightness silhouette (thr≈20), hugging the glow edge.
     left_down = [
         (360, 84),
         (348, 86),
@@ -516,36 +516,38 @@ def build_silhouette() -> list[list[float]]:
         (316, 132),
         (314, 160),
         (318, 190),
-        (326, 220),
-        (318, 242),
-        (292, 258),
-        (260, 272),
-        (230, 290),
-        (210, 318),
-        (200, 350),
-        (190, 390),
-        (178, 440),
-        (164, 500),
-        (156, 550),
-        (154, 600),
-        (158, 650),
+        (322, 220),
+        (300, 245),
+        (270, 258),
+        (240, 275),
+        (220, 295),
+        (210, 320),
+        (204, 350),
+        (200, 380),
+        (192, 420),
+        (184, 460),
+        (172, 500),
+        (166, 540),
+        (162, 580),
+        (160, 620),
+        (158, 660),
         (164, 700),
-        (200, 720),  # hand / wrist tuck
-        (230, 740),
-        (248, 780),
-        (252, 820),
+        (200, 725),  # wrist / hand tuck toward hip
+        (232, 745),
+        (244, 780),
+        (250, 820),
         (248, 860),
         (240, 900),
-        (236, 940),
+        (234, 940),
         (234, 980),
-        (238, 1020),
-        (246, 1060),
+        (240, 1020),
+        (248, 1060),
         (258, 1095),
         (278, 1125),
         (300, 1145),
-        (330, 1155),
-        (350, 1150),
-        (360, 1135),  # midline feet / stance
+        (328, 1155),
+        (348, 1148),
+        (360, 1132),
     ]
     right_up = [[round(2 * AXIS - x, 1), y] for x, y in reversed(left_down[1:-1])]
     full = left_down + right_up
@@ -684,7 +686,7 @@ def main() -> None:
                 "bootstrap",
                 "Fitted from prior vector rig into raster figure bounds; refine against image.",
             ),
-            "refined": "Hand-digitized against male-back.jpg fiber valleys (2026-05).",
+            "refined": "Hand-digitized against male-back.jpg fiber valleys (2026-12).",
             "approximate": approximate,
         },
     }
