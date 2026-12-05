@@ -1,120 +1,428 @@
-import { useId, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
-import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
+import { memo, type RefObject, useEffect, useId, useMemo, useRef } from "react";
+import { Image, Platform, StyleSheet, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  Extrapolation,
+  interpolate,
+  interpolateColor,
+  type SharedValue,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
+import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
+import {
+  ART_STROKE,
+  type ArtPiece,
+  artViewBox,
+  faceArt,
+  type FaceArt,
+  type MuscleLayer,
+  muscleLayers,
+} from "@/components/avatar/art";
+import { bodyBase } from "@/components/avatar/art/baseImages";
 import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
-import { traceForSex } from "@/components/avatar/traces";
+import { fatigueOf, shouldPulse } from "@/lib/bodyMap";
 import { FATIGUE } from "@/lib/fatigue";
-import { svgMusclePaint } from "@/lib/heat";
-import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
+import { BODY_GLASS, HEAT_RAMP, OUTLINE_RAMP, TARGET_RAMP } from "@/lib/heat";
+import { type MuscleGroup } from "@/lib/muscles";
 import type { BiologicalSex } from "@/types/database";
 import type { MuscleStateMap } from "@/services/database";
+import { t } from "@/i18n";
+
+const AnimatedG = Animated.createAnimatedComponent(G);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
+
+const COLOR_MS = 550;
+const PULSE_MS = 1100;
+const SELECT_MS = 240;
+const SCAN_MS = 2600;
+const SCAN_REST_MS = 6400;
+const SCAN_BAND = 150;
+/** Opacity of the other muscles while one group is selected. */
+const DIMMED = 0.64;
+/** Hit strokes in image units: small groups get the wider one. */
+const HIT_STROKE = { small: 36, large: 20 } as const;
+const SMALL_GROUP_AREA = 9000;
 
 type AnatomyAvatarProps = {
   states?: Partial<MuscleStateMap>;
   facing?: AnatomyFacing;
   targeted?: MuscleGroup[];
+  /** Redrawn on top with a bright outline; everything else dims. */
+  selected?: readonly MuscleGroup[] | null;
   onSelectMuscle?: (muscle: MuscleGroup) => void;
   compact?: boolean;
+  /** Body model to draw. */
   sex?: BiologicalSex | null;
+  /** Hidden faces (mid-flip) stop pulsing and scanning. */
+  active?: boolean;
 };
 
-function resolveFill(fill: string, prefix: string): string {
-  if (fill.startsWith("url(#") && fill.endsWith(")")) {
-    return `url(#${prefix}${fill.slice(5, -1)})`;
-  }
-  return fill;
-}
-
 /**
- * High-fidelity anatomical body map. Front and back are cropped from the
- * sex-specific SVG traces. Shading keeps the original brand-blue fills;
- * major muscle bodies take steel when targeted, orange/red when recovering or cooked.
+ * Hybrid body map: a raster smoky-glass figure with SVG masks that fill,
+ * outline and catch taps per catalog muscle. Recovered muscles stay clear so
+ * the base image shows through; fatigued / recovering paint orange / amber.
  */
 export function AnatomyAvatar({
   states = {},
   facing = "front",
   targeted = [],
+  selected = null,
   onSelectMuscle,
   compact = false,
   sex = "male",
+  active = true,
 }: AnatomyAvatarProps) {
+  const reduceMotion = useReducedMotion();
   const rawId = useId();
   const gid = useMemo(() => rawId.replace(/[^a-zA-Z0-9]/g, "") || "a", [rawId]);
-  const trace = traceForSex(sex);
+  const model = sex === "female" ? "female" : "male";
+  const face = faceArt(model, facing);
+  const layers = muscleLayers(face);
+  const box = artViewBox(face);
+  const viewBox = `${box.x} ${box.y} ${box.width} ${box.height}`;
+  const base = bodyBase(model, facing);
   const pinned = useMemo(() => new Set(targeted), [targeted]);
-  const paths = facing === "front" ? trace.front : trace.back;
-  const viewBox = facing === "front" ? trace.viewBoxFront : trace.viewBoxBack;
+  const lifted = useMemo(() => liftedSides(face, selected), [face, selected]);
+  const selectRef = useRef(onSelectMuscle);
+  selectRef.current = onSelectMuscle;
+
+  const pulse = useSharedValue(0);
+  const pulsing = active && !reduceMotion && layers.some((layer) => shouldPulse(fatigueOf(states, layer.muscle)));
+  useEffect(() => {
+    if (!pulsing) {
+      cancelAnimation(pulse);
+      pulse.value = withTiming(0, { duration: 200 });
+      return;
+    }
+    pulse.value = withRepeat(
+      withTiming(1, { duration: PULSE_MS, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true,
+    );
+    return () => cancelAnimation(pulse);
+  }, [pulse, pulsing]);
+
+  const dim = useSharedValue(lifted.length > 0 ? 1 : 0);
+  useEffect(() => {
+    const next = lifted.length > 0 ? 1 : 0;
+    dim.value = reduceMotion ? next : withTiming(next, { duration: SELECT_MS });
+  }, [dim, lifted.length, reduceMotion]);
+  const dimProps = useAnimatedProps(() => ({ opacity: 1 - (1 - DIMMED) * dim.value }));
 
   return (
     <View
       accessibilityRole="image"
-      accessibilityLabel={`${sex} ${facing} anatomical body map`}
+      accessibilityLabel={`${t("today.bodyMap")}, ${facing === "front" ? t("avatar.front") : t("avatar.back")}`}
       style={compact ? styles.compact : styles.stage}
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={viewBox}
-        preserveAspectRatio="xMidYMid meet"
-      >
-        <Defs>
-          {trace.gradients.map((gradient) => (
-            <LinearGradient
-              key={gradient.id}
-              id={`${gid}${gradient.id}`}
-              x1={gradient.x1}
-              y1={gradient.y1}
-              x2={gradient.x2}
-              y2={gradient.y2}
-              gradientUnits="userSpaceOnUse"
-            >
-              {gradient.stops.map((stop, index) => (
-                <Stop
-                  key={`${gradient.id}-${index}`}
-                  offset={stop.offset}
-                  stopColor={stop.color}
-                  stopOpacity={stop.opacity}
-                />
-              ))}
+      <View style={[styles.art, { aspectRatio: box.width / box.height }]}>
+        <Image source={base} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityIgnoresInvertColors />
+        <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id={`${gid}scan`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={BODY_GLASS.glow} stopOpacity={0} />
+              <Stop offset="0.8" stopColor={BODY_GLASS.glow} stopOpacity={0.2} />
+              <Stop offset="0.96" stopColor={BODY_GLASS.rim} stopOpacity={0.75} />
+              <Stop offset="1" stopColor={BODY_GLASS.rim} stopOpacity={0} />
             </LinearGradient>
-          ))}
-        </Defs>
-        <G>
-          {paths.map((part, index) => {
-            const muscle = part.muscle;
-            const fatigue = muscle ? (states[muscle]?.fatigue_level ?? 0) : 0;
-            const heated =
-              muscle !== undefined &&
-              (pinned.has(muscle) || fatigue > FATIGUE.FRESH_MAX);
-            if (part.kind === "shade" && heated) {
-              return null;
-            }
-            const paint =
-              heated && part.kind === "body"
-                ? svgMusclePaint(fatigue, muscle ? pinned.has(muscle) : false)
-                : null;
-            const tappable = Boolean(onSelectMuscle && muscle && part.kind === "body");
+            <ClipPath id={`${gid}clip`}>
+              <Path d={face.silhouette} />
+            </ClipPath>
+          </Defs>
 
-            return (
-              <Path
-                key={`${facing}-${index}`}
-                d={part.d}
-                fill={paint?.fill ?? resolveFill(part.fill, gid)}
-                fillOpacity={paint?.fillOpacity ?? 1}
-                accessibilityLabel={muscle ? muscleLabel(muscle) : undefined}
-                pointerEvents={tappable ? "auto" : "none"}
-                onPress={
-                  tappable && muscle && onSelectMuscle
-                    ? () => onSelectMuscle(muscle)
-                    : undefined
-                }
+          <AnimatedG animatedProps={dimProps}>
+            {layers.map((layer) => (
+              <MusclePaint
+                key={layer.muscle}
+                d={layer.d}
+                fatigue={fatigueOf(states, layer.muscle)}
+                targeted={pinned.has(layer.muscle)}
+                pulse={pulse}
+                reduceMotion={reduceMotion}
               />
-            );
-          })}
-        </G>
-      </Svg>
+            ))}
+          </AnimatedG>
+
+          {!compact && active && !reduceMotion ? <ScanLine face={face} gid={gid} /> : null}
+          {onSelectMuscle ? <HitLayer layers={layers} onSelect={selectRef} /> : null}
+        </Svg>
+
+        {lifted.map((side) => (
+          <LiftedSide
+            key={side.key}
+            side={side}
+            viewBox={viewBox}
+            box={box}
+            states={states}
+            pinned={pinned}
+            pulse={pulse}
+            reduceMotion={reduceMotion}
+          />
+        ))}
+      </View>
     </View>
+  );
+}
+
+/** A soft line that sweeps down the figure now and then, clipped to the body. */
+function ScanLine({ face, gid }: { face: FaceArt; gid: string }) {
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    sweep.value = withDelay(
+      900,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: SCAN_MS, easing: Easing.inOut(Easing.quad) }),
+          withDelay(SCAN_REST_MS, withTiming(0, { duration: 0 })),
+        ),
+        -1,
+      ),
+    );
+    return () => cancelAnimation(sweep);
+  }, [sweep]);
+
+  const top = face.bounds[1] - SCAN_BAND;
+  const travel = face.bounds[3] - face.bounds[1] + SCAN_BAND;
+  const animatedProps = useAnimatedProps(() => ({
+    y: top + travel * sweep.value,
+    opacity: Math.sin(Math.PI * sweep.value),
+  }));
+
+  return (
+    <G clipPath={`url(#${gid}clip)`}>
+      <AnimatedRect
+        x={0}
+        y={top}
+        width={face.width}
+        height={SCAN_BAND}
+        opacity={0}
+        fill={`url(#${gid}scan)`}
+        animatedProps={animatedProps}
+      />
+    </G>
+  );
+}
+
+/**
+ * Invisible tap targets. Wide strokes catch near misses, widest on the small
+ * groups and drawn last so they win around their own muscle; exact fills go on
+ * top so a tap inside a muscle always picks that muscle.
+ */
+const HitLayer = memo(function HitLayer({
+  layers,
+  onSelect,
+}: {
+  layers: MuscleLayer[];
+  onSelect: RefObject<((muscle: MuscleGroup) => void) | undefined>;
+}) {
+  const bySize = [...layers].sort((a, b) => b.area - a.area);
+  return (
+    <G fill="#000000" fillOpacity={0.001}>
+      <G stroke="#000000" strokeOpacity={0.001} strokeLinejoin="round">
+        {bySize.map((layer) => (
+          <Path
+            key={`near-${layer.muscle}`}
+            d={layer.d}
+            strokeWidth={layer.area < SMALL_GROUP_AREA ? HIT_STROKE.small : HIT_STROKE.large}
+            {...pressProps(() => onSelect.current?.(layer.muscle))}
+          />
+        ))}
+      </G>
+      {layers.map((layer) => (
+        <Path key={`hit-${layer.muscle}`} d={layer.d} {...pressProps(() => onSelect.current?.(layer.muscle))} />
+      ))}
+    </G>
+  );
+});
+
+/**
+ * react-native-svg's web shim turns `onPress` into `onClick` but also spreads
+ * responder props onto the DOM node, which React warns about on every render.
+ * It only leaves our own `onClick` alone when `onPress` is exactly null.
+ */
+function pressProps(handler: () => void): { onPress?: () => void } {
+  if (Platform.OS === "web") return { onClick: handler, onPress: null } as unknown as { onPress?: () => void };
+  return { onPress: handler };
+}
+
+type MusclePaintProps = {
+  d: string;
+  fatigue: number;
+  targeted: boolean;
+  pulse: SharedValue<number>;
+  reduceMotion: boolean;
+  /** Selected copy: fixed bright outline instead of the ramp's. */
+  lifted?: boolean;
+};
+
+/** One muscle group: fill and outline animate along the recovery ramp. */
+const MusclePaint = memo(function MusclePaint({ d, fatigue, targeted, pulse, reduceMotion, lifted = false }: MusclePaintProps) {
+  const level = useSharedValue(fatigue);
+  const pin = useSharedValue(targeted ? 1 : 0);
+
+  useEffect(() => {
+    level.value = reduceMotion
+      ? fatigue
+      : withTiming(fatigue, { duration: COLOR_MS, easing: Easing.out(Easing.cubic) });
+  }, [fatigue, level, reduceMotion]);
+
+  useEffect(() => {
+    const next = targeted ? 1 : 0;
+    pin.value = reduceMotion ? next : withTiming(next, { duration: COLOR_MS });
+  }, [pin, reduceMotion, targeted]);
+
+  const animatedProps = useAnimatedProps(() => {
+    const f = level.value;
+    const heat = interpolateColor(f, HEAT_RAMP.fatigue, HEAT_RAMP.color, "RGB", { gamma: 1 });
+    const plan = interpolateColor(f, TARGET_RAMP.fatigue, TARGET_RAMP.color, "RGB", { gamma: 1 });
+    const heatOpacity = interpolate(f, HEAT_RAMP.fatigue, HEAT_RAMP.opacity, Extrapolation.CLAMP);
+    const planOpacity = interpolate(f, TARGET_RAMP.fatigue, TARGET_RAMP.opacity, Extrapolation.CLAMP);
+    const breathe = interpolate(f, [FATIGUE.AI_AVOID - 4, FATIGUE.AI_AVOID + 6], [0, 0.24], Extrapolation.CLAMP);
+    const fill = animatedColor(interpolateColor(pin.value, [0, 1], [heat, plan], "RGB", { gamma: 1 }));
+    const fillOpacity = (heatOpacity + (planOpacity - heatOpacity) * pin.value) * (1 - breathe * pulse.value);
+    if (lifted) return { fill, fillOpacity, stroke: animatedColor("rgba(255, 255, 255, 1)"), strokeOpacity: 1 };
+    const outline = interpolateColor(f, OUTLINE_RAMP.fatigue, OUTLINE_RAMP.color, "RGB", { gamma: 1 });
+    const outlineOpacity = interpolate(f, OUTLINE_RAMP.fatigue, OUTLINE_RAMP.opacity, Extrapolation.CLAMP);
+    return {
+      fill,
+      fillOpacity,
+      stroke: animatedColor(interpolateColor(pin.value, [0, 1], [outline, BODY_GLASS.cyan], "RGB", { gamma: 1 })),
+      strokeOpacity: outlineOpacity + (1 - outlineOpacity) * pin.value,
+    };
+  });
+
+  return (
+    <AnimatedPath
+      d={d}
+      strokeLinejoin="round"
+      strokeWidth={lifted ? ART_STROKE.selected : ART_STROKE.outline}
+      animatedProps={animatedProps}
+    />
+  );
+});
+
+const IS_WEB = Platform.OS === "web";
+
+/**
+ * react-native-svg's web `setNativeProps` ignores string colours and only
+ * applies the native brush shape `{ type: 0, payload: ARGB int }`; iOS parses
+ * the `rgba()` string Reanimated produces.
+ */
+function animatedColor(color: string): string {
+  "worklet";
+  if (!IS_WEB) return color;
+  const open = color.indexOf("(");
+  const parts = color.slice(open + 1, color.length - 1).split(",");
+  const r = Math.round(Number(parts[0])) & 255;
+  const g = Math.round(Number(parts[1])) & 255;
+  const b = Math.round(Number(parts[2])) & 255;
+  const a = Math.round((parts[3] === undefined ? 1 : Number(parts[3])) * 255) & 255;
+  return { type: 0, payload: ((a << 24) | (r << 16) | (g << 8) | b) >>> 0 } as unknown as string;
+}
+
+type Lifted = {
+  key: string;
+  groups: { muscle: MuscleGroup; d: string }[];
+  pieces: ArtPiece[];
+  /** Centre the group scales around, in canvas units. */
+  cx: number;
+  cy: number;
+};
+
+/** Selected pieces split per side of the body, so each side scales around its own centre. */
+function liftedSides(face: FaceArt, selected: readonly MuscleGroup[] | null): Lifted[] {
+  if (!selected || selected.length === 0) return [];
+  const sides: Lifted[] = [];
+  for (const side of ["l", "r"] as const) {
+    const pieces = face.pieces.filter((piece) => piece.side === side && selected.includes(piece.muscle));
+    if (pieces.length === 0) continue;
+    const muscles = [...new Set(pieces.map((piece) => piece.muscle))];
+    const minX = Math.min(...pieces.map((piece) => piece.box[0]));
+    const minY = Math.min(...pieces.map((piece) => piece.box[1]));
+    const maxX = Math.max(...pieces.map((piece) => piece.box[2]));
+    const maxY = Math.max(...pieces.map((piece) => piece.box[3]));
+    sides.push({
+      key: `${side}-${muscles.join("+")}`,
+      groups: muscles.map((muscle) => ({
+        muscle,
+        d: pieces
+          .filter((piece) => piece.muscle === muscle)
+          .map((piece) => piece.d)
+          .join(""),
+      })),
+      pieces,
+      cx: (minX + maxX) / 2,
+      cy: (minY + maxY) / 2,
+    });
+  }
+  return sides;
+}
+
+/**
+ * The selected muscle, redrawn above the dimmed body with a bright outline and
+ * a gentle pulse scale around the muscle's centre.
+ */
+function LiftedSide({
+  side,
+  viewBox,
+  box,
+  states,
+  pinned,
+  pulse,
+  reduceMotion,
+}: {
+  side: Lifted;
+  viewBox: string;
+  box: { x: number; y: number; width: number; height: number };
+  states: Partial<MuscleStateMap>;
+  pinned: Set<MuscleGroup>;
+  pulse: SharedValue<number>;
+  reduceMotion: boolean;
+}) {
+  const shown = useSharedValue(reduceMotion ? 1 : 0);
+  const beat = useSharedValue(0);
+  useEffect(() => {
+    if (reduceMotion) {
+      shown.value = 1;
+      return;
+    }
+    shown.value = withTiming(1, { duration: SELECT_MS, easing: Easing.out(Easing.cubic) });
+    beat.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin) }), -1, true);
+    return () => cancelAnimation(beat);
+  }, [beat, reduceMotion, shown]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: shown.value,
+    transform: [{ scale: reduceMotion ? 1 : 1 + 0.03 * shown.value + 0.025 * beat.value }],
+  }));
+  const origin = `${(((side.cx - box.x) / box.width) * 100).toFixed(2)}% ${(((side.cy - box.y) / box.height) * 100).toFixed(2)}%`;
+
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transformOrigin: origin }, style]}>
+      <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+        {side.groups.map((group) => (
+          <MusclePaint
+            key={group.muscle}
+            d={group.d}
+            fatigue={fatigueOf(states, group.muscle)}
+            targeted={pinned.has(group.muscle)}
+            pulse={pulse}
+            reduceMotion={reduceMotion}
+            lifted
+          />
+        ))}
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -122,12 +430,16 @@ const styles = StyleSheet.create({
   stage: {
     flex: 1,
     width: "100%",
-    minHeight: 400,
+    alignItems: "center",
   },
   compact: {
     height: 210,
     width: "100%",
     alignItems: "center",
     justifyContent: "center",
+  },
+  art: {
+    height: "100%",
+    maxWidth: "100%",
   },
 });
