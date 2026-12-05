@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { groupMuscles, paddedViewBox, prepareTrace } from "../src/components/avatar/bodyTrace.ts";
-import type { AnatomyTrace } from "../src/components/avatar/traces/types.ts";
+import { calloutAnchor, faceArt, muscleLayers } from "../src/components/avatar/art/index.ts";
 import i18n from "../src/i18n/index.ts";
 import {
   bodyHeightFor,
   bodyMapSummary,
+  CALLOUT,
+  calloutLayout,
+  calloutReadyLabel,
+  FACE_DRAWN,
   FACE_MUSCLES,
+  parseBodyModel,
+  resolveBodyModel,
   facingForSelection,
   isSelected,
   lastTrainedLabel,
@@ -25,13 +29,14 @@ import {
 } from "../src/lib/bodyMap.ts";
 import { FATIGUE, hoursUntilRecovered } from "../src/lib/fatigue.ts";
 import {
-  GRAPHITE,
-  graphiteFor,
+  BODY_GLASS,
   HEAT_RAMP,
-  heatLegendStops,
+  heatLegend,
+  heatOutline,
   heatPaint,
   heatSwatch,
   mixHex,
+  OUTLINE_RAMP,
   TARGET_RAMP,
 } from "../src/lib/heat.ts";
 import { MUSCLE_GROUPS, tapGroupLabel, type MuscleGroup } from "../src/lib/muscles.ts";
@@ -64,11 +69,6 @@ const rgb = (hex: string) => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-const trace = (sex: "male" | "female") =>
-  JSON.parse(
-    readFileSync(new URL(`../src/components/avatar/traces/${sex}.json`, import.meta.url), "utf8"),
-  ) as AnatomyTrace;
-
 // --- colour mapping -------------------------------------------------------
 
 test("heat ramp stops sit on the shared FATIGUE thresholds", () => {
@@ -80,15 +80,30 @@ test("heat ramp stops sit on the shared FATIGUE thresholds", () => {
   assert.equal(HEAT_RAMP.color.length, HEAT_RAMP.fatigue.length);
   assert.equal(HEAT_RAMP.opacity.length, HEAT_RAMP.fatigue.length);
   assert.deepEqual(TARGET_RAMP.fatigue, HEAT_RAMP.fatigue);
+  assert.deepEqual(OUTLINE_RAMP.fatigue, HEAT_RAMP.fatigue);
+  assert.equal(OUTLINE_RAMP.color.length, HEAT_RAMP.fatigue.length);
 });
 
-test("heatPaint maps recovery onto brand colours", () => {
-  assert.equal(heatPaint(FATIGUE.FRESH_MAX).color, "#ffb020");
-  assert.equal(heatPaint(FATIGUE.AI_AVOID).color, ZYNC.orange.toLowerCase());
-  assert.equal(heatPaint(82).color, ZYNC.ember.toLowerCase());
-  // Fresh is a faint cool sheen, not a saturated fill.
-  assert.ok(heatPaint(0).opacity < 0.2);
-  assert.ok(heatPaint(100).opacity >= 0.85);
+test("heatPaint maps recovery onto frost, amber and Zync orange", () => {
+  // Listo: frosted white-cyan glass, the same up to the edge of FRESH_MAX.
+  assert.equal(heatPaint(0).color, BODY_GLASS.frost.toLowerCase());
+  assert.deepEqual(heatPaint(FATIGUE.FRESH_MAX - 10), heatPaint(0));
+  assert.ok(heatPaint(0).opacity <= 0.35);
+  // Recuperando: amber.
+  assert.equal(heatPaint(FATIGUE.FRESH_MAX).color, BODY_GLASS.amber.toLowerCase());
+  // Fatigado: solid brand orange from AI_AVOID up.
+  for (const fatigue of [FATIGUE.AI_AVOID, 82, 100]) {
+    assert.equal(heatPaint(fatigue).color, ZYNC.orange.toLowerCase(), `at ${fatigue}`);
+    assert.ok(heatPaint(fatigue).opacity >= 0.97);
+  }
+  assert.equal(ZYNC.orange, "#FF5C00");
+});
+
+test("no stop on any ramp is green", () => {
+  for (const hex of [...HEAT_RAMP.color, ...TARGET_RAMP.color, ...OUTLINE_RAMP.color]) {
+    const [r = 0, g = 0, b = 0] = rgb(hex);
+    assert.ok(!(g > r && g > b), `${hex} reads green`);
+  }
 });
 
 test("heatPaint is continuous: no buckets, and 51 no longer looks like 99", () => {
@@ -102,9 +117,9 @@ test("heatPaint is continuous: no buckets, and 51 no longer looks like 99", () =
     const jump = Math.max(...a.map((channel, i) => Math.abs(channel - (b[i] ?? 0))));
     assert.ok(jump <= 25, `colour jumps ${jump} between ${fatigue - 1} and ${fatigue}`);
     const opacityJump = Math.abs(heatPaint(fatigue).opacity - heatPaint(fatigue - 1).opacity);
-    assert.ok(opacityJump <= 0.05, `opacity jumps ${opacityJump} at ${fatigue}`);
+    assert.ok(opacityJump <= 0.06, `opacity jumps ${opacityJump} at ${fatigue}`);
   }
-  assert.ok(distinct.size > 40, `only ${distinct.size} colours`);
+  assert.ok(distinct.size > 30, `only ${distinct.size} colours`);
 });
 
 test("heatPaint gets warmer and stronger as fatigue rises past FRESH_MAX", () => {
@@ -126,41 +141,36 @@ test("heatPaint clamps junk input", () => {
   assert.deepEqual(heatPaint(Number.NaN), heatPaint(0));
 });
 
-test("a target pin paints fresh muscles steel, but fatigue wins", () => {
-  assert.equal(heatPaint(0, true).color, ZYNC.steel.toLowerCase());
-  assert.ok(heatPaint(0, true).opacity > heatPaint(0).opacity);
+test("a target pin brightens a recovered muscle, but fatigue wins", () => {
+  assert.equal(heatPaint(0, true).color, BODY_GLASS.frostBright.toLowerCase());
+  assert.ok(heatPaint(0, true).opacity > heatPaint(0).opacity + 0.4);
   for (const fatigue of [FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, 75, 100]) {
-    assert.deepEqual(heatPaint(fatigue, true), heatPaint(fatigue), `pin overrides fatigue at ${fatigue}`);
+    assert.equal(heatPaint(fatigue, true).color, heatPaint(fatigue).color, `pin overrides fatigue at ${fatigue}`);
+    assert.ok(Math.abs(heatPaint(fatigue, true).opacity - heatPaint(fatigue).opacity) < 1e-9);
   }
 });
 
-test("legend gradient is sampled from the ramp the body draws", () => {
-  const stops = heatLegendStops(11);
-  assert.equal(stops.length, 11);
-  assert.equal(stops[0]?.offset, 0);
-  assert.equal(stops[10]?.offset, 1);
-  for (const stop of stops) {
-    assert.equal(stop.color, heatSwatch(100 - stop.offset * 100));
-  }
-  // Left = cooked (deep ember), right = ready (graphite with a cool sheen).
-  assert.equal(stops[0]?.color, mixHex(GRAPHITE.mid, heatPaint(100).color, heatPaint(100).opacity));
-  assert.equal(stops[10]?.color, mixHex(GRAPHITE.mid, heatPaint(0).color, heatPaint(0).opacity));
-});
-
-test("graphiteFor turns the brand-blue trace neutral but keeps its light and shade", () => {
-  const dark = graphiteFor("rgb(8,54,102)");
-  const mid = graphiteFor("rgb(15,146,250)");
-  const light = graphiteFor("rgb(20,215,253)");
+test("every muscle outline is lighter than its fill, so the edge stays visible", () => {
   const lum = (hex: string) => {
     const [r = 0, g = 0, b = 0] = rgb(hex);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  assert.ok(lum(dark) < lum(mid) && lum(mid) < lum(light));
-  for (const hex of [dark, mid, light]) {
-    const [r = 0, , b = 0] = rgb(hex);
-    assert.ok(Math.abs(b - r) < 48, `${hex} is still blue`);
+  for (let fatigue = 0; fatigue <= 100; fatigue += 5) {
+    const outline = heatOutline(fatigue);
+    assert.ok(outline.opacity >= 0.6, `outline fades at ${fatigue}`);
+    assert.ok(lum(outline.color) > lum(heatSwatch(fatigue)), `outline is lost in the fill at ${fatigue}`);
   }
-  assert.equal(graphiteFor("url(#Gradient1)"), "url(#Gradient1)");
+});
+
+test("the legend dots are the paint the body draws", () => {
+  const legend = heatLegend();
+  assert.deepEqual(legend.map((row) => row.key), ["fatigued", "recovering", "ready"]);
+  assert.equal(legend[0]?.fill, ZYNC.orange.toLowerCase());
+  assert.equal(legend[0]?.fill, heatSwatch(100));
+  assert.equal(legend[1]?.fill, heatSwatch(FATIGUE.FRESH_MAX));
+  assert.equal(legend[2]?.fill, heatSwatch(0));
+  assert.equal(legend[2]?.fill, mixHex(BODY_GLASS.mid, heatPaint(0).color, heatPaint(0).opacity));
+  assert.equal(new Set(legend.map((row) => row.fill)).size, 3);
 });
 
 // --- recovery bands -------------------------------------------------------
@@ -203,13 +213,27 @@ test("either arm selects biceps + triceps, and the other arm toggles it off", ()
   assert.deepEqual(nextSelection(["chest"], "triceps"), ["biceps", "triceps"]);
 });
 
-test("picking a muscle only drawn on the other side turns the body", () => {
+test("picking a muscle from the list turns the body to its best side", () => {
   assert.equal(facingForSelection(["hamstrings"], "front"), "back");
   assert.equal(facingForSelection(["chest"], "back"), "front");
   assert.equal(facingForSelection(["biceps", "triceps"], "front"), "front");
   assert.equal(facingForSelection(["biceps", "triceps"], "back"), "back");
   assert.equal(facingForSelection(["shoulders"], "back"), "back");
+  // The front only shows the edge of the lats, so the list turns to the back.
+  assert.equal(facingForSelection(["lats"], "front"), "back");
   assert.equal(facingForSelection(null, "back"), "back");
+});
+
+test("body model: saved choice, then profile sex, then male", () => {
+  assert.equal(resolveBodyModel(null, null), "male");
+  assert.equal(resolveBodyModel(null, undefined), "male");
+  assert.equal(resolveBodyModel(null, "female"), "female");
+  assert.equal(resolveBodyModel("male", "female"), "male");
+  assert.equal(resolveBodyModel("female", "male"), "female");
+  assert.equal(resolveBodyModel("other", "female"), "female");
+  assert.equal(parseBodyModel("female"), "female");
+  assert.equal(parseBodyModel("FEMALE"), null);
+  assert.equal(parseBodyModel(undefined), null);
 });
 
 test("chips merge the arms and rank by fatigue, then catalog order", () => {
@@ -287,6 +311,20 @@ test("ready-in copy covers waiting, light-only and ready", () => {
   assert.equal(readyInLabel({ hoursUntilReady: 0, band: "ready" }), "Ya");
 });
 
+test("callout copy: listo en X h, solo ligero, listo", async () => {
+  assert.equal(calloutReadyLabel({ hoursUntilReady: 18.4, band: "cooked" }), "listo en ~18 h");
+  assert.equal(calloutReadyLabel({ hoursUntilReady: 0.4, band: "loaded" }), "listo en <1 h");
+  assert.equal(calloutReadyLabel({ hoursUntilReady: 0, band: "recovering" }), "solo ligero");
+  assert.equal(calloutReadyLabel({ hoursUntilReady: 0, band: "ready" }), "listo");
+  await i18n.changeLanguage("en");
+  try {
+    assert.equal(calloutReadyLabel({ hoursUntilReady: 18.4, band: "cooked" }), "ready in ~18 h");
+    assert.equal(calloutReadyLabel({ hoursUntilReady: 0, band: "ready" }), "ready");
+  } finally {
+    await i18n.changeLanguage("es");
+  }
+});
+
 test("a fresh pinned muscle gets the plan tip", () => {
   const detail = muscleDetail({ muscles: ["quads"], states: {}, targeted: ["quads"], now: NOW });
   assert.equal(detail.targeted, true);
@@ -305,12 +343,20 @@ test("body map copy is translated in both languages", async () => {
     for (const key of ["today", "yesterday", "noneLogged", "readyNow", "readyLight", "readyIn", "lastTrained", "soreShort", "recoveredShort", "targetShort", "inPlan"]) {
       assert.doesNotMatch(i18n.t(`muscleSheet.${key}`), /muscleSheet\./, key);
     }
-    for (const key of ["legendCooked", "legendRecovering", "legendReady", "legendTarget", "legendA11y", "flip", "pickMuscle"]) {
+    for (const key of ["legendFatigued", "legendRecovering", "legendReady", "legendTarget", "legendA11y", "flip", "pickMuscle", "male", "female", "front", "back", "bodyType", "calloutReady", "calloutLight"]) {
       assert.doesNotMatch(i18n.t(`avatar.${key}`), /avatar\./, key);
     }
   };
   check();
-  assert.equal(i18n.t("avatar.summaryCooked", { count: 1 }), "1 fundido");
+  assert.equal(i18n.t("avatar.summaryCooked", { count: 1 }), "1 fatigado");
+  assert.deepEqual(
+    ["male", "female", "front", "back"].map((key) => i18n.t(`avatar.${key}`)),
+    ["Hombre", "Mujer", "Frente", "Espalda"],
+  );
+  assert.deepEqual(
+    ["legendFatigued", "legendRecovering", "legendReady"].map((key) => i18n.t(`avatar.${key}`)),
+    ["Fatigado", "Recuperando", "Listo"],
+  );
   assert.equal(i18n.t("avatar.summaryReady", { count: 7 }), "7 listos");
   assert.equal(muscleA11yLabel(["chest"], statesOf([["chest", 95]])), "Pecho, 5 % recuperado");
   await i18n.changeLanguage("en");
@@ -325,7 +371,7 @@ test("body map copy is translated in both languages", async () => {
   assert.equal(tapGroupLabel(["biceps", "triceps"]), "Brazos");
 });
 
-// --- layout and traces ----------------------------------------------------
+// --- layout ---------------------------------------------------------------
 
 test("body height fits iPhone SE through Pro Max", () => {
   assert.equal(bodyHeightFor(667), 334);
@@ -335,40 +381,83 @@ test("body height fits iPhone SE through Pro Max", () => {
   assert.equal(bodyHeightFor(2000), 500);
 });
 
-test("padded viewBox leaves room under the feet for the floor shadow", () => {
-  const { box } = paddedViewBox("0 0 100 1000");
-  assert.ok(box.y < 0);
-  assert.ok(box.y + box.height > 1040);
-  assert.ok(box.x < 0 && box.x + box.width > 100);
+test("FACE_DRAWN lists exactly the groups each side of the art draws", () => {
+  for (const model of ["male", "female"] as const) {
+    for (const facing of ["front", "back"] as const) {
+      const drawn = muscleLayers(faceArt(model, facing)).map((layer) => layer.muscle).sort();
+      assert.deepEqual(drawn, [...FACE_DRAWN[facing]].sort(), `${model} ${facing}`);
+    }
+  }
+  const covered = new Set([...FACE_DRAWN.front, ...FACE_DRAWN.back]);
+  assert.deepEqual([...covered].sort(), [...MUSCLE_GROUPS].sort());
 });
 
-test("FACE_MUSCLES matches the groups each traced side actually draws", () => {
-  for (const sex of ["male", "female"] as const) {
-    const data = trace(sex);
-    for (const face of ["front", "back"] as const) {
-      const drawn = groupMuscles(data[face]).map((layer) => layer.muscle).sort();
-      assert.deepEqual(drawn, [...FACE_MUSCLES[face]].sort(), `${sex} ${face}`);
+test("FACE_MUSCLES is a best-side subset of what is drawn and covers every group", () => {
+  for (const facing of ["front", "back"] as const) {
+    for (const muscle of FACE_MUSCLES[facing]) {
+      assert.ok(FACE_DRAWN[facing].includes(muscle), `${muscle} is not drawn on the ${facing}`);
     }
   }
   const covered = new Set([...FACE_MUSCLES.front, ...FACE_MUSCLES.back]);
   assert.deepEqual([...covered].sort(), [...MUSCLE_GROUPS].sort());
 });
 
-test("prepared traces are graphite, grouped per muscle, and keep every path", () => {
-  const data = trace("male");
-  const prepared = prepareTrace(data);
-  assert.equal(prepareTrace(data), prepared);
-  assert.equal(prepared.front.base.length, data.front.length);
-  assert.equal(prepared.back.base.length, data.back.length);
-  assert.equal(prepared.gradients.length, data.gradients.length);
-  for (const gradient of prepared.gradients) {
-    for (const stop of gradient.stops) {
-      const [r = 0, , b = 0] = rgb(stop.color);
-      assert.ok(Math.abs(b - r) < 48, `${stop.color} still blue`);
+test("the callout card never covers the figure and its leader starts on the muscle", () => {
+  const sizes = [
+    { name: "iPhone SE", stageWidth: 375 - 32 - 2, stageHeight: bodyHeightFor(667) },
+    { name: "iPhone 15", stageWidth: 390 - 32 - 2, stageHeight: bodyHeightFor(844) },
+    { name: "Pro Max", stageWidth: 440 - 32 - 2, stageHeight: bodyHeightFor(956) },
+  ];
+  for (const size of sizes) {
+    for (const model of ["male", "female"] as const) {
+      for (const facing of ["front", "back"] as const) {
+        const face = faceArt(model, facing);
+        const box = { x: -22, y: -12, width: 444, height: 922 };
+        const scale = size.stageHeight / box.height;
+        const artLeft = (size.stageWidth - box.width * scale) / 2;
+        for (const muscle of FACE_DRAWN[facing]) {
+          const anchor = calloutAnchor(face, [muscle]);
+          assert.ok(anchor, `${model} ${facing} ${muscle}`);
+          const layout = calloutLayout({
+            stageWidth: size.stageWidth,
+            stageHeight: size.stageHeight,
+            box,
+            bodyLeft: face.bounds[0],
+            bodyRight: face.bounds[2],
+            anchor,
+          });
+          assert.ok(layout, size.name);
+          const label = `${size.name} ${model} ${facing} ${muscle}`;
+          const bodyRight = artLeft + (face.bounds[2] - box.x) * scale - layout.shift;
+          const bodyLeft = artLeft + (face.bounds[0] - box.x) * scale - layout.shift;
+          assert.ok(bodyRight <= layout.cardLeft - 4, `${label}: card covers the body`);
+          assert.ok(bodyLeft >= 0, `${label}: body pushed off the stage`);
+          assert.ok(layout.cardLeft + CALLOUT.width <= size.stageWidth, `${label}: card off the stage`);
+          assert.ok(layout.cardTop >= 0 && layout.cardTop + CALLOUT.height <= size.stageHeight, `${label}: card off the stage`);
+          assert.ok(layout.dotX < layout.cardLeft, `${label}: leader runs backwards`);
+          assert.ok(layout.dotX > bodyLeft && layout.dotX < bodyRight, `${label}: dot off the body`);
+        }
+      }
     }
   }
-  const muscleBodies = data.front.filter((path) => path.kind === "body" && path.muscle).length;
-  const grouped = prepared.front.muscles.reduce((sum, layer) => sum + layer.paths.length, 0);
-  assert.equal(grouped, muscleBodies);
-  assert.ok(prepared.front.muscles.length <= 12);
+  assert.equal(calloutLayout({ stageWidth: 0, stageHeight: 300, box: { x: 0, y: 0, width: 1, height: 1 }, bodyLeft: 0, bodyRight: 1, anchor: { x: 0, y: 0 } }), null);
+});
+
+test("a callout only appears on a side that draws the muscle", () => {
+  assert.equal(calloutAnchor(faceArt("male", "front"), ["glutes"]), null);
+  assert.equal(calloutAnchor(faceArt("male", "back"), ["chest"]), null);
+  const arms = calloutAnchor(faceArt("male", "back"), ["biceps", "triceps"]);
+  assert.ok(arms && arms.x > 200, "points at the arm on the viewer's right");
+});
+
+test("the body-type choice is saved on the device under a stable key", async () => {
+  const { default: AsyncStorage } = await import("@react-native-async-storage/async-storage");
+  const { BODY_MODEL_KEY, saveBodyModelChoice } = await import("../src/services/bodyModelStore.ts");
+  assert.equal(BODY_MODEL_KEY, "zync.bodyMap.model.v1");
+  assert.equal(await AsyncStorage.getItem(BODY_MODEL_KEY), null);
+  await saveBodyModelChoice("female");
+  assert.equal(await AsyncStorage.getItem(BODY_MODEL_KEY), "female");
+  assert.equal(resolveBodyModel(await AsyncStorage.getItem(BODY_MODEL_KEY), "male"), "female");
+  await saveBodyModelChoice("male");
+  assert.equal(await AsyncStorage.getItem(BODY_MODEL_KEY), "male");
 });

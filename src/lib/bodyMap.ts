@@ -7,11 +7,84 @@ import type { WorkoutWithExercises } from "@/types/database";
 
 export type BodyFacing = "front" | "back";
 
-/** Which groups the traced anatomy draws on each side. Arms split: biceps front, triceps back. */
+/**
+ * The side each group is best seen from; picking one from the chip list turns
+ * the body to it. Shoulders, forearms and calves read on both.
+ */
 export const FACE_MUSCLES: Record<BodyFacing, readonly MuscleGroup[]> = {
   front: ["shoulders", "chest", "biceps", "forearms", "core", "quads", "calves"],
   back: ["shoulders", "back", "lats", "triceps", "forearms", "glutes", "hamstrings", "calves"],
 };
+
+/**
+ * Every group the body art draws on each side, smaller appearances included:
+ * the upper traps and the edge of the lats show from the front, the lower back
+ * and obliques from behind.
+ */
+export const FACE_DRAWN: Record<BodyFacing, readonly MuscleGroup[]> = {
+  front: ["chest", "back", "lats", "shoulders", "biceps", "triceps", "forearms", "core", "quads", "calves"],
+  back: ["back", "lats", "shoulders", "triceps", "forearms", "core", "glutes", "hamstrings", "calves"],
+};
+
+/** On-body callout card, in points. */
+export const CALLOUT = { width: 112, height: 80, margin: 8, gap: 10 } as const;
+
+export type CalloutLayout = {
+  /** How far the figure slides left so the card clears it. */
+  shift: number;
+  /** The point on the muscle the leader line starts from. */
+  dotX: number;
+  dotY: number;
+  cardLeft: number;
+  cardTop: number;
+};
+
+/**
+ * Places the callout card on the right edge of the stage, level with the
+ * muscle, and slides the figure left just enough that the card never covers
+ * it. `box` is the art's viewBox and the art fills the stage height; `anchor`
+ * and `bodyLeft` / `bodyRight` are in the same canvas units.
+ */
+export function calloutLayout({
+  stageWidth,
+  stageHeight,
+  box,
+  bodyLeft,
+  bodyRight,
+  anchor,
+}: {
+  stageWidth: number;
+  stageHeight: number;
+  box: { x: number; y: number; width: number; height: number };
+  bodyLeft: number;
+  bodyRight: number;
+  anchor: { x: number; y: number };
+}): CalloutLayout | null {
+  if (!(stageWidth > 0) || !(stageHeight > 0)) return null;
+  const scale = stageHeight / box.height;
+  const artLeft = (stageWidth - box.width * scale) / 2;
+  const toX = (x: number) => artLeft + (x - box.x) * scale;
+  const cardLeft = stageWidth - CALLOUT.margin - CALLOUT.width;
+  const room = Math.max(0, toX(bodyLeft) - 4);
+  const shift = Math.min(room, Math.max(0, toX(bodyRight) + CALLOUT.gap - cardLeft));
+  const dotY = (anchor.y - box.y) * scale;
+  const cardTop = Math.min(
+    Math.max(CALLOUT.margin, stageHeight - CALLOUT.margin - CALLOUT.height),
+    Math.max(CALLOUT.margin, dotY - CALLOUT.height / 2),
+  );
+  return { shift, dotX: toX(anchor.x) - shift, dotY, cardLeft, cardTop };
+}
+
+export type BodyModelChoice = "male" | "female";
+
+export function parseBodyModel(value: unknown): BodyModelChoice | null {
+  return value === "male" || value === "female" ? value : null;
+}
+
+/** Saved choice first, then the profile's biological sex, otherwise male. */
+export function resolveBodyModel(saved: unknown, profileSex: unknown): BodyModelChoice {
+  return parseBodyModel(saved) ?? parseBodyModel(profileSex) ?? "male";
+}
 
 const MIN_BODY = 300;
 const MAX_BODY = 500;
@@ -93,7 +166,10 @@ function sameGroup(a: readonly MuscleGroup[], b: readonly MuscleGroup[]): boolea
   return a.length === b.length && a.every((muscle) => b.includes(muscle));
 }
 
-/** Keeps the current side if it shows any selected muscle, otherwise turns the body. */
+/**
+ * Side to show for a selection made off the body (the chip list): keep the
+ * current side if it is a good view of any selected muscle, otherwise turn.
+ */
 export function facingForSelection(
   selection: readonly MuscleGroup[] | null,
   current: BodyFacing,
@@ -259,6 +335,12 @@ export function readyInLabel(detail: Pick<MuscleDetail, "hoursUntilReady" | "ban
     return t("muscleSheet.readyHours", { count: Math.round(detail.hoursUntilReady) });
   }
   return detail.band === "recovering" ? t("muscleSheet.readyLight") : t("muscleSheet.readyNow");
+}
+
+/** Third line of the on-body callout: "listo en ~18 h", "listo", "solo ligero". */
+export function calloutReadyLabel(detail: Pick<MuscleDetail, "hoursUntilReady" | "band">): string {
+  if (detail.hoursUntilReady > 0) return t("avatar.calloutReadyIn", { time: readyInLabel(detail) });
+  return detail.band === "recovering" ? t("avatar.calloutLight") : t("avatar.calloutReady");
 }
 
 export function bandLabel(band: RecoveryBand): string {

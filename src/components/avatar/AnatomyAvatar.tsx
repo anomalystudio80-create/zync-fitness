@@ -8,51 +8,70 @@ import Animated, {
   interpolateColor,
   type SharedValue,
   useAnimatedProps,
+  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
+import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 
+import {
+  ART_STROKE,
+  type ArtPiece,
+  artViewBox,
+  faceArt,
+  faceFibers,
+  type FaceArt,
+  type MuscleLayer,
+  muscleLayers,
+} from "@/components/avatar/art";
 import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
-import { type FacePath, type MuscleLayer, prepareTrace, resolveFill } from "@/components/avatar/bodyTrace";
-import { traceForSex } from "@/components/avatar/traces";
 import { fatigueOf, shouldPulse } from "@/lib/bodyMap";
 import { FATIGUE } from "@/lib/fatigue";
-import { HEAT_RAMP, TARGET_RAMP } from "@/lib/heat";
+import { BODY_GLASS, HEAT_RAMP, OUTLINE_RAMP, TARGET_RAMP } from "@/lib/heat";
 import { type MuscleGroup } from "@/lib/muscles";
-import { ZYNC } from "@/lib/theme";
 import type { BiologicalSex } from "@/types/database";
 import type { MuscleStateMap } from "@/services/database";
 import { t } from "@/i18n";
 
 const AnimatedG = Animated.createAnimatedComponent(G);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 const COLOR_MS = 550;
-const PULSE_MS = 800;
+const PULSE_MS = 1100;
 const SELECT_MS = 240;
-/** Base anatomy opacity while another muscle is selected. */
-const DIMMED = 0.4;
+const SCAN_MS = 2600;
+const SCAN_REST_MS = 6400;
+const SCAN_BAND = 150;
+/** Opacity of the other muscles while one group is selected. */
+const DIMMED = 0.64;
+/** Hit strokes in canvas units: small groups get the wider one. */
+const HIT_STROKE = { small: 46, large: 26 } as const;
+const SMALL_GROUP_AREA = 5200;
 
 type AnatomyAvatarProps = {
   states?: Partial<MuscleStateMap>;
   facing?: AnatomyFacing;
   targeted?: MuscleGroup[];
-  /** Lifted with a glow; everything else dims. */
+  /** Redrawn on top with a bright outline; everything else dims. */
   selected?: readonly MuscleGroup[] | null;
   onSelectMuscle?: (muscle: MuscleGroup) => void;
   compact?: boolean;
+  /** Body model to draw. */
   sex?: BiologicalSex | null;
-  /** Hidden faces (mid-flip) stop pulsing. */
+  /** Hidden faces (mid-flip) stop pulsing and scanning. */
   active?: boolean;
 };
 
 /**
- * Anatomical body map. The traced anatomy is drawn in graphite (shading kept),
- * then one heat layer per muscle group sits on top with an animated colour from
- * the recovery ramp. Pinned muscles get a dashed steel outline; the selected
- * group is redrawn above a dimmed body with a soft glow.
+ * Anatomical body map drawn from the hand-authored art: a smoky glass figure
+ * with a cyan rim, and every muscle as its own closed path. Each catalog group
+ * paints with one animated fill and outline from the recovery ramp, so colour
+ * stays exactly inside the muscle's own edge.
  */
 export function AnatomyAvatar({
   states = {},
@@ -67,15 +86,17 @@ export function AnatomyAvatar({
   const reduceMotion = useReducedMotion();
   const rawId = useId();
   const gid = useMemo(() => rawId.replace(/[^a-zA-Z0-9]/g, "") || "a", [rawId]);
-  const trace = prepareTrace(traceForSex(sex));
-  const face = facing === "front" ? trace.front : trace.back;
+  const face = faceArt(sex, facing);
+  const layers = muscleLayers(face);
+  const box = artViewBox(face);
+  const viewBox = `${box.x} ${box.y} ${box.width} ${box.height}`;
   const pinned = useMemo(() => new Set(targeted), [targeted]);
-  const lifted = face.muscles.filter((layer) => selected?.includes(layer.muscle));
+  const lifted = useMemo(() => liftedSides(face, selected), [face, selected]);
   const selectRef = useRef(onSelectMuscle);
   selectRef.current = onSelectMuscle;
 
   const pulse = useSharedValue(0);
-  const pulsing = active && !reduceMotion && face.muscles.some((layer) => shouldPulse(fatigueOf(states, layer.muscle)));
+  const pulsing = active && !reduceMotion && layers.some((layer) => shouldPulse(fatigueOf(states, layer.muscle)));
   useEffect(() => {
     if (!pulsing) {
       cancelAnimation(pulse);
@@ -95,10 +116,7 @@ export function AnatomyAvatar({
     const next = lifted.length > 0 ? 1 : 0;
     dim.value = reduceMotion ? next : withTiming(next, { duration: SELECT_MS });
   }, [dim, lifted.length, reduceMotion]);
-  const baseProps = useAnimatedProps(() => ({ opacity: 1 - (1 - DIMMED) * dim.value }));
-
-  const { box } = face;
-  const floor = { cx: box.x + box.width / 2, cy: box.y + box.height * 0.965, rx: box.width * 0.3, ry: box.height * 0.016 };
+  const dimProps = useAnimatedProps(() => ({ opacity: 1 - (1 - DIMMED) * dim.value }));
 
   return (
     <View
@@ -106,109 +124,198 @@ export function AnatomyAvatar({
       accessibilityLabel={`${t("today.bodyMap")}, ${facing === "front" ? t("avatar.front") : t("avatar.back")}`}
       style={compact ? styles.compact : styles.stage}
     >
-      <Svg width="100%" height="100%" viewBox={face.viewBox} preserveAspectRatio="xMidYMid meet">
-        <Defs>
-          {trace.gradients.map((gradient) => (
-            <LinearGradient
-              key={gradient.id}
-              id={`${gid}${gradient.id}`}
-              x1={gradient.x1}
-              y1={gradient.y1}
-              x2={gradient.x2}
-              y2={gradient.y2}
-              gradientUnits="userSpaceOnUse"
-            >
-              {gradient.stops.map((stop, index) => (
-                <Stop key={index} offset={stop.offset} stopColor={stop.color} stopOpacity={stop.opacity} />
-              ))}
+      <View style={[styles.art, { aspectRatio: box.width / box.height }]}>
+        <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+          <Defs>
+            <LinearGradient id={`${gid}glass`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={BODY_GLASS.top} />
+              <Stop offset="0.5" stopColor={BODY_GLASS.mid} />
+              <Stop offset="1" stopColor={BODY_GLASS.bottom} />
             </LinearGradient>
-          ))}
-          <RadialGradient id={`${gid}floor`} cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor="#000000" stopOpacity={0.55} />
-            <Stop offset="1" stopColor="#000000" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
+            <LinearGradient id={`${gid}gloss`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.26} />
+              <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
+              <Stop offset="1" stopColor="#000000" stopOpacity={0.26} />
+            </LinearGradient>
+            <LinearGradient id={`${gid}scan`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={BODY_GLASS.glow} stopOpacity={0} />
+              <Stop offset="0.8" stopColor={BODY_GLASS.glow} stopOpacity={0.2} />
+              <Stop offset="0.96" stopColor={BODY_GLASS.rim} stopOpacity={0.75} />
+              <Stop offset="1" stopColor={BODY_GLASS.rim} stopOpacity={0} />
+            </LinearGradient>
+            <RadialGradient id={`${gid}floor`} cx="50%" cy="50%" rx="50%" ry="50%">
+              <Stop offset="0" stopColor="#000000" stopOpacity={0.6} />
+              <Stop offset="1" stopColor="#000000" stopOpacity={0} />
+            </RadialGradient>
+            <ClipPath id={`${gid}clip`}>
+              <Path d={face.silhouette} />
+            </ClipPath>
+          </Defs>
 
-        <Ellipse cx={floor.cx} cy={floor.cy} rx={floor.rx} ry={floor.ry} fill={`url(#${gid}floor)`} />
+          <Ellipse cx={face.width / 2} cy={face.bounds[3] + 4} rx={face.width * 0.3} ry={12} fill={`url(#${gid}floor)`} />
+          <BodyLayer face={face} gid={gid} />
 
-        <AnimatedG animatedProps={baseProps}>
-          <BaseLayer paths={face.base} gid={gid} />
-          {face.muscles
-            .filter((layer) => pinned.has(layer.muscle))
-            .map((layer) => (
-              <G key={layer.muscle}>
-                <PinOutline paths={layer.paths} />
-                <MuscleBase paths={layer.paths} gid={gid} />
-              </G>
+          <AnimatedG animatedProps={dimProps}>
+            {layers.map((layer) => (
+              <MusclePaint
+                key={layer.muscle}
+                d={layer.d}
+                fatigue={fatigueOf(states, layer.muscle)}
+                targeted={pinned.has(layer.muscle)}
+                pulse={pulse}
+                reduceMotion={reduceMotion}
+              />
             ))}
-          {face.muscles.map((layer) => (
-            <HeatLayer
-              key={layer.muscle}
-              paths={layer.paths}
-              fatigue={fatigueOf(states, layer.muscle)}
-              targeted={pinned.has(layer.muscle)}
-              pulse={pulse}
-              reduceMotion={reduceMotion}
-            />
-          ))}
-        </AnimatedG>
+            <TextureLayer pieces={face.pieces} fibers={faceFibers(face)} gid={gid} />
+          </AnimatedG>
 
-        {lifted.map((layer) => (
-          <LiftedMuscle
-            key={layer.muscle}
-            paths={layer.paths}
+          {!compact && active && !reduceMotion ? <ScanLine face={face} gid={gid} /> : null}
+          {onSelectMuscle ? <HitLayer layers={layers} onSelect={selectRef} /> : null}
+        </Svg>
+
+        {lifted.map((side) => (
+          <LiftedSide
+            key={side.key}
+            side={side}
+            viewBox={viewBox}
+            box={box}
             gid={gid}
-            fatigue={fatigueOf(states, layer.muscle)}
-            targeted={pinned.has(layer.muscle)}
+            states={states}
+            pinned={pinned}
             pulse={pulse}
             reduceMotion={reduceMotion}
           />
         ))}
-
-        {onSelectMuscle ? <HitLayer muscles={face.muscles} onSelect={selectRef} /> : null}
-      </Svg>
+      </View>
     </View>
   );
 }
 
-/** ~150 static traced paths; memoised so selection and heat changes skip them. */
-const BaseLayer = memo(function BaseLayer({ paths, gid }: { paths: FacePath[]; gid: string }) {
+/** Rim glow, glass body and anatomy lines. Static, so selection and heat changes skip it. */
+const BodyLayer = memo(function BodyLayer({ face, gid }: { face: FaceArt; gid: string }) {
   return (
     <G>
-      {paths.map((path, index) => (
-        <Path key={index} d={path.d} fill={resolveFill(path.fill, gid)} />
-      ))}
+      <G fill="none" stroke={BODY_GLASS.glow} strokeLinejoin="round">
+        <Path d={face.silhouette} strokeWidth={16} strokeOpacity={0.05} />
+        <Path d={face.silhouette} strokeWidth={9} strokeOpacity={0.08} />
+        <Path d={face.silhouette} strokeWidth={4.5} strokeOpacity={0.16} />
+      </G>
+      <Path
+        d={face.silhouette}
+        fill={`url(#${gid}glass)`}
+        fillOpacity={0.94}
+        stroke={BODY_GLASS.rim}
+        strokeOpacity={0.85}
+        strokeWidth={ART_STROKE.rim}
+        strokeLinejoin="round"
+      />
+      <Path
+        d={face.details}
+        fill="none"
+        stroke={BODY_GLASS.line}
+        strokeOpacity={0.28}
+        strokeWidth={ART_STROKE.detail}
+        strokeLinecap="round"
+      />
     </G>
   );
 });
 
+/** Per-muscle top light and the fiber striations, laid over the animated fills. */
+const TextureLayer = memo(function TextureLayer({
+  pieces,
+  fibers,
+  gid,
+}: {
+  pieces: readonly ArtPiece[];
+  fibers: string;
+  gid: string;
+}) {
+  return (
+    <G>
+      <G fill={`url(#${gid}gloss)`}>
+        {pieces.map((piece) => (
+          <Path key={piece.id} d={piece.d} />
+        ))}
+      </G>
+      <Path
+        d={fibers}
+        fill="none"
+        stroke="#FFFFFF"
+        strokeOpacity={0.26}
+        strokeWidth={ART_STROKE.fiber}
+        strokeLinecap="round"
+      />
+    </G>
+  );
+});
+
+/** A soft line that sweeps down the figure now and then, clipped to the body. */
+function ScanLine({ face, gid }: { face: FaceArt; gid: string }) {
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    sweep.value = withDelay(
+      900,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: SCAN_MS, easing: Easing.inOut(Easing.quad) }),
+          withDelay(SCAN_REST_MS, withTiming(0, { duration: 0 })),
+        ),
+        -1,
+      ),
+    );
+    return () => cancelAnimation(sweep);
+  }, [sweep]);
+
+  const top = face.bounds[1] - SCAN_BAND;
+  const travel = face.bounds[3] - face.bounds[1] + SCAN_BAND;
+  const animatedProps = useAnimatedProps(() => ({
+    y: top + travel * sweep.value,
+    opacity: Math.sin(Math.PI * sweep.value),
+  }));
+
+  return (
+    <G clipPath={`url(#${gid}clip)`}>
+      <AnimatedRect
+        x={0}
+        y={top}
+        width={face.width}
+        height={SCAN_BAND}
+        opacity={0}
+        fill={`url(#${gid}scan)`}
+        animatedProps={animatedProps}
+      />
+    </G>
+  );
+}
+
 /**
- * Invisible tap targets. Wide strokes catch near misses on thin muscles
- * (forearms, calves) and the gaps between traced pieces; exact fills go on
+ * Invisible tap targets. Wide strokes catch near misses, widest on the small
+ * groups and drawn last so they win around their own muscle; exact fills go on
  * top so a tap inside a muscle always picks that muscle.
  */
 const HitLayer = memo(function HitLayer({
-  muscles,
+  layers,
   onSelect,
 }: {
-  muscles: MuscleLayer[];
+  layers: MuscleLayer[];
   onSelect: RefObject<((muscle: MuscleGroup) => void) | undefined>;
 }) {
+  const bySize = [...layers].sort((a, b) => b.area - a.area);
   return (
     <G fill="#000000" fillOpacity={0.001}>
-      {muscles.map((layer) => (
-        <G key={`near-${layer.muscle}`} stroke="#000000" strokeOpacity={0.001} strokeWidth={44} strokeLinejoin="round">
-          {layer.paths.map((path, index) => (
-            <Path key={index} d={path.d} {...pressProps(() => onSelect.current?.(layer.muscle))} />
-          ))}
-        </G>
-      ))}
-      {muscles.map((layer) => (
-        <G key={`hit-${layer.muscle}`}>
-          {layer.paths.map((path, index) => (
-            <Path key={index} d={path.d} {...pressProps(() => onSelect.current?.(layer.muscle))} />
-          ))}
-        </G>
+      <G stroke="#000000" strokeOpacity={0.001} strokeLinejoin="round">
+        {bySize.map((layer) => (
+          <Path
+            key={`near-${layer.muscle}`}
+            d={layer.d}
+            strokeWidth={layer.area < SMALL_GROUP_AREA ? HIT_STROKE.small : HIT_STROKE.large}
+            {...pressProps(() => onSelect.current?.(layer.muscle))}
+          />
+        ))}
+      </G>
+      {layers.map((layer) => (
+        <Path key={`hit-${layer.muscle}`} d={layer.d} {...pressProps(() => onSelect.current?.(layer.muscle))} />
       ))}
     </G>
   );
@@ -224,26 +331,18 @@ function pressProps(handler: () => void): { onPress?: () => void } {
   return { onPress: handler };
 }
 
-type HeatLayerProps = {
-  paths: FacePath[];
+type MusclePaintProps = {
+  d: string;
   fatigue: number;
   targeted: boolean;
   pulse: SharedValue<number>;
   reduceMotion: boolean;
+  /** Selected copy: fixed bright outline instead of the ramp's. */
+  lifted?: boolean;
 };
 
-const HeatLayer = memo(function HeatLayer({ paths, fatigue, targeted, pulse, reduceMotion }: HeatLayerProps) {
-  const animatedProps = useHeatProps(fatigue, targeted, pulse, reduceMotion);
-  return (
-    <AnimatedG animatedProps={animatedProps}>
-      {paths.map((path, index) => (
-        <Path key={index} d={path.d} />
-      ))}
-    </AnimatedG>
-  );
-});
-
-function useHeatProps(fatigue: number, targeted: boolean, pulse: SharedValue<number>, reduceMotion: boolean) {
+/** One muscle group: fill and outline animate along the recovery ramp. */
+const MusclePaint = memo(function MusclePaint({ d, fatigue, targeted, pulse, reduceMotion, lifted = false }: MusclePaintProps) {
   const level = useSharedValue(fatigue);
   const pin = useSharedValue(targeted ? 1 : 0);
 
@@ -258,27 +357,44 @@ function useHeatProps(fatigue: number, targeted: boolean, pulse: SharedValue<num
     pin.value = reduceMotion ? next : withTiming(next, { duration: COLOR_MS });
   }, [pin, reduceMotion, targeted]);
 
-  return useAnimatedProps(() => {
+  const animatedProps = useAnimatedProps(() => {
     const f = level.value;
     const heat = interpolateColor(f, HEAT_RAMP.fatigue, HEAT_RAMP.color, "RGB", { gamma: 1 });
-    const steel = interpolateColor(f, TARGET_RAMP.fatigue, TARGET_RAMP.color, "RGB", { gamma: 1 });
+    const plan = interpolateColor(f, TARGET_RAMP.fatigue, TARGET_RAMP.color, "RGB", { gamma: 1 });
     const heatOpacity = interpolate(f, HEAT_RAMP.fatigue, HEAT_RAMP.opacity, Extrapolation.CLAMP);
-    const steelOpacity = interpolate(f, TARGET_RAMP.fatigue, TARGET_RAMP.opacity, Extrapolation.CLAMP);
-    const breathe = interpolate(f, [FATIGUE.AI_AVOID - 4, FATIGUE.AI_AVOID + 6], [0, 0.3], Extrapolation.CLAMP);
+    const planOpacity = interpolate(f, TARGET_RAMP.fatigue, TARGET_RAMP.opacity, Extrapolation.CLAMP);
+    const breathe = interpolate(f, [FATIGUE.AI_AVOID - 4, FATIGUE.AI_AVOID + 6], [0, 0.24], Extrapolation.CLAMP);
+    const fill = animatedColor(interpolateColor(pin.value, [0, 1], [heat, plan], "RGB", { gamma: 1 }));
+    const fillOpacity = (heatOpacity + (planOpacity - heatOpacity) * pin.value) * (1 - breathe * pulse.value);
+    if (lifted) return { fill, fillOpacity, stroke: animatedColor("rgba(255, 255, 255, 1)"), strokeOpacity: 1 };
+    const outline = interpolateColor(f, OUTLINE_RAMP.fatigue, OUTLINE_RAMP.color, "RGB", { gamma: 1 });
+    const outlineOpacity = interpolate(f, OUTLINE_RAMP.fatigue, OUTLINE_RAMP.opacity, Extrapolation.CLAMP);
     return {
-      fill: animatedFill(interpolateColor(pin.value, [0, 1], [heat, steel], "RGB", { gamma: 1 })),
-      fillOpacity: (heatOpacity + (steelOpacity - heatOpacity) * pin.value) * (1 - breathe * pulse.value),
+      fill,
+      fillOpacity,
+      stroke: animatedColor(interpolateColor(pin.value, [0, 1], [outline, BODY_GLASS.cyan], "RGB", { gamma: 1 })),
+      strokeOpacity: outlineOpacity + (1 - outlineOpacity) * pin.value,
     };
   });
-}
+
+  return (
+    <AnimatedPath
+      d={d}
+      strokeLinejoin="round"
+      strokeWidth={lifted ? ART_STROKE.selected : ART_STROKE.outline}
+      animatedProps={animatedProps}
+    />
+  );
+});
 
 const IS_WEB = Platform.OS === "web";
 
 /**
- * react-native-svg's web `setNativeProps` ignores string fills and only applies
- * the native brush shape `{ type: 0, payload: ARGB int }`; iOS takes the string.
+ * react-native-svg's web `setNativeProps` ignores string colours and only
+ * applies the native brush shape `{ type: 0, payload: ARGB int }`; iOS parses
+ * the `rgba()` string Reanimated produces.
  */
-function animatedFill(color: string): string {
+function animatedColor(color: string): string {
   "worklet";
   if (!IS_WEB) return color;
   const open = color.indexOf("(");
@@ -290,68 +406,125 @@ function animatedFill(color: string): string {
   return { type: 0, payload: ((a << 24) | (r << 16) | (g << 8) | b) >>> 0 } as unknown as string;
 }
 
+type Lifted = {
+  key: string;
+  groups: { muscle: MuscleGroup; d: string }[];
+  pieces: ArtPiece[];
+  fibers: string;
+  /** Centre the group scales around, in canvas units. */
+  cx: number;
+  cy: number;
+};
+
+/** Selected pieces split per side of the body, so each side scales around its own centre. */
+function liftedSides(face: FaceArt, selected: readonly MuscleGroup[] | null): Lifted[] {
+  if (!selected || selected.length === 0) return [];
+  const sides: Lifted[] = [];
+  for (const side of ["l", "r"] as const) {
+    const pieces = face.pieces.filter((piece) => piece.side === side && selected.includes(piece.muscle));
+    if (pieces.length === 0) continue;
+    const muscles = [...new Set(pieces.map((piece) => piece.muscle))];
+    const minX = Math.min(...pieces.map((piece) => piece.box[0]));
+    const minY = Math.min(...pieces.map((piece) => piece.box[1]));
+    const maxX = Math.max(...pieces.map((piece) => piece.box[2]));
+    const maxY = Math.max(...pieces.map((piece) => piece.box[3]));
+    sides.push({
+      key: `${side}-${muscles.join("+")}`,
+      groups: muscles.map((muscle) => ({
+        muscle,
+        d: pieces
+          .filter((piece) => piece.muscle === muscle)
+          .map((piece) => piece.d)
+          .join(""),
+      })),
+      pieces,
+      fibers: pieces.map((piece) => piece.fibers).join(""),
+      cx: (minX + maxX) / 2,
+      cy: (minY + maxY) / 2,
+    });
+  }
+  return sides;
+}
+
 /**
- * Dashed steel ring for a muscle in today's plan. Drawn under a fresh copy of
- * the muscle's own fills, so only the outer half of the stroke shows: one clean
- * silhouette instead of dashes over every inner seam.
+ * The selected muscle, redrawn above the dimmed body with a bright outline.
+ * It lives in its own view so the slight scale and pulse are plain view
+ * transforms around the muscle's centre.
  */
-function PinOutline({ paths }: { paths: FacePath[] }) {
-  return (
-    <G fill="none" stroke={ZYNC.steel} strokeWidth={8} strokeDasharray="14 9" strokeLinejoin="round">
-      {paths.map((path, index) => (
-        <Path key={index} d={path.d} />
-      ))}
-    </G>
-  );
-}
-
-function MuscleBase({ paths, gid }: { paths: FacePath[]; gid: string }) {
-  return (
-    <G>
-      {paths.map((path, index) => (
-        <Path key={index} d={path.d} fill={resolveFill(path.fill, gid)} />
-      ))}
-    </G>
-  );
-}
-
-function LiftedMuscle({
-  paths,
+function LiftedSide({
+  side,
+  viewBox,
+  box,
   gid,
-  fatigue,
-  targeted,
+  states,
+  pinned,
   pulse,
   reduceMotion,
-}: HeatLayerProps & { gid: string }) {
+}: {
+  side: Lifted;
+  viewBox: string;
+  box: { x: number; y: number; width: number; height: number };
+  gid: string;
+  states: Partial<MuscleStateMap>;
+  pinned: Set<MuscleGroup>;
+  pulse: SharedValue<number>;
+  reduceMotion: boolean;
+}) {
   const shown = useSharedValue(reduceMotion ? 1 : 0);
+  const beat = useSharedValue(0);
   useEffect(() => {
-    shown.value = reduceMotion ? 1 : withTiming(1, { duration: SELECT_MS, easing: Easing.out(Easing.cubic) });
-  }, [reduceMotion, shown]);
-  const liftProps = useAnimatedProps(() => ({ opacity: shown.value }));
+    if (reduceMotion) {
+      shown.value = 1;
+      return;
+    }
+    shown.value = withTiming(1, { duration: SELECT_MS, easing: Easing.out(Easing.cubic) });
+    beat.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin) }), -1, true);
+    return () => cancelAnimation(beat);
+  }, [beat, reduceMotion, shown]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: shown.value,
+    transform: [{ scale: reduceMotion ? 1 : 1 + 0.03 * shown.value + 0.025 * beat.value }],
+  }));
+  const origin = `${(((side.cx - box.x) / box.width) * 100).toFixed(2)}% ${(((side.cy - box.y) / box.height) * 100).toFixed(2)}%`;
 
   return (
-    <AnimatedG animatedProps={liftProps}>
-      <G fill="none" stroke={ZYNC.ink} strokeLinejoin="round">
-        <G strokeOpacity={0.1} strokeWidth={30}>
-          {paths.map((path, index) => (
-            <Path key={index} d={path.d} />
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transformOrigin: origin }, style]}>
+      <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+        <Defs>
+          <LinearGradient id={`${gid}liftgloss`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.3} />
+            <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.22} />
+          </LinearGradient>
+        </Defs>
+        <Path d={side.pieces.map((piece) => piece.d).join("")} fill={BODY_GLASS.mid} />
+        {side.groups.map((group) => (
+          <MusclePaint
+            key={group.muscle}
+            d={group.d}
+            fatigue={fatigueOf(states, group.muscle)}
+            targeted={pinned.has(group.muscle)}
+            pulse={pulse}
+            reduceMotion={reduceMotion}
+            lifted
+          />
+        ))}
+        <G fill={`url(#${gid}liftgloss)`}>
+          {side.pieces.map((piece) => (
+            <Path key={piece.id} d={piece.d} />
           ))}
         </G>
-        <G strokeOpacity={0.22} strokeWidth={14}>
-          {paths.map((path, index) => (
-            <Path key={index} d={path.d} />
-          ))}
-        </G>
-        <G strokeOpacity={0.9} strokeWidth={7}>
-          {paths.map((path, index) => (
-            <Path key={index} d={path.d} />
-          ))}
-        </G>
-      </G>
-      {targeted ? <PinOutline paths={paths} /> : null}
-      <MuscleBase paths={paths} gid={gid} />
-      <HeatLayer paths={paths} fatigue={fatigue} targeted={targeted} pulse={pulse} reduceMotion={reduceMotion} />
-    </AnimatedG>
+        <Path
+          d={side.fibers}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity={0.3}
+          strokeWidth={ART_STROKE.fiber}
+          strokeLinecap="round"
+        />
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -359,11 +532,16 @@ const styles = StyleSheet.create({
   stage: {
     flex: 1,
     width: "100%",
+    alignItems: "center",
   },
   compact: {
     height: 210,
     width: "100%",
     alignItems: "center",
     justifyContent: "center",
+  },
+  art: {
+    height: "100%",
+    maxWidth: "100%",
   },
 });

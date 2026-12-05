@@ -51,100 +51,105 @@ export function muscleHeat(fatigueLevel: number): Heat {
 }
 
 /**
- * Body-map heat ramp, keyed by fatigue (recovery = 100 - fatigue). The anatomy
- * underneath is graphite, so this colour is laid over it at `opacity` and the
- * shading reads through. Stops sit on the shared FATIGUE thresholds:
- *  - up to FRESH_MAX: a faint cool sheen, i.e. "listo"
- *  - FRESH_MAX → AI_AVOID: amber into brand orange
- *  - AI_AVOID → 100: orange into ember, then a deeper ember
- * Interpolated, never bucketed, so 51 and 99 no longer look the same.
+ * Body-map palette. The figure is smoky glass on obsidian with a cyan-white
+ * rim; muscles sit on it as their own crisp shapes.
  */
-export const HEAT_RAMP = {
-  fatigue: [0, FATIGUE.FRESH_MAX - 10, FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, FATIGUE.AI_AVOID, 82, 100],
-  color: ["#A9BEE6", "#A9BEE6", "#FFB020", "#FF8A1A", ZYNC.orange, ZYNC.ember, "#E3203A"],
-  opacity: [0.16, 0.12, 0.5, 0.66, 0.76, 0.84, 0.9],
+export const BODY_GLASS = {
+  top: "#303A48",
+  mid: "#1E252F",
+  bottom: "#12161D",
+  rim: "#C9F4FF",
+  glow: "#58DCFF",
+  line: "#D8F7FF",
+  cyan: "#3FD9F5",
+  frost: "#DDF6FF",
+  frostBright: "#F1FCFF",
+  amber: "#FFB020",
 } as const;
 
 /**
- * Same ramp for a muscle pinned to today's plan. Fresh pinned muscles paint
- * steel; once fatigue passes FRESH_MAX the heat colours take over (fatigue wins).
+ * Muscle fill by fatigue (recovery = 100 - fatigue). Stops sit on the shared
+ * FATIGUE thresholds:
+ *  - up to FRESH_MAX: frosted white-cyan glass, i.e. "listo"
+ *  - FRESH_MAX to AI_AVOID: amber into brand orange, i.e. "recuperando"
+ *  - above AI_AVOID: solid brand orange, i.e. "fatigado"
+ * Interpolated between stops, never bucketed.
+ */
+export const HEAT_RAMP = {
+  fatigue: [0, FATIGUE.FRESH_MAX - 10, FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, FATIGUE.AI_AVOID, 100],
+  color: [BODY_GLASS.frost, BODY_GLASS.frost, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, ZYNC.orange],
+  opacity: [0.3, 0.3, 0.86, 0.92, 0.97, 1],
+} as const;
+
+/**
+ * Same ramp for a muscle pinned to today's plan: a recovered pinned muscle is
+ * bright frost instead of smoky. Once fatigue passes FRESH_MAX the heat
+ * colours take over (fatigue wins over the pin).
  */
 export const TARGET_RAMP = {
   fatigue: HEAT_RAMP.fatigue,
-  color: [ZYNC.steel, ZYNC.steel, "#FFB020", "#FF8A1A", ZYNC.orange, ZYNC.ember, "#E3203A"],
-  opacity: [0.5, 0.46, 0.5, 0.66, 0.76, 0.84, 0.9],
+  color: [BODY_GLASS.frostBright, BODY_GLASS.frostBright, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, ZYNC.orange],
+  opacity: [0.84, 0.84, 0.86, 0.92, 0.97, 1],
 } as const;
 
-/** Mid-tone of the graphite anatomy; what the heat colour is composited over. */
-export const GRAPHITE = {
-  shadow: "#0F1016",
-  mid: "#2F3342",
-  light: "#646C88",
+/** Outline drawn on every muscle's own edge: a lighter tint of its fill. */
+export const OUTLINE_RAMP = {
+  fatigue: HEAT_RAMP.fatigue,
+  color: ["#BFEFFF", "#BFEFFF", "#FFD98A", "#FFC08A", "#FFA970", "#FFB98C"],
+  opacity: [0.62, 0.62, 0.95, 0.95, 1, 1],
 } as const;
 
 export type HeatPaint = { color: string; opacity: number };
+
+type Ramp = { fatigue: readonly number[]; color: readonly string[]; opacity: readonly number[] };
+
+function sampleRamp(ramp: Ramp, fatigueLevel: number): HeatPaint {
+  const fatigue = Math.min(100, Math.max(0, Number.isFinite(fatigueLevel) ? fatigueLevel : 0));
+  const stops = ramp.fatigue;
+  let index = stops.length - 2;
+  for (let i = 0; i < stops.length - 1; i += 1) {
+    if (fatigue <= (stops[i + 1] as number)) {
+      index = i;
+      break;
+    }
+  }
+  const from = stops[index] as number;
+  const span = (stops[index + 1] as number) - from;
+  const t = span > 0 ? (fatigue - from) / span : 0;
+  const a = ramp.opacity[index] as number;
+  const b = ramp.opacity[index + 1] as number;
+  return {
+    color: mixHex(ramp.color[index] as string, ramp.color[index + 1] as string, t),
+    opacity: a + (b - a) * t,
+  };
+}
 
 /**
  * JS twin of the worklet in AnatomyAvatar (Reanimated `interpolateColor` with
  * gamma 1 is the same linear RGB mix), used for the legend, chips and tests.
  */
 export function heatPaint(fatigueLevel: number, targeted = false): HeatPaint {
-  const ramp = targeted ? TARGET_RAMP : HEAT_RAMP;
-  const fatigue = Math.min(100, Math.max(0, Number.isFinite(fatigueLevel) ? fatigueLevel : 0));
-  const stops = ramp.fatigue;
-  let index = stops.length - 2;
-  for (let i = 0; i < stops.length - 1; i += 1) {
-    if (fatigue <= stops[i + 1]) {
-      index = i;
-      break;
-    }
-  }
-  const span = stops[index + 1] - stops[index];
-  const t = span > 0 ? (fatigue - stops[index]) / span : 0;
-  return {
-    color: mixHex(ramp.color[index], ramp.color[index + 1], t),
-    opacity: ramp.opacity[index] + (ramp.opacity[index + 1] - ramp.opacity[index]) * t,
-  };
+  return sampleRamp(targeted ? TARGET_RAMP : HEAT_RAMP, fatigueLevel);
 }
 
-/** The colour a muscle actually shows: heat laid over the graphite mid-tone. */
+export function heatOutline(fatigueLevel: number): HeatPaint {
+  return sampleRamp(OUTLINE_RAMP, fatigueLevel);
+}
+
+/** The colour a muscle actually shows: its fill laid over the glass body. */
 export function heatSwatch(fatigueLevel: number, targeted = false): string {
   const paint = heatPaint(fatigueLevel, targeted);
-  return mixHex(GRAPHITE.mid, paint.color, paint.opacity);
+  return mixHex(BODY_GLASS.mid, paint.color, paint.opacity);
 }
 
-/**
- * Legend gradient, left = 0 % recovered, right = 100 %. Sampled from the same
- * ramp the body uses, so the bar cannot drift from what is drawn.
- */
-export function heatLegendStops(samples = 11): { offset: number; color: string }[] {
-  const count = Math.max(2, Math.round(samples));
-  return Array.from({ length: count }, (_, i) => {
-    const offset = i / (count - 1);
-    return { offset, color: heatSwatch(100 - offset * 100) };
-  });
-}
-
-/**
- * Re-tints the traced anatomy (drawn in brand blues) to graphite, keeping each
- * colour's relative brightness so the muscle shading and depth survive.
- */
-export function graphiteFor(color: string): string {
-  const rgb = parseColor(color);
-  if (!rgb) return color;
-  const luminance = 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
-  const t = Math.min(1, Math.max(0, (luminance - 30) / 160));
-  const eased = Math.pow(t, 0.9);
-  return eased < 0.5
-    ? mixHex(GRAPHITE.shadow, GRAPHITE.mid, eased * 2)
-    : mixHex(GRAPHITE.mid, GRAPHITE.light, (eased - 0.5) * 2);
-}
-
-function parseColor(color: string): { r: number; g: number; b: number } | null {
-  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(color.trim());
-  if (rgb) return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]) };
-  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.trim())) return hexToRgb(color.trim());
-  return null;
+/** Legend dots, drawn with the same paint as the muscles they describe. */
+export function heatLegend(): { key: "fatigued" | "recovering" | "ready"; fill: string; outline: string }[] {
+  const sample = (fatigue: number) => ({ fill: heatSwatch(fatigue), outline: heatOutline(fatigue).color });
+  return [
+    { key: "fatigued", ...sample(100) },
+    { key: "recovering", ...sample(FATIGUE.FRESH_MAX) },
+    { key: "ready", ...sample(0) },
+  ];
 }
 
 export function mixHex(from: string, to: string, amount: number): string {

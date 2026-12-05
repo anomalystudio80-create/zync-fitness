@@ -22,7 +22,7 @@ import {
 } from "@/lib/bodyMap";
 import { TYPE } from "@/lib/fonts";
 import { haptics } from "@/lib/haptics";
-import { heatPaint } from "@/lib/heat";
+import { BODY_GLASS, heatPaint } from "@/lib/heat";
 import type { MuscleGroup } from "@/lib/muscles";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
@@ -73,7 +73,7 @@ export function MuscleSheet({
           ) : null}
           {detail.targeted ? (
             <View style={styles.planChip}>
-              <MaterialCommunityIcons name="target" size={11} color={ZYNC.steel} />
+              <MaterialCommunityIcons name="target" size={11} color={BODY_GLASS.cyan} />
               <Text style={styles.planLabel}>{t("muscleSheet.inPlan")}</Text>
             </View>
           ) : null}
@@ -106,7 +106,7 @@ export function MuscleSheet({
           label={t("muscleSheet.soreShort")}
           a11yLabel={t("muscleSheet.sore")}
           hint={t("muscleSheet.soreHint")}
-          tint={ZYNC.ember}
+          tint={ZYNC.orange}
           onPress={() => act(onMarkSore)}
         />
         <ActionButton
@@ -114,7 +114,7 @@ export function MuscleSheet({
           label={t("muscleSheet.recoveredShort")}
           a11yLabel={t("muscleSheet.recovered")}
           hint={t("muscleSheet.recoveredHint")}
-          tint="#A9BEE6"
+          tint={BODY_GLASS.frost}
           onPress={() => act(onMarkRecovered)}
         />
         <ActionButton
@@ -122,7 +122,7 @@ export function MuscleSheet({
           label={t("muscleSheet.targetShort")}
           a11yLabel={t("muscleSheet.target")}
           hint={t("muscleSheet.targetHint")}
-          tint={ZYNC.steel}
+          tint={BODY_GLASS.cyan}
           onPress={() => act(onTargetToday)}
         />
       </View>
@@ -253,11 +253,11 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     gap: 4,
     borderRadius: 999,
-    backgroundColor: "rgba(10,132,255,0.14)",
+    backgroundColor: "rgba(63,217,245,0.14)",
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  planLabel: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 0.4, color: ZYNC.steel },
+  planLabel: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 0.4, color: BODY_GLASS.cyan },
   close: {
     height: 30,
     width: 30,
