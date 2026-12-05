@@ -50,3 +50,6 @@ credentials.json
 
 # local website backups
 web-backup-*/
+
+__pycache__/
+*.pyc
