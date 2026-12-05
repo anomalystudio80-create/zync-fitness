@@ -57,226 +57,270 @@ def R(pts: list[tuple[float, float]]) -> list[list[float]]:
     return [[round(float(x), 1), round(float(y), 1)] for x, y in pts]
 
 
+def _body_mask():
+    """Lazy-load grayscale + simple body mask for silhouette clamps."""
+    import numpy as np
+
+    if not hasattr(_body_mask, "_cache"):
+        gray = np.array(Image.open(IMAGE_PATH).convert("L"))
+        _body_mask._cache = gray
+    return _body_mask._cache
+
+
+def clamp_outer(
+    points: list[list[float]],
+    inset: float = 2.0,
+    x_lo: float = 200,
+    x_hi: float = 560,
+) -> list[list[float]]:
+    """Pull anatomical-left outer vertices inside the figure (high-x side)."""
+    import numpy as np
+
+    gray = _body_mask()
+    out = []
+    for x, y in points:
+        yi = int(round(y))
+        yi = max(0, min(gray.shape[0] - 1, yi))
+        row = gray[yi]
+        xs = np.where(row > 20)[0]
+        if len(xs) == 0:
+            out.append([x, y])
+            continue
+        band = xs[(xs >= x_lo) & (xs <= x_hi)]
+        if len(band) == 0:
+            band = xs
+        sil_r = float(band.max())
+        nx = min(x, sil_r - inset)
+        out.append([round(nx, 1), y])
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Hand-digitized anatomical-LEFT polygons (image right). Mirrored for -r.
 # Vertices follow dark fiber valleys / silhouette; clockwise-ish from top.
 # ---------------------------------------------------------------------------
 
+# Shared deltopectoral groove (pec outer == front-delt inner), dark valley
+GROOVE_L = [
+    (448, 296),
+    (454, 308),
+    (458, 318),
+    (462, 330),
+    (466, 345),
+    (468, 358),
+    (464, 370),
+    (460, 380),
+    (454, 390),
+]
+
 # Upper traps visible beside neck / above clavicle
 TRAPEZIUS_L = R(
     [
-        (368, 246),
-        (382, 248),
-        (400, 256),
-        (422, 268),
-        (442, 280),
-        (452, 290),
-        (438, 294),
-        (412, 288),
-        (388, 278),
-        (372, 266),
-        (366, 254),
+        (366, 244),
+        (380, 246),
+        (398, 254),
+        (420, 266),
+        (440, 278),
+        (450, 288),
+        (436, 292),
+        (410, 286),
+        (386, 276),
+        (370, 264),
+        (364, 252),
     ]
 )
 
-# Pectoralis major — sternum → clavicle → deltopectoral groove → lower sweep
+# Pectoralis major — clavicle → groove → lower pec sweep → sternum
 PECTORAL_L = R(
     [
-        (361, 288),
-        (378, 280),
-        (400, 276),
-        (422, 278),
-        (442, 286),
-        (452, 298),  # deltopectoral groove start
-        (458, 312),
-        (464, 328),
-        (468, 345),
-        (466, 362),
-        (460, 378),
-        (450, 390),
-        (432, 400),
-        (410, 406),
-        (388, 406),
-        (370, 400),
-        (361, 392),
+        (361, 286),
+        (378, 276),
+        (398, 272),
+        (420, 274),
+        (438, 282),
+        (448, 292),
+        *GROOVE_L,
+        (440, 396),
+        (422, 404),
+        (400, 408),
+        (380, 406),
+        (366, 400),
+        (361, 390),
     ]
 )
 
-# Anterior deltoid — shares deltopectoral groove with pec; insertion toward biceps
+# Anterior deltoid — groove shared with pec; caps into upper arm
 DELTOID_FRONT_L = R(
     [
-        (452, 286),
-        (470, 284),
-        (486, 292),
-        (494, 308),
-        (496, 330),
-        (494, 355),
-        (488, 380),
-        (478, 400),
-        (468, 408),
-        (462, 396),
-        (460, 370),
-        (462, 340),
-        (460, 315),
-        (454, 298),
+        (448, 286),
+        (466, 282),
+        (482, 288),
+        (492, 302),
+        (496, 322),
+        (496, 348),
+        (492, 372),
+        (484, 392),
+        (472, 406),
+        (462, 404),
+        *list(reversed(GROOVE_L)),
     ]
 )
 
-# Lateral deltoid — hug outer shoulder silhouette (stay 2px inside)
+# Lateral deltoid — outer shoulder, 2px inside silhouette
 DELTOID_SIDE_L = R(
     [
-        (486, 288),
-        (500, 294),
-        (508, 308),
-        (512, 324),
-        (514, 344),
-        (514, 364),
-        (512, 384),
-        (504, 402),
-        (494, 412),
-        (486, 410),
-        (488, 388),
-        (492, 360),
-        (492, 330),
-        (490, 305),
+        (482, 286),
+        (496, 292),
+        (506, 304),
+        (510, 320),
+        (512, 340),
+        (512, 360),
+        (510, 380),
+        (504, 398),
+        (494, 410),
+        (484, 408),
+        (486, 385),
+        (490, 355),
+        (490, 325),
+        (488, 300),
     ]
 )
 
-# Biceps brachii — full front arm belly into elbow
+# Biceps — medial upper-arm belly
 BICEPS_L = R(
     [
-        (466, 404),
-        (480, 410),
-        (492, 422),
-        (500, 442),
-        (504, 468),
-        (504, 492),
-        (498, 512),
-        (488, 520),
-        (476, 516),
-        (470, 496),
-        (466, 468),
-        (464, 436),
-        (464, 412),
+        (464, 402),
+        (478, 408),
+        (490, 420),
+        (498, 440),
+        (502, 465),
+        (502, 490),
+        (496, 512),
+        (486, 520),
+        (474, 516),
+        (468, 492),
+        (464, 460),
+        (462, 430),
+        (462, 408),
     ]
 )
 
-# Lateral triceps — outer arm edge inside silhouette
+# Lateral triceps — outer upper arm
 TRICEPS_LATERAL_L = R(
     [
-        (496, 410),
-        (508, 416),
-        (518, 430),
-        (524, 452),
-        (528, 480),
-        (526, 505),
-        (516, 516),
+        (494, 408),
+        (508, 414),
+        (520, 428),
+        (526, 450),
+        (530, 478),
+        (528, 504),
+        (518, 516),
         (506, 512),
-        (502, 488),
-        (500, 456),
-        (498, 428),
+        (500, 485),
+        (498, 450),
+        (496, 422),
     ]
 )
 
-# Forearm extensors — radial / outer forearm, inside silhouette
+# Forearm extensors — radial / outer
 FOREARM_EXT_L = R(
     [
-        (508, 516),
-        (520, 522),
-        (532, 542),
-        (540, 575),
-        (546, 610),
-        (548, 640),
-        (544, 658),
-        (532, 660),
+        (510, 516),
+        (522, 524),
+        (534, 548),
+        (542, 580),
+        (548, 615),
+        (550, 642),
+        (544, 660),
+        (532, 662),
         (524, 640),
         (518, 600),
-        (512, 560),
-        (508, 530),
+        (512, 555),
+        (508, 528),
     ]
 )
 
-# Forearm flexors — ulnar / inner forearm
+# Forearm flexors — ulnar / inner
 FOREARM_FLEX_L = R(
     [
-        (476, 516),
-        (492, 518),
-        (504, 530),
-        (516, 565),
-        (524, 605),
-        (528, 640),
-        (526, 658),
-        (514, 660),
-        (504, 625),
-        (490, 575),
-        (478, 540),
-        (474, 522),
+        (474, 516),
+        (490, 518),
+        (502, 532),
+        (514, 568),
+        (522, 608),
+        (526, 642),
+        (524, 660),
+        (512, 662),
+        (502, 628),
+        (488, 578),
+        (476, 542),
+        (472, 522),
     ]
 )
 
-# Latissimus — thin side wing under armpit
+# Latissimus — thin side wing under armpit (front-visible only)
 LATISSIMUS_L = R(
     [
-        (456, 390),
-        (466, 398),
-        (470, 418),
-        (468, 448),
-        (460, 476),
-        (450, 490),
-        (440, 486),
-        (438, 468),
-        (444, 436),
-        (450, 408),
-        (454, 394),
+        (454, 388),
+        (464, 396),
+        (468, 416),
+        (466, 448),
+        (458, 478),
+        (448, 492),
+        (438, 488),
+        (436, 468),
+        (442, 432),
+        (448, 404),
+        (452, 392),
     ]
 )
 
-# Serratus slips — three diagonal fingers under pec edge
+# Serratus — three diagonal finger slips under pec
 SERRATUS_1_L = R(
     [
-        (424, 400),
-        (438, 396),
-        (452, 400),
+        (422, 398),
+        (438, 394),
+        (452, 398),
         (458, 408),
-        (454, 416),
-        (440, 420),
-        (426, 418),
-        (420, 410),
+        (452, 416),
+        (438, 420),
+        (424, 418),
+        (418, 408),
     ]
 )
 SERRATUS_2_L = R(
     [
-        (414, 418),
-        (430, 414),
-        (446, 420),
-        (452, 430),
+        (412, 416),
+        (428, 412),
+        (446, 418),
+        (452, 428),
         (446, 438),
-        (430, 440),
-        (416, 436),
-        (410, 426),
+        (428, 440),
+        (414, 434),
+        (408, 424),
     ]
 )
 SERRATUS_3_L = R(
     [
-        (406, 436),
-        (422, 432),
-        (440, 438),
-        (446, 448),
+        (404, 434),
+        (420, 430),
+        (440, 436),
+        (446, 446),
         (438, 456),
-        (420, 458),
-        (408, 452),
-        (402, 444),
+        (418, 458),
+        (406, 450),
+        (400, 442),
     ]
 )
 
-# Rectus packs — edges in tendinous intersections & linea alba / semilunaris
+# Abs packs — horizontal edges in tendinous intersections (~444, 484, 522)
 ABS_1_L = R(
     [
-        (361, 400),
-        (380, 396),
-        (398, 398),
-        (410, 408),
-        (412, 424),
+        (361, 398),
+        (378, 394),
+        (396, 396),
+        (408, 406),
+        (412, 422),
         (408, 438),
         (392, 444),
         (372, 444),
@@ -291,170 +335,181 @@ ABS_2_L = R(
         (414, 462),
         (412, 476),
         (400, 484),
-        (380, 484),
+        (378, 484),
         (361, 482),
     ]
 )
 ABS_3_L = R(
     [
         (361, 486),
-        (388, 486),
+        (386, 486),
         (408, 490),
         (414, 504),
         (410, 516),
         (396, 522),
-        (376, 522),
+        (374, 522),
         (361, 520),
     ]
 )
 ABS_4_L = R(
     [
         (361, 524),
-        (386, 524),
-        (406, 530),
+        (384, 524),
+        (404, 530),
         (412, 550),
         (406, 575),
-        (392, 595),
-        (376, 610),
-        (361, 616),
+        (392, 598),
+        (374, 612),
+        (361, 618),
     ]
 )
 
-# External oblique — flank inside torso silhouette, meets abs at ~x=412
+# Oblique — flank inside torso (NOT into arm gap); medial ~ semilunaris
 OBLIQUE_L = R(
     [
-        (412, 444),
-        (432, 448),
-        (450, 458),
-        (460, 475),
-        (464, 500),
-        (462, 530),
-        (454, 560),
-        (438, 582),
-        (416, 596),
-        (400, 598),
-        (392, 585),
-        (390, 555),
-        (394, 515),
-        (402, 480),
-        (408, 455),
+        (412, 442),
+        (430, 446),
+        (442, 456),
+        (448, 475),
+        (450, 505),
+        (448, 535),
+        (440, 565),
+        (426, 588),
+        (410, 598),
+        (396, 596),
+        (390, 575),
+        (390, 540),
+        (394, 505),
+        (402, 470),
+        (408, 450),
     ]
 )
 
-# Adductors — inner thigh from groin toward medial knee
+# Adductors — medial thigh (groin → above medial knee)
 ADDUCTOR_L = R(
     [
-        (364, 638),
-        (380, 632),
-        (394, 640),
-        (400, 665),
-        (400, 700),
-        (396, 740),
-        (388, 775),
-        (378, 795),
-        (368, 790),
-        (362, 760),
-        (360, 710),
-        (360, 660),
+        (362, 636),
+        (378, 628),
+        (392, 636),
+        (398, 660),
+        (398, 700),
+        (394, 740),
+        (386, 775),
+        (376, 792),
+        (366, 785),
+        (360, 750),
+        (358, 700),
+        (358, 655),
     ]
 )
 
-# Rectus femoris — central thigh teardrop tapering to patella
+# Rectus femoris — central teardrop → patellar tendon
 RECTUS_FEMORIS_L = R(
     [
-        (396, 632),
-        (414, 626),
-        (428, 636),
-        (434, 665),
-        (436, 705),
-        (434, 750),
-        (428, 790),
-        (418, 825),
-        (408, 842),
-        (400, 834),
-        (396, 800),
-        (394, 750),
-        (392, 700),
-        (392, 655),
+        (394, 628),
+        (412, 622),
+        (426, 632),
+        (432, 660),
+        (434, 700),
+        (432, 745),
+        (426, 790),
+        (416, 825),
+        (406, 842),
+        (398, 832),
+        (394, 795),
+        (392, 745),
+        (390, 690),
+        (390, 650),
     ]
 )
 
-# Vastus lateralis — outer thigh hugging silhouette (~2px inside)
+# Vastus lateralis — outer thigh, 2px inside leg silhouette
 VASTUS_LAT_L = R(
     [
-        (428, 628),
-        (446, 630),
-        (458, 645),
-        (466, 670),
-        (470, 700),
-        (470, 735),
-        (464, 775),
-        (454, 815),
-        (440, 848),
-        (428, 856),
+        (426, 624),
+        (444, 626),
+        (456, 640),
+        (464, 665),
+        (468, 695),
+        (470, 725),
+        (468, 760),
+        (458, 800),
+        (444, 840),
+        (430, 854),
         (424, 838),
-        (430, 795),
-        (434, 745),
-        (434, 690),
-        (430, 650),
+        (428, 800),
+        (432, 750),
+        (432, 690),
+        (428, 645),
     ]
 )
 
-# Vastus medialis — bright teardrop above medial knee
+# Vastus medialis — teardrop above medial knee
 VASTUS_MED_L = R(
     [
-        (384, 745),
-        (398, 738),
-        (410, 748),
-        (416, 780),
-        (416, 815),
-        (412, 845),
-        (402, 860),
-        (390, 860),
-        (382, 848),
-        (380, 815),
-        (380, 775),
+        (382, 742),
+        (396, 734),
+        (408, 744),
+        (414, 775),
+        (414, 815),
+        (410, 848),
+        (400, 862),
+        (388, 860),
+        (380, 845),
+        (378, 810),
+        (378, 770),
     ]
 )
 
-# Tibialis anterior — front + lateral shin to outer silhouette
+# Tibialis — anterior + lateral shin to outer silhouette
 TIBIALIS_L = R(
     [
-        (400, 862),
-        (418, 854),
-        (436, 860),
-        (450, 878),
-        (460, 905),
-        (466, 940),
-        (464, 980),
-        (454, 1020),
-        (440, 1055),
-        (424, 1070),
-        (412, 1065),
-        (408, 1040),
-        (412, 990),
-        (412, 930),
-        (406, 885),
+        (412, 856),
+        (430, 850),
+        (448, 860),
+        (460, 885),
+        (466, 920),
+        (466, 955),
+        (460, 995),
+        (450, 1035),
+        (436, 1065),
+        (422, 1070),
+        (414, 1055),
+        (416, 1010),
+        (418, 960),
+        (416, 910),
+        (412, 875),
     ]
 )
 
-# Medial gastrocnemius — inner calf belly
+# Medial gastrocnemius — inner calf belly (stay on leg, not inter-leg gap)
+# Anatomical-left medial edge ≈ leg inner silhouette ~398–410
 GASTROC_MED_L = R(
     [
-        (368, 868),
-        (386, 860),
-        (400, 868),
-        (406, 900),
-        (406, 945),
-        (400, 990),
-        (390, 1025),
-        (378, 1040),
-        (368, 1030),
-        (362, 990),
-        (360, 940),
-        (362, 895),
+        (400, 858),
+        (412, 854),
+        (420, 868),
+        (422, 905),
+        (420, 945),
+        (414, 990),
+        (406, 1025),
+        (398, 1040),
+        (392, 1025),
+        (390, 980),
+        (392, 930),
+        (396, 885),
     ]
 )
+
+
+# Outer-silhouette pieces get a final clamp so they never spill into black.
+_CLAMP_IDS = {
+    "deltoid-side-l",
+    "triceps-lateral-l",
+    "forearm-extensors-l",
+    "vastus-lateralis-l",
+    "tibialis-l",
+}
 
 
 # Piece table: id → (muscle, side, points). Right side mirrored from left.
@@ -462,10 +517,10 @@ LEFT_DEFS: list[tuple[str, str, list[list[float]]]] = [
     ("trapezius-l", "back", TRAPEZIUS_L),
     ("pectoral-l", "chest", PECTORAL_L),
     ("deltoid-front-l", "shoulders", DELTOID_FRONT_L),
-    ("deltoid-side-l", "shoulders", DELTOID_SIDE_L),
+    ("deltoid-side-l", "shoulders", clamp_outer(DELTOID_SIDE_L)),
     ("biceps-l", "biceps", BICEPS_L),
-    ("triceps-lateral-l", "triceps", TRICEPS_LATERAL_L),
-    ("forearm-extensors-l", "forearms", FOREARM_EXT_L),
+    ("triceps-lateral-l", "triceps", clamp_outer(TRICEPS_LATERAL_L)),
+    ("forearm-extensors-l", "forearms", clamp_outer(FOREARM_EXT_L)),
     ("forearm-flexors-l", "forearms", FOREARM_FLEX_L),
     ("latissimus-l", "lats", LATISSIMUS_L),
     ("serratus-1-l", "core", SERRATUS_1_L),
@@ -478,9 +533,10 @@ LEFT_DEFS: list[tuple[str, str, list[list[float]]]] = [
     ("oblique-l", "core", OBLIQUE_L),
     ("adductor-l", "quads", ADDUCTOR_L),
     ("rectus-femoris-l", "quads", RECTUS_FEMORIS_L),
-    ("vastus-lateralis-l", "quads", VASTUS_LAT_L),
+    # Leg clamps use x_hi=490 so hanging arms don't inflate the silhouette.
+    ("vastus-lateralis-l", "quads", clamp_outer(VASTUS_LAT_L, x_lo=360, x_hi=490)),
     ("vastus-medialis-l", "quads", VASTUS_MED_L),
-    ("tibialis-l", "calves", TIBIALIS_L),
+    ("tibialis-l", "calves", clamp_outer(TIBIALIS_L, x_lo=360, x_hi=490)),
     ("gastrocnemius-medial-l", "calves", GASTROC_MED_L),
 ]
 

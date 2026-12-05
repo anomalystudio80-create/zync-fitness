@@ -19,7 +19,11 @@ fiber valleys. Update this file as each view is refined.
 - gluteus-medius
 
 ## female-front
-- pending hand refine
+- trapezius
+- latissimus
+- triceps
+- serratus
+- adductors
 
 ## female-back
 - pending hand refine
