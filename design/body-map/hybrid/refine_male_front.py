@@ -9,7 +9,6 @@ right (higher x). Axis of symmetry ≈ 360.
 from __future__ import annotations
 
 import json
-import math
 import shutil
 from pathlib import Path
 
@@ -176,16 +175,16 @@ DELTOID_FRONT_L = R(
 # Lateral deltoid — outer shoulder; inner edge = DELT_SPLIT
 DELTOID_SIDE_L = R(
     [
+        # Down the shared front/side valley, then UP the outer silhouette.
         *DELT_SPLIT_L,
-        (496, 292),
-        (506, 304),
-        (510, 320),
-        (512, 340),
-        (512, 360),
-        (510, 380),
-        (504, 398),
         (494, 410),
-        (484, 408),
+        (504, 398),
+        (510, 380),
+        (512, 360),
+        (512, 340),
+        (510, 320),
+        (506, 304),
+        (496, 292),
     ]
 )
 
@@ -316,7 +315,7 @@ SERRATUS_3_L = R(
     ]
 )
 
-# Abs packs — edges in tendinous intersections (~444, 484, 522) + semilunaris
+# Abs packs — shared horizontal seams at tendinous intersections
 ABS_1_L = R(
     [
         (361, 398),
@@ -325,70 +324,73 @@ ABS_1_L = R(
         (404, 402),
         (410, 416),
         (412, 430),
-        (406, 442),
+        (408, 444),
         (390, 446),
-        (372, 444),
-        (361, 440),
+        (372, 446),
+        (361, 444),
     ]
 )
 ABS_2_L = R(
     [
-        (361, 448),
-        (380, 446),
-        (400, 448),
-        (410, 456),
+        (361, 446),
+        (372, 446),
+        (390, 446),
+        (408, 444),
+        (412, 456),
         (414, 468),
         (410, 480),
         (396, 486),
         (376, 486),
-        (361, 484),
+        (361, 486),
     ]
 )
 ABS_3_L = R(
     [
-        (361, 488),
-        (378, 486),
-        (398, 488),
-        (410, 496),
-        (414, 508),
-        (408, 518),
-        (392, 524),
+        (361, 486),
+        (376, 486),
+        (396, 486),
+        (410, 480),
+        (414, 496),
+        (412, 510),
+        (406, 522),
+        (390, 524),
         (372, 524),
-        (361, 522),
+        (361, 524),
     ]
 )
 ABS_4_L = R(
     [
-        (361, 526),
-        (380, 526),
-        (400, 532),
-        (410, 548),
-        (408, 570),
-        (398, 592),
-        (382, 608),
+        (361, 524),
+        (372, 524),
+        (390, 524),
+        (406, 522),
+        (412, 540),
+        (410, 565),
+        (400, 590),
+        (384, 608),
         (368, 616),
         (361, 618),
     ]
 )
 
-# Oblique — flank inside torso (NOT into arm gap); medial ~ semilunaris
+# Oblique — medial edge butts abs at semilunaris (~x=414); stay inside torso
 OBLIQUE_L = R(
     [
-        (412, 444),
+        (414, 444),
         (428, 448),
-        (438, 458),
-        (444, 478),
-        (446, 508),
-        (444, 538),
+        (438, 460),
+        (444, 480),
+        (446, 510),
+        (444, 540),
         (436, 568),
         (422, 590),
-        (408, 598),
-        (396, 594),
-        (390, 570),
-        (390, 535),
-        (394, 500),
-        (402, 468),
-        (408, 450),
+        (410, 600),
+        (400, 598),
+        # climb medial edge along semilunaris (do not invade abs packs)
+        (404, 575),
+        (410, 545),
+        (414, 510),
+        (414, 470),
     ]
 )
 
@@ -501,28 +503,19 @@ TIBIALIS_L = R(
 )
 
 # Medial gastrocnemius — inner calf belly (on-leg; shared shin split with tibialis)
+# Medial edge stays ≥ ~400 so it never falls into the inter-leg gap.
 GASTROC_MED_L = R(
     [
-        (398, 856),
+        (400, 856),
         (414, 854),
         *SHIN_SPLIT_L,
-        (400, 1045),
-        (394, 1020),
-        (392, 980),
-        (394, 930),
-        (396, 885),
+        (402, 1040),
+        (398, 1010),
+        (398, 970),
+        (400, 920),
+        (400, 880),
     ]
 )
-
-
-# Outer-silhouette pieces get a final clamp so they never spill into black.
-_CLAMP_IDS = {
-    "deltoid-side-l",
-    "triceps-lateral-l",
-    "forearm-extensors-l",
-    "vastus-lateralis-l",
-    "tibialis-l",
-}
 
 
 # Piece table: id → (muscle, side, points). Right side mirrored from left.
@@ -763,7 +756,7 @@ def main() -> None:
                 "bootstrap",
                 "Fitted from prior vector rig into raster figure bounds; refine against image.",
             ),
-            "refined": "Hand-digitized against male-front.jpg fiber valleys (2026-05).",
+            "refined": "Hand-digitized against male-front.jpg fiber valleys (2026-12-05).",
             "approximate": approximate,
         },
     }

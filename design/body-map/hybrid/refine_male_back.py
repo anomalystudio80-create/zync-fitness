@@ -59,359 +59,380 @@ def R(pts: list[tuple[float, float]]) -> list[list[float]]:
 # ---------------------------------------------------------------------------
 # Hand-digitized anatomical-LEFT polygons (image LEFT on back view).
 # Vertices follow dark fiber valleys / silhouette; clockwise-ish from top.
+# Adjacent pieces share exact border vertices to keep overlaps minimal.
 # ---------------------------------------------------------------------------
 
-# Trapezius — kite from nuchal line down to mid-back tip on spine
+S = 358.0  # left-of-axis midline seam (avoids L/R double-cover on spine)
+
+# Trapezius — kite: fans to acromion, then notches back along scapular spine
+# so infraspinatus sits in the lateral bay (not under the trap fill).
 TRAPEZIUS_L = R(
     [
-        (358, 228),  # nuchal / upper midline
-        (348, 232),
-        (336, 242),
-        (322, 258),
-        (300, 272),  # toward acromion along upper trap
-        (278, 280),
-        (258, 286),  # outer upper trap near delt groove
-        (252, 296),
-        (262, 308),  # turn down along trap/scapular border
-        (278, 322),
-        (292, 348),
-        (308, 378),
-        (322, 408),
-        (338, 432),
-        (350, 448),
-        (358, 456),  # lower tip near spine
-        (358, 400),
-        (358, 320),
-        (358, 260),
+        (S, 226),
+        (348, 230),
+        (334, 240),
+        (318, 254),
+        (300, 268),
+        (282, 278),
+        (264, 286),  # upper-trap tip at acromial angle
+        # fold back along scapular spine / trap–infra valley
+        (278, 294),
+        (294, 300),
+        (308, 310),
+        (316, 326),
+        (320, 348),
+        (326, 378),
+        (334, 408),
+        (344, 434),
+        (352, 450),
+        (S, 458),  # lower tip on spine
+        (S, 360),
+        (S, 280),
     ]
 )
 
-# Infraspinatus — triangular fossa below scapular spine / under rear delt
+# Infraspinatus — triangular fossa below scapular spine, medial of rear delt
 INFRASPINATUS_L = R(
     [
-        (300, 288),  # medial near trap
-        (318, 286),
-        (338, 290),
-        (352, 300),  # toward spine of scapula / delt groove
-        (356, 318),
-        (348, 338),
-        (332, 348),  # lower border above teres
-        (312, 350),
-        (296, 346),
-        (288, 332),
-        (290, 310),
-        (294, 296),
+        (308, 310),  # shared trap
+        (294, 300),
+        (278, 294),
+        (264, 286),  # shared upper tip with trap / rear-delt top
+        (258, 300),  # rear-delt medial groove
+        (254, 318),
+        (256, 338),
+        (268, 352),  # onto teres top (diagonal)
+        (288, 354),
+        (306, 348),
+        (318, 336),
+        (320, 324),
     ]
 )
 
-# Teres major — horizontal band under infraspinatus, above lat
+# Teres major — diagonal band under infra, above lat / long-head origin
 TERES_MAJOR_L = R(
     [
-        (292, 350),
-        (312, 352),
-        (334, 354),
-        (350, 358),
-        (358, 368),  # into armpit / long-head origin
-        (350, 378),
-        (330, 380),
-        (308, 378),
-        (292, 372),
-        (286, 362),
+        (268, 352),
         (288, 354),
+        (306, 348),
+        (318, 336),
+        (320, 348),  # trap lateral continues
+        (326, 364),
+        (320, 376),
+        (302, 382),
+        (282, 380),
+        (264, 372),
+        (256, 360),
+        (260, 352),
     ]
 )
 
-# Posterior deltoid — teardrop on back of shoulder
+# Posterior deltoid — teardrop; lateral edge shared with side delt
 DELTOID_REAR_L = R(
     [
-        (248, 286),  # top near trap/acromion groove
-        (262, 284),
-        (278, 288),
-        (290, 300),
-        (296, 318),
-        (298, 340),
-        (292, 360),
-        (280, 378),  # inferior tip toward triceps
-        (268, 386),
-        (256, 380),
-        (248, 360),
-        (244, 336),
-        (242, 310),
-        (244, 294),
+        (264, 286),
+        (252, 278),
+        (238, 280),  # side/rear split top
+        (232, 294),
+        (228, 316),
+        (230, 340),
+        (236, 362),
+        (248, 378),  # inferior tip into triceps
+        (260, 374),
+        (266, 358),
+        (260, 352),
+        (256, 338),
+        (254, 318),
+        (258, 300),
     ]
 )
 
-# Lateral deltoid — outer shoulder silhouette
+# Lateral deltoid — outer shoulder; keep inside silhouette (~210+)
 DELTOID_SIDE_L = R(
     [
-        (226, 288),
-        (238, 284),
-        (248, 288),
-        (250, 304),
-        (250, 330),
-        (248, 360),
-        (246, 384),
-        (240, 400),
-        (230, 404),
-        (218, 396),
-        (210, 372),
-        (206, 344),
-        (208, 316),
-        (214, 298),
+        (238, 280),
+        (226, 274),
+        (216, 282),
+        (212, 300),
+        (210, 324),
+        (210, 348),
+        (212, 372),
+        (216, 394),
+        (224, 404),
+        (232, 398),
+        (234, 376),
+        (232, 346),
+        (228, 316),
+        (232, 294),
     ]
 )
 
-# Latissimus — wing from teres down to lumbar / waist
+# Latissimus — wing under teres to iliac; medial seam tracks outside lower trap
+# then against erector below the tip.
 LATISSIMUS_L = R(
     [
-        (268, 382),  # under teres / armpit
-        (288, 380),
-        (308, 384),
-        (322, 396),
-        (332, 420),  # medial border vs erector
-        (338, 450),
-        (340, 480),
-        (336, 508),
-        (326, 528),  # lower tip toward iliac
-        (312, 536),
-        (296, 528),
-        (280, 508),
-        (266, 480),
-        (256, 450),
-        (250, 420),
-        (254, 396),
-        (260, 386),
+        (264, 372),
+        (282, 380),
+        (302, 382),
+        (320, 376),
+        (326, 364),
+        (326, 378),  # outside lower-trap lateral
+        (334, 408),
+        (344, 434),
+        (352, 450),
+        (350, 470),  # hand off to erector lateral
+        (346, 490),
+        (342, 510),
+        (332, 528),
+        (314, 538),
+        (294, 532),
+        (274, 512),
+        (258, 482),
+        (250, 448),
+        (248, 412),
+        (254, 388),
+        (260, 376),
     ]
 )
 
-# Erector spinae — vertical column beside spine below trap tip
+# Erector spinae — column below trap tip, above sacrum; lateral vs lat
 ERECTOR_L = R(
     [
-        (358, 458),  # top under trap tip
-        (348, 456),
-        (338, 462),
-        (332, 478),
-        (328, 500),
-        (326, 530),
-        (328, 556),
-        (334, 578),
-        (342, 592),
-        (352, 598),
-        (358, 596),
-        (358, 540),
-        (358, 500),
+        (S, 460),
+        (352, 458),
+        (350, 470),  # shared with lat handoff
+        (346, 490),
+        (342, 510),
+        (338, 535),
+        (342, 552),
+        (350, 560),
+        (S, 560),  # sacral handoff to glute max
+        (S, 510),
     ]
 )
 
-# External oblique — waist / flank above glute medius
+# External oblique — flank above glute medius, lateral of lat tip
+# Lower seam shared with glute medius top.
 OBLIQUE_L = R(
     [
-        (312, 520),
-        (328, 528),
-        (336, 544),
-        (334, 562),
-        (322, 572),
-        (300, 576),
-        (278, 572),
-        (266, 560),
-        (268, 542),
-        (276, 528),
-        (290, 520),
-        (302, 518),
+        (314, 538),
+        (332, 528),
+        (342, 510),
+        (344, 528),
+        (338, 545),
+        (324, 555),
+        (304, 560),
+        (284, 558),
+        (270, 548),
+        (276, 538),
+        (294, 536),
+        (306, 536),
     ]
 )
 
-# Triceps long head — medial belly on back of upper arm
+# Triceps long head — medial belly; lateral seam shared with lateral head
 TRICEPS_LONG_L = R(
     [
-        (248, 390),
-        (262, 392),
-        (272, 406),
-        (270, 440),
-        (264, 472),
-        (254, 498),
-        (244, 508),
-        (234, 502),
-        (230, 480),
-        (232, 440),
-        (236, 410),
-        (242, 396),
+        (248, 378),
+        (260, 374),
+        (264, 372),
+        (254, 388),
+        (248, 412),
+        (248, 448),
+        (250, 482),
+        (246, 508),
+        (236, 514),
+        (228, 508),  # seam
+        (228, 470),
+        (228, 430),
+        (228, 400),
+        (232, 386),
     ]
 )
 
-# Triceps lateral head — outer belly against silhouette
+# Triceps lateral head — outer belly; medial seam shared with long head
 TRICEPS_LATERAL_L = R(
     [
-        (230, 400),
-        (240, 404),
-        (246, 420),
-        (244, 460),
-        (238, 492),
-        (230, 508),
-        (220, 510),
-        (212, 498),
-        (210, 460),
-        (214, 424),
-        (220, 408),
+        (224, 404),
+        (232, 398),
+        (234, 376),
+        (236, 362),
+        (232, 386),
+        (228, 400),  # seam
+        (228, 430),
+        (228, 470),
+        (228, 508),
+        (218, 514),
+        (210, 506),
+        (206, 475),
+        (208, 435),
+        (212, 412),
     ]
 )
 
-# Forearm extensors — radial / outer forearm (posterior view: lateral)
+# Forearm extensors — outer/radial (posterior-lateral)
+# Medial seam shared with flexors.
 FOREARM_EXT_L = R(
     [
         (208, 512),
-        (220, 516),
-        (226, 532),
-        (220, 580),
-        (212, 620),
-        (206, 650),
-        (198, 662),
-        (188, 656),
-        (184, 630),
-        (188, 580),
-        (196, 536),
-        (202, 518),
+        (218, 516),  # seam start
+        (222, 534),
+        (216, 578),
+        (208, 618),
+        (200, 648),
+        (194, 656),  # seam end
+        (186, 648),
+        (182, 618),
+        (188, 570),
+        (196, 532),
+        (202, 514),
     ]
 )
 
-# Forearm flexors — ulnar / inner forearm
+# Forearm flexors — inner/ulnar; shares lateral seam with extensors
+# Keep medial edge inside the forearm (avoid the arm–torso gap).
 FOREARM_FLEX_L = R(
     [
-        (228, 514),
-        (242, 520),
-        (246, 536),
-        (236, 580),
-        (222, 620),
-        (210, 654),
-        (200, 660),
-        (194, 648),
-        (200, 600),
-        (212, 552),
-        (220, 524),
+        (218, 516),
+        (228, 520),
+        (232, 538),
+        (224, 578),
+        (212, 618),
+        (202, 648),
+        (194, 656),  # seam
+        (200, 648),
+        (208, 618),
+        (216, 578),
+        (222, 534),
     ]
 )
 
-# Gluteus medius — upper-outer hip fan above maximus
+# Gluteus medius — upper-outer hip fan
+# Top seam = oblique bottom; lower seam shared with maximus.
 GLUTEUS_MEDIUS_L = R(
     [
-        (300, 548),
-        (318, 552),
-        (330, 564),
-        (328, 582),
-        (314, 592),
-        (292, 596),
-        (272, 598),
-        (258, 590),
-        (262, 570),
-        (274, 554),
-        (288, 548),
+        (270, 548),  # shared oblique
+        (284, 558),
+        (304, 560),
+        (324, 555),
+        (330, 568),
+        (320, 582),
+        (300, 590),
+        (278, 592),
+        (260, 584),
+        (256, 568),
+        (262, 554),
     ]
 )
 
-# Gluteus maximus — main buttock mass to gluteal fold
+# Gluteus maximus — to gluteal fold (~y=680); medial hard against sacral cleft
+# Upper-outer seam shared with medius.
 GLUTEUS_MAXIMUS_L = R(
     [
-        (358, 548),  # sacral / upper midline
-        (340, 546),
-        (320, 552),
-        (300, 562),
-        (282, 578),
-        (268, 600),
-        (258, 628),
-        (254, 656),
-        (260, 678),
-        (276, 696),
-        (298, 708),
-        (322, 712),
-        (342, 708),
-        (356, 696),
-        (358, 660),
-        (358, 600),
+        (S, 560),
+        (350, 560),
+        (338, 564),
+        (330, 568),
+        (320, 582),  # medius seam
+        (300, 590),
+        (278, 592),
+        (260, 584),
+        (252, 602),
+        (248, 632),
+        (250, 660),
+        (260, 680),
+        (280, 694),
+        (305, 702),
+        (330, 702),
+        (348, 692),
+        (S, 678),
+        (S, 620),
     ]
 )
 
-# Hamstring outer (biceps femoris) — lateral thigh
+# Hamstring outer (biceps femoris) — medial seam ~x=294 with inner
 HAMSTRING_OUTER_L = R(
     [
-        (262, 708),
-        (282, 714),
-        (298, 724),
-        (302, 760),
-        (298, 800),
-        (290, 840),
-        (280, 864),
-        (268, 858),
-        (258, 820),
-        (252, 770),
-        (254, 730),
+        (258, 700),
+        (276, 708),
+        (292, 718),
+        (294, 755),  # valley seam
+        (294, 800),
+        (294, 840),
+        (286, 862),
+        (272, 860),
+        (256, 820),
+        (248, 770),
+        (250, 725),
     ]
 )
 
-# Hamstring inner (semitendinosus / semimembranosus)
+# Hamstring inner — shares valley seam with outer; stay inside medial thigh
 HAMSTRING_INNER_L = R(
     [
-        (304, 716),
-        (324, 718),
-        (340, 728),
-        (346, 760),
-        (340, 800),
-        (328, 840),
-        (316, 866),
-        (304, 862),
-        (296, 830),
-        (298, 780),
-        (300, 740),
-        (302, 722),
+        (294, 710),
+        (314, 714),
+        (330, 726),
+        (338, 760),
+        (332, 805),
+        (320, 848),
+        (308, 866),
+        (298, 862),
+        (294, 840),  # valley seam
+        (294, 800),
+        (294, 755),
+        (294, 720),
     ]
 )
 
-# Gastrocnemius medial — inner calf belly
+# Gastrocnemius medial — stay inside medial calf (~≤316); valley seam ~x=286
 GASTROC_MED_L = R(
     [
-        (300, 880),
-        (316, 876),
-        (328, 886),
-        (334, 920),
-        (332, 960),
-        (324, 996),
-        (314, 1012),
-        (304, 1008),
-        (298, 980),
-        (296, 940),
-        (296, 900),
+        (288, 876),
+        (304, 872),
+        (316, 884),
+        (318, 922),
+        (316, 968),
+        (308, 1000),
+        (298, 1010),
+        (288, 1006),
+        (286, 980),  # valley seam
+        (286, 940),
+        (286, 900),
+        (286, 880),
     ]
 )
 
-# Gastrocnemius lateral — outer calf belly
+# Gastrocnemius lateral — shares central calf valley seam at x≈286
 GASTROC_LAT_L = R(
     [
-        (268, 884),
-        (286, 876),
-        (298, 884),
-        (300, 920),
-        (296, 960),
-        (288, 996),
-        (278, 1010),
-        (266, 1004),
-        (256, 960),
-        (254, 920),
-        (258, 892),
+        (252, 880),
+        (270, 872),
+        (286, 880),  # valley seam
+        (286, 900),
+        (286, 940),
+        (286, 980),
+        (274, 1004),
+        (260, 1008),
+        (248, 996),
+        (242, 955),
+        (242, 910),
+        (248, 886),
     ]
 )
 
-# Soleus — Achilles taper below gastroc heads
+# Soleus — distal Achilles taper under gastroc; inside ankle column
 SOLEUS_L = R(
     [
-        (292, 1012),
-        (312, 1014),
-        (318, 1032),
-        (314, 1068),
-        (306, 1092),
-        (296, 1096),
-        (286, 1080),
-        (280, 1048),
-        (282, 1024),
-        (286, 1014),
+        (278, 1012),
+        (296, 1014),
+        (302, 1034),
+        (298, 1070),
+        (290, 1092),
+        (280, 1094),
+        (270, 1076),
+        (266, 1040),
+        (270, 1020),
     ]
 )
 
