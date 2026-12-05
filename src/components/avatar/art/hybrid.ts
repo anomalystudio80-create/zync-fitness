@@ -1,9 +1,6 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import { polygonArea, polygonBounds, type Pt } from "@/components/avatar/art/geometry";
 import type { ArtPiece, BodyArt, FaceArt } from "@/components/avatar/art/types";
-import type { MuscleGroup } from "@/lib/muscles"; // type-only: keep build free of i18n
+import type { MuscleGroup } from "@/lib/muscles";
 
 export type HybridPiece = {
   id: string;
@@ -30,6 +27,7 @@ export type HybridMaskDoc = {
     approximate?: readonly string[];
     upscale?: string;
     bootstrap?: string;
+    refined?: string;
   };
 };
 
@@ -53,7 +51,6 @@ export function pointsOf(pathD: string): Pt[] {
   for (let i = 0; i + 1 < nums.length; i += 2) {
     pts.push([nums[i] ?? 0, nums[i + 1] ?? 0]);
   }
-  // Drop duplicate close point if present.
   if (pts.length > 1) {
     const a = pts[0]!;
     const b = pts[pts.length - 1]!;
@@ -95,20 +92,11 @@ export function faceFromHybrid(doc: HybridMaskDoc): FaceArt {
   };
 }
 
-export function loadHybridDoc(root: string, model: "male" | "female", facing: "front" | "back"): HybridMaskDoc {
-  const file = path.join(root, "design/body-map/hybrid", `${model}-${facing}.json`);
-  return JSON.parse(readFileSync(file, "utf8")) as HybridMaskDoc;
-}
-
-export function buildHybridBodyArt(root: string): BodyArt {
+export function bodyArtFromDocs(
+  docs: Record<"male" | "female", Record<"front" | "back", HybridMaskDoc>>,
+): BodyArt {
   return {
-    male: {
-      front: faceFromHybrid(loadHybridDoc(root, "male", "front")),
-      back: faceFromHybrid(loadHybridDoc(root, "male", "back")),
-    },
-    female: {
-      front: faceFromHybrid(loadHybridDoc(root, "female", "front")),
-      back: faceFromHybrid(loadHybridDoc(root, "female", "back")),
-    },
+    male: { front: faceFromHybrid(docs.male.front), back: faceFromHybrid(docs.male.back) },
+    female: { front: faceFromHybrid(docs.female.front), back: faceFromHybrid(docs.female.back) },
   };
 }
