@@ -60,6 +60,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "build:body-art": "node --experimental-strip-types --import ./tests/register.mjs scripts/build-body-art.mts",
     "test": "node --experimental-strip-types --import ./tests/register.mjs --test tests/*.test.ts"
   },
   "private": true
