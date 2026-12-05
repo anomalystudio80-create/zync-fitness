@@ -11,7 +11,12 @@ fiber valleys. Update this file as each view is refined.
 - adductors (partially tucked under the sartorius line)
 
 ## male-back
-- pending hand refine
+- infraspinatus
+- teres-major
+- oblique
+- forearm-flexors
+- soleus
+- gluteus-medius
 
 ## female-front
 - pending hand refine
