@@ -3,6 +3,7 @@ import type { ArtPiece, FaceArt } from "@/components/avatar/art/types";
 import { MUSCLE_GROUPS, type MuscleGroup } from "@/lib/muscles";
 
 export type { ArtPiece, FaceArt } from "@/components/avatar/art/types";
+export { glowOf } from "@/components/avatar/art/backlit";
 export { ART_PAD, ART_STROKE, artViewBox } from "@/components/avatar/art/svg";
 
 export type BodyModel = "male" | "female";

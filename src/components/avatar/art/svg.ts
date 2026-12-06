@@ -1,11 +1,11 @@
 import type { ArtPiece, FaceArt } from "@/components/avatar/art/types";
-import { BODY_GLASS, heatOutline, heatPaint } from "@/lib/heat";
+import { BODY_GLASS, heatPaint } from "@/lib/heat";
 import type { MuscleGroup } from "@/lib/muscles";
 import { ZYNC } from "@/lib/theme";
 
 /**
- * Hybrid art uses the raster's own pixel grid (720×1280). No pad — the Image
- * and the SVG overlay must share one coordinate system.
+ * Backlit art uses the raster's own pixel grid (720×1280). No pad — the Image
+ * layers and the SVG overlay must share one coordinate system.
  */
 export const ART_PAD = { x: 0, top: 0, bottom: 0 } as const;
 
@@ -19,7 +19,7 @@ export function artViewBox(face: FaceArt): { x: number; y: number; width: number
 }
 
 /** Stroke widths in image units (720×1280 canvas). */
-export const ART_STROKE = { rim: 2.4, outline: 2.2, fiber: 1.1, detail: 1.4, selected: 4 } as const;
+export const ART_STROKE = { rim: 1.6, outline: 0, fiber: 0, detail: 0, selected: 0 } as const;
 
 type SvgOptions = {
   /** Fatigue per muscle id; anything missing is drawn recovered. */
@@ -28,7 +28,9 @@ type SvgOptions = {
   selected?: readonly MuscleGroup[];
   background?: boolean;
   title?: string;
-  /** Hybrid export: masks only (raster base is separate). */
+  /** Backlit export: silhouette + soft region ellipses (no raster). */
+  backlit?: boolean;
+  /** @deprecated Hybrid mask-only export; treated like backlit. */
   hybrid?: boolean;
 };
 
@@ -37,19 +39,16 @@ function musclePath(piece: ArtPiece, options: SvgOptions): string {
   const pinned = options.targeted?.includes(piece.muscle) ?? false;
   const selected = options.selected?.includes(piece.muscle) ?? false;
   const fill = heatPaint(fatigue, pinned);
-  const outline = heatOutline(fatigue);
-  const stroke = selected ? "#FFFFFF" : pinned ? BODY_GLASS.cyan : outline.color;
-  const strokeOpacity = selected || pinned ? 1 : outline.opacity;
+  const opacity = selected ? Math.min(1, fill.opacity + 0.2) : fill.opacity;
   return (
     `<path id="${piece.id}" data-muscle="${piece.muscle}" d="${piece.d}" fill="${fill.color}" ` +
-    `fill-opacity="${fill.opacity.toFixed(2)}" stroke="${stroke}" stroke-opacity="${strokeOpacity.toFixed(2)}" ` +
-    `stroke-width="${selected ? ART_STROKE.selected : ART_STROKE.outline}" stroke-linejoin="round"/>`
+    `fill-opacity="${opacity.toFixed(2)}" stroke="none"/>`
   );
 }
 
 /**
- * One face as a standalone SVG document. Hybrid exports are mask overlays
- * only; the raster base is composited in the app.
+ * One face as a standalone SVG document. Backlit exports are silhouette +
+ * soft region fills (raster charcoal/backlight are composited in the app).
  */
 export function faceToSvg(face: FaceArt, options: SvgOptions = {}): string {
   const box = artViewBox(face);
@@ -61,7 +60,8 @@ export function faceToSvg(face: FaceArt, options: SvgOptions = {}): string {
   if (options.background !== false) {
     lines.push(`<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="${ZYNC.obsidian}"/>`);
   }
-  if (!options.hybrid) {
+  const vectorOnly = options.backlit || options.hybrid;
+  if (!vectorOnly) {
     const floorY = face.bounds[3] + 4;
     lines.push(
       "<defs>",
@@ -73,6 +73,10 @@ export function faceToSvg(face: FaceArt, options: SvgOptions = {}): string {
     lines.push(`<ellipse cx="${face.width / 2}" cy="${floorY}" rx="${face.width * 0.3}" ry="12" fill="#000000" fill-opacity="0.45"/>`);
     lines.push(
       `<path id="body" d="${face.silhouette}" fill="url(#glass)" fill-opacity="0.94" stroke="${BODY_GLASS.rim}" stroke-opacity="0.85" stroke-width="${ART_STROKE.rim}" stroke-linejoin="round"/>`,
+    );
+  } else {
+    lines.push(
+      `<path id="body" d="${face.silhouette}" fill="#1A1C22" fill-opacity="0.96" stroke="#FF5C00" stroke-opacity="0.28" stroke-width="${ART_STROKE.rim}" stroke-linejoin="round"/>`,
     );
   }
   lines.push(`<g id="muscles">`);

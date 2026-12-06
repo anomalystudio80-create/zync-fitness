@@ -16,7 +16,7 @@ export const FRAME_HEAT: Heat = {
 
 /**
  * Maps a fatigue reading onto the heatmap. Shared by the 3D meshes and the
- * iOS 2D silhouette so the two never disagree about what "hot" looks like.
+ * 2D silhouette so the two never disagree about what "hot" looks like.
  *
  * Above 50 a muscle glows red/orange. Between the fresh ceiling and that
  * threshold we add a small amber tint so recovering muscles are distinguishable
@@ -51,52 +51,52 @@ export function muscleHeat(fatigueLevel: number): Heat {
 }
 
 /**
- * Body-map palette. The figure is smoky glass on obsidian with a cyan-white
- * rim; muscles sit on it as their own crisp shapes.
+ * Backlit silhouette palette. The figure is matte charcoal on obsidian with a
+ * warm orange backlight; region glows sit inside the body as soft translucent
+ * washes (no hard muscle outlines).
  */
 export const BODY_GLASS = {
-  top: "#303A48",
-  mid: "#1E252F",
-  bottom: "#12161D",
-  rim: "#C9F4FF",
-  glow: "#58DCFF",
-  line: "#D8F7FF",
-  cyan: "#3FD9F5",
-  frost: "#DDF6FF",
-  frostBright: "#F1FCFF",
+  top: "#2A2C34",
+  mid: "#1A1C22",
+  bottom: "#12131A",
+  rim: "#FF8A4A",
+  glow: "#FF5C00",
+  line: "#FFB070",
+  cyan: "#0A84FF",
+  frost: "#4A6A88",
+  frostBright: "#6A8AA8",
   amber: "#FFB020",
 } as const;
 
 /**
- * Muscle fill by fatigue (recovery = 100 - fatigue). Stops sit on the shared
- * FATIGUE thresholds:
- *  - up to FRESH_MAX: no fill — the raster base shows through ("listo")
- *  - FRESH_MAX to AI_AVOID: amber into brand orange, i.e. "recuperando"
- *  - above AI_AVOID: Zync orange at ~85% with a crisp outline, i.e. "fatigado"
- * Interpolated between stops, never bucketed.
+ * Soft internal glow by fatigue (recovery = 100 - fatigue). Stops sit on the
+ * shared FATIGUE thresholds:
+ *  - up to FRESH_MAX: no glow ("listo")
+ *  - FRESH_MAX to AI_AVOID: weaker amber ("recuperando")
+ *  - above AI_AVOID: stronger translucent red-orange ("fatigado")
+ * Interpolated between stops, never bucketed. Opacities stay translucent.
  */
 export const HEAT_RAMP = {
   fatigue: [0, FATIGUE.FRESH_MAX - 1, FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, FATIGUE.AI_AVOID, 100],
-  color: [BODY_GLASS.amber, BODY_GLASS.amber, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, ZYNC.orange],
-  opacity: [0, 0, 0.72, 0.8, 0.85, 0.85],
+  color: [BODY_GLASS.amber, BODY_GLASS.amber, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, "#FF453A"],
+  opacity: [0, 0, 0.36, 0.46, 0.58, 0.66],
 } as const;
 
 /**
- * Same ramp for a muscle pinned to today's plan: a recovered pinned muscle is
- * steel frost so protocol targets still read on the map. Once fatigue reaches
+ * Protocol pin on a recovered muscle: faint steel wash. Once fatigue reaches
  * FRESH_MAX the heat colours take over (fatigue wins over the pin).
  */
 export const TARGET_RAMP = {
   fatigue: HEAT_RAMP.fatigue,
-  color: [BODY_GLASS.frostBright, BODY_GLASS.frostBright, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, ZYNC.orange],
-  opacity: [0.55, 0.55, 0.72, 0.8, 0.85, 0.85],
+  color: [BODY_GLASS.frostBright, BODY_GLASS.frostBright, BODY_GLASS.amber, "#FF8A1A", ZYNC.orange, "#FF453A"],
+  opacity: [0.28, 0.28, 0.36, 0.46, 0.58, 0.66],
 } as const;
 
-/** Outline drawn on every muscle's own edge: a lighter tint of its fill. */
+/** Soft rim of a glowing region — kept very light; backlit look avoids hard strokes. */
 export const OUTLINE_RAMP = {
   fatigue: HEAT_RAMP.fatigue,
   color: ["#FFD98A", "#FFD98A", "#FFD98A", "#FFC08A", "#FFA970", "#FFB98C"],
-  opacity: [0, 0, 0.95, 0.95, 1, 1],
+  opacity: [0, 0, 0.18, 0.22, 0.28, 0.32],
 } as const;
 
 export type HeatPaint = { color: string; opacity: number };
@@ -136,13 +136,13 @@ export function heatOutline(fatigueLevel: number): HeatPaint {
   return sampleRamp(OUTLINE_RAMP, fatigueLevel);
 }
 
-/** The colour a muscle actually shows: its fill laid over the glass body. */
+/** The colour a region actually shows: its glow laid over the charcoal body. */
 export function heatSwatch(fatigueLevel: number, targeted = false): string {
   const paint = heatPaint(fatigueLevel, targeted);
   return mixHex(BODY_GLASS.mid, paint.color, paint.opacity);
 }
 
-/** Legend dots, drawn with the same paint as the muscles they describe. */
+/** Legend dots, drawn with the same paint as the regions they describe. */
 export function heatLegend(): { key: "fatigued" | "recovering" | "ready"; fill: string; outline: string }[] {
   const sample = (fatigue: number) => ({ fill: heatSwatch(fatigue), outline: heatOutline(fatigue).color });
   return [
