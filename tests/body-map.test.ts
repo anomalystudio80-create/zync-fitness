@@ -84,18 +84,20 @@ test("heat ramp stops sit on the shared FATIGUE thresholds", () => {
   assert.equal(OUTLINE_RAMP.color.length, HEAT_RAMP.fatigue.length);
 });
 
-test("heatPaint maps recovery onto clear, amber and Zync orange", () => {
-  // Listo: no fill so the raster base shows through.
+test("heatPaint maps recovery onto clear, amber and translucent red-orange", () => {
+  // Listo: no glow on the charcoal body.
   assert.equal(heatPaint(0).opacity, 0);
-  assert.ok(heatPaint(FATIGUE.FRESH_MAX - 1).opacity < 0.72);
-  // Recuperando: amber.
+  assert.ok(heatPaint(FATIGUE.FRESH_MAX - 1).opacity < 0.36);
+  // Recuperando: weaker amber.
   assert.equal(heatPaint(FATIGUE.FRESH_MAX).color, BODY_GLASS.amber.toLowerCase());
-  assert.ok(heatPaint(FATIGUE.FRESH_MAX).opacity >= 0.7);
-  // Fatigado: brand orange at ~85% from AI_AVOID up.
-  for (const fatigue of [FATIGUE.AI_AVOID, 82, 100]) {
-    assert.equal(heatPaint(fatigue).color, ZYNC.orange.toLowerCase(), `at ${fatigue}`);
-    assert.ok(Math.abs(heatPaint(fatigue).opacity - 0.85) < 1e-9, `at ${fatigue}`);
-  }
+  assert.ok(heatPaint(FATIGUE.FRESH_MAX).opacity >= 0.3);
+  assert.ok(heatPaint(FATIGUE.FRESH_MAX).opacity < 0.5);
+  // Fatigado: stronger translucent orange → ember, still under ~0.7.
+  assert.equal(heatPaint(FATIGUE.AI_AVOID).color, ZYNC.orange.toLowerCase());
+  assert.ok(heatPaint(FATIGUE.AI_AVOID).opacity >= 0.5);
+  assert.ok(heatPaint(FATIGUE.AI_AVOID).opacity < 0.7);
+  assert.ok(heatPaint(100).opacity >= heatPaint(FATIGUE.AI_AVOID).opacity);
+  assert.ok(heatPaint(100).opacity <= 0.7);
   assert.equal(ZYNC.orange, "#FF5C00");
 });
 
@@ -145,14 +147,14 @@ test("heatPaint clamps junk input", () => {
 
 test("a target pin paints a recovered muscle steel, but fatigue wins", () => {
   assert.equal(heatPaint(0, true).color, BODY_GLASS.frostBright.toLowerCase());
-  assert.ok(heatPaint(0, true).opacity > heatPaint(0).opacity + 0.4);
+  assert.ok(heatPaint(0, true).opacity > heatPaint(0).opacity + 0.2);
   for (const fatigue of [FATIGUE.FRESH_MAX, FATIGUE.HEATMAP, 75, 100]) {
     assert.equal(heatPaint(fatigue, true).color, heatPaint(fatigue).color, `pin overrides fatigue at ${fatigue}`);
     assert.ok(Math.abs(heatPaint(fatigue, true).opacity - heatPaint(fatigue).opacity) < 1e-9);
   }
 });
 
-test("fatigued and recovering outlines stay crisp on the fill", () => {
+test("backlit region outlines stay soft (no hard neon strokes)", () => {
   const lum = (hex: string) => {
     const [r = 0, g = 0, b = 0] = rgb(hex);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -160,7 +162,7 @@ test("fatigued and recovering outlines stay crisp on the fill", () => {
   assert.equal(heatOutline(0).opacity, 0);
   for (let fatigue = FATIGUE.FRESH_MAX; fatigue <= 100; fatigue += 5) {
     const outline = heatOutline(fatigue);
-    assert.ok(outline.opacity >= 0.9, `outline fades at ${fatigue}`);
+    assert.ok(outline.opacity > 0 && outline.opacity <= 0.4, `outline too hard at ${fatigue}: ${outline.opacity}`);
     assert.ok(lum(outline.color) > lum(heatSwatch(fatigue)), `outline is lost in the fill at ${fatigue}`);
   }
 });

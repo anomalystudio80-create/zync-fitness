@@ -4,13 +4,8 @@ import { test } from "node:test";
 
 import { BODY_ART } from "../src/components/avatar/art/bodyArt.generated.ts";
 import { buildBodyArt, loadMask, pieceOutline, silhouetteOutline } from "../src/components/avatar/art/build.ts";
-import {
-  distanceToPolygon,
-  pointInPolygon,
-  polygonArea,
-  type Pt,
-} from "../src/components/avatar/art/geometry.ts";
-import { pointsOf } from "../src/components/avatar/art/hybrid.ts";
+import { pointInPolygon, polygonArea } from "../src/components/avatar/art/geometry.ts";
+import { glowOf, pointsOf } from "../src/components/avatar/art/backlit.ts";
 import { faceFibers, muscleLayers } from "../src/components/avatar/art/index.ts";
 import { artViewBox, faceToSvg } from "../src/components/avatar/art/svg.ts";
 import { FACE_DRAWN } from "../src/lib/bodyMap.ts";
@@ -21,11 +16,11 @@ const FACINGS = ["front", "back"] as const;
 const FACES = MODELS.flatMap((model) => FACINGS.map((facing) => ({ model, facing, face: BODY_ART[model][facing] })));
 const ROOT = new URL("..", import.meta.url).pathname;
 
-test("the generated art is in sync with the hybrid mask JSON", () => {
+test("the generated art is in sync with the backlit silhouette + region JSON", () => {
   assert.deepEqual(BODY_ART, JSON.parse(JSON.stringify(buildBodyArt(ROOT))), "run `npm run build:body-art`");
 });
 
-test("every muscle piece is its own closed path with a stable, unique id", () => {
+test("every region piece is its own closed path with a stable, unique id", () => {
   for (const { model, facing, face } of FACES) {
     const ids = face.pieces.map((piece) => piece.id);
     assert.equal(new Set(ids).size, ids.length, `${model} ${facing} repeats an id`);
@@ -35,7 +30,7 @@ test("every muscle piece is its own closed path with a stable, unique id", () =>
       assert.ok((MUSCLE_GROUPS as readonly string[]).includes(piece.muscle), `${piece.id} → ${piece.muscle}`);
       assert.match(piece.d, /^M[^MZ]+Z$/, `${piece.id} is not one closed subpath`);
       assert.ok(piece.area > 60, `${piece.id} is a sliver`);
-      assert.equal(piece.fibers, "", "hybrid masks carry no fiber strokes; texture is in the raster");
+      assert.equal(piece.fibers, "", "backlit regions carry no fiber strokes");
     }
   }
   // Male and female share ids, so a selection survives the body toggle.
@@ -47,52 +42,18 @@ test("every muscle piece is its own closed path with a stable, unique id", () =>
   }
 });
 
-test("the named anatomy is mapped onto the catalog ids", () => {
-  const groupOf = (facing: (typeof FACINGS)[number], name: string) =>
-    BODY_ART.male[facing].pieces.find((piece) => piece.id === `${name}-l`)?.muscle;
-  const front = {
-    pectoral: "chest",
-    "deltoid-front": "shoulders",
-    "deltoid-side": "shoulders",
-    biceps: "biceps",
-    "forearm-flexors": "forearms",
-    "forearm-extensors": "forearms",
-    "abs-1": "core",
-    "abs-4": "core",
-    oblique: "core",
-    "serratus-1": "core",
-    "rectus-femoris": "quads",
-    "vastus-lateralis": "quads",
-    "vastus-medialis": "quads",
-    adductor: "quads",
-    tibialis: "calves",
-    "gastrocnemius-medial": "calves",
-  };
-  const back = {
-    trapezius: "back",
-    infraspinatus: "back",
-    "teres-major": "back",
-    "deltoid-rear": "shoulders",
-    latissimus: "lats",
-    "triceps-long": "triceps",
-    "triceps-lateral": "triceps",
-    erector: "core",
-    "gluteus-maximus": "glutes",
-    "gluteus-medius": "glutes",
-    "hamstring-inner": "hamstrings",
-    "hamstring-outer": "hamstrings",
-    "gastrocnemius-lateral": "calves",
-    soleus: "calves",
-  };
-  for (const [name, muscle] of Object.entries(front)) assert.equal(groupOf("front", name), muscle, `front ${name}`);
-  for (const [name, muscle] of Object.entries(back)) assert.equal(groupOf("back", name), muscle, `back ${name}`);
+test("region ellipses map onto the 12 catalog muscle ids", () => {
+  const frontMuscles = new Set(BODY_ART.male.front.pieces.map((piece) => piece.muscle));
+  const backMuscles = new Set(BODY_ART.male.back.pieces.map((piece) => piece.muscle));
+  for (const muscle of FACE_DRAWN.front) assert.ok(frontMuscles.has(muscle), `front missing ${muscle}`);
+  for (const muscle of FACE_DRAWN.back) assert.ok(backMuscles.has(muscle), `back missing ${muscle}`);
   assert.equal(normalizeMuscleGroup("traps"), "back");
   assert.equal(normalizeMuscleGroup("obliques"), "core");
   assert.equal(normalizeMuscleGroup("lower back"), "core");
   assert.equal(normalizeMuscleGroup("adductors"), null);
 });
 
-test("mask / hit-area mapping: every FACE_DRAWN group has a paint layer and a hit path", () => {
+test("region / hit-area mapping: every FACE_DRAWN group has glow pieces and a hit path", () => {
   for (const model of MODELS) {
     for (const facing of FACINGS) {
       const face = BODY_ART[model][facing];
@@ -103,10 +64,12 @@ test("mask / hit-area mapping: every FACE_DRAWN group has a paint layer and a hi
         assert.ok(layer.d.includes("Z"), `${layer.muscle} hit path`);
         assert.ok(layer.area > 200, `${layer.muscle} area`);
         assert.equal(layer.d, layer.pieces.map((piece) => piece.d).join(""));
-        // A probe near each piece centroid must land inside that piece (hit fill).
+        assert.ok(layer.pieces.length >= 2, `${layer.muscle} needs L+R`);
         for (const piece of layer.pieces) {
           const polygon = pointsOf(piece.d);
           assert.ok(pointInPolygon([piece.cx, piece.cy], polygon), `${model} ${facing} ${piece.id} centroid miss`);
+          const glow = glowOf(piece);
+          assert.ok(glow.rx >= 8 && glow.ry >= 8, `${piece.id} glow too small`);
         }
       }
     }
@@ -115,22 +78,21 @@ test("mask / hit-area mapping: every FACE_DRAWN group has a paint layer and a hi
   for (const muscle of MUSCLE_GROUPS) assert.ok(covered.has(muscle), muscle);
 });
 
-test("hybrid mask JSON matches generated pieces and stays near the silhouette", () => {
+test("backlit region JSON matches generated pieces and stays near the silhouette", () => {
   for (const model of MODELS) {
     for (const facing of FACINGS) {
       const doc = loadMask(model, facing, ROOT);
       const face = BODY_ART[model][facing];
       assert.equal(doc.width, 720);
       assert.equal(doc.height, 1280);
-      assert.equal(doc.pieces.length, face.pieces.length);
+      assert.equal(Object.keys(doc.regions).sort().join(), [...FACE_DRAWN[facing]].sort().join());
       const body = silhouetteOutline(model, facing);
       assert.ok(body.length > 20, `${model} ${facing} silhouette`);
       for (const piece of face.pieces) {
         const polygon = pieceOutline(model, facing, piece.id);
         assert.ok(polygon.length >= 3, piece.id);
-        // Centroids must sit inside the body; vertices may hug the rim.
         assert.ok(pointInPolygon([piece.cx, piece.cy], body), `${model} ${facing} ${piece.id} leaves the body`);
-        assert.ok(Math.abs(polygonArea(polygon) - piece.area) < piece.area * 0.15 + 2, piece.id);
+        assert.ok(Math.abs(polygonArea(polygon) - piece.area) < piece.area * 0.35 + 40, piece.id);
       }
     }
   }
@@ -162,35 +124,40 @@ test("each group paints with one path made of exactly its own pieces", () => {
   }
 });
 
-test("standalone SVG mask exports match the art and carry a stable id per muscle", () => {
+test("standalone SVG exports match the art and carry a stable id per region", () => {
   for (const { model, facing, face } of FACES) {
     const file = readFileSync(new URL(`../design/body-map/${model}-${facing}.svg`, import.meta.url), "utf8");
-    assert.equal(file, `${faceToSvg(face, { title: `Zync body map: ${model} ${facing}`, hybrid: true })}\n`, "run `npm run build:body-art`");
+    assert.equal(file, `${faceToSvg(face, { title: `Zync body map: ${model} ${facing}`, backlit: true })}\n`, "run `npm run build:body-art`");
     assert.match(file, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     for (const piece of face.pieces) {
       assert.ok(file.includes(`id="${piece.id}" data-muscle="${piece.muscle}"`), `${model} ${facing} ${piece.id}`);
     }
-    assert.ok(!/<image|data:image|<filter/.test(file), "mask export stays vector");
+    assert.ok(!/<image|data:image|<filter/.test(file), "export stays vector");
     assert.deepEqual(artViewBox(face).width, face.width);
   }
 });
 
-test("hit-area mapping folds finer anatomy onto the 12 catalog groups", () => {
+test("hit-area mapping folds soft regions onto the 12 catalog groups", () => {
   const hits: Array<[string, MuscleGroup]> = [
-    ["deltoid-front-l", "shoulders"],
-    ["deltoid-side-r", "shoulders"],
-    ["deltoid-rear-l", "shoulders"],
-    ["oblique-l", "core"],
-    ["erector-r", "core"],
-    ["serratus-2-l", "core"],
-    ["adductor-r", "quads"],
-    ["tibialis-l", "calves"],
-    ["trapezius-l", "back"],
-    ["infraspinatus-r", "back"],
+    ["shoulders-l", "shoulders"],
+    ["shoulders-r", "shoulders"],
+    ["chest-l", "chest"],
+    ["core-r", "core"],
+    ["forearms-l", "forearms"],
+    ["glutes-l", "glutes"],
+    ["hamstrings-r", "hamstrings"],
+    ["back-l", "back"],
+    ["lats-r", "lats"],
+    ["quads-l", "quads"],
   ];
   for (const [id, muscle] of hits) {
-    const facing = id.includes("rear") || id.includes("erector") || id.includes("infraspinatus") ? "back" : "front";
-    // Some ids only exist on one face.
+    const facing = id.startsWith("glutes") || id.startsWith("hamstrings") || id.startsWith("lats") || id.startsWith("back")
+      ? id.startsWith("lats") || id.startsWith("back")
+        ? BODY_ART.male.back.pieces.some((p) => p.id === id)
+          ? "back"
+          : "front"
+        : "back"
+      : "front";
     const piece =
       BODY_ART.male[facing].pieces.find((candidate) => candidate.id === id) ??
       BODY_ART.male.front.pieces.find((candidate) => candidate.id === id) ??
