@@ -90,29 +90,52 @@ for (const shot of shots) {
   });
   await waitForMap(page);
   await page.waitForTimeout(1200);
-  // Flip to Espalda
+  /** Tap a point in the 720×1280 body viewBox, accounting for letterboxing. */
+  async function tapSvg(nx, ny) {
+    const box = await page.evaluate(() => {
+      const svg = document.querySelector('svg[viewBox="0 0 720 1280"]');
+      if (!svg) return null;
+      const r = svg.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    });
+    if (!box) return;
+    const vbA = 720 / 1280;
+    const svgA = box.w / box.h;
+    let contentW;
+    let contentH;
+    let ox;
+    let oy;
+    if (svgA > vbA) {
+      contentH = box.h;
+      contentW = box.h * vbA;
+      ox = (box.w - contentW) / 2;
+      oy = 0;
+    } else {
+      contentW = box.w;
+      contentH = box.w / vbA;
+      ox = 0;
+      oy = (box.h - contentH) / 2;
+    }
+    await page.mouse.click(box.x + ox + (nx / 720) * contentW, box.y + oy + (ny / 1280) * contentH);
+  }
+
+  // Tap left arm → flip to back → tap glute → flip front → tap right arm
+  await tapSvg(214, 436);
+  await page.waitForTimeout(900);
   const back = page.getByText("Espalda", { exact: true }).first();
   if (await back.count()) {
-    await back.click();
+    await back.click({ force: true });
     await page.waitForTimeout(900);
   }
-  // Tap glutes chip if visible
-  const glutes = page.getByText("Glúteos", { exact: true }).first();
-  if (await glutes.count()) {
-    await glutes.click();
-    await page.waitForTimeout(1200);
-  }
-  // Flip to Frente and tap Brazos chip
+  await tapSvg(458, 674);
+  await page.waitForTimeout(1100);
   const front = page.getByText("Frente", { exact: true }).first();
   if (await front.count()) {
-    await front.click();
+    await front.click({ force: true });
     await page.waitForTimeout(700);
   }
-  const arms = page.getByText("Brazos", { exact: true }).first();
-  if (await arms.count()) {
-    await arms.click();
-    await page.waitForTimeout(1400);
-  }
+  await tapSvg(506, 436);
+  await page.waitForTimeout(1400);
   const video = page.video();
   await context.close();
   if (video) {

@@ -9,7 +9,10 @@ import maleFrontBody from "../../../../assets/body-map/backlit/male-front-body.p
 
 import type { BodyModel } from "@/components/avatar/art/index";
 
-type FaceLayers = { body: number; backlight: number };
+/** Native Metro asset id, or web packed `{ uri, width, height }`. */
+type RasterAsset = number | { uri: string; width?: number; height?: number };
+
+type FaceLayers = { body: RasterAsset; backlight: RasterAsset };
 
 /** Pre-rendered charcoal body + soft orange backlight (720×1280). */
 export const BODY_LAYERS: Record<BodyModel, Record<"front" | "back", FaceLayers>> = {

@@ -1,17 +1,26 @@
 import { memo, type RefObject, useEffect, useId, useMemo, useRef } from "react";
-import { Image, Platform, StyleSheet, View } from "react-native";
+import { Image as RNImage, Platform, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
   type SharedValue,
   useAnimatedProps,
-  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { ClipPath, Defs, Ellipse, G, Path } from "react-native-svg";
+import Svg, {
+  ClipPath,
+  Defs,
+  Ellipse,
+  G,
+  Image as SvgImage,
+  Mask,
+  Path,
+  RadialGradient,
+  Stop,
+} from "react-native-svg";
 
 import {
   artViewBox,
@@ -40,6 +49,8 @@ const BREATHE_MS = 4200;
 const DIMMED = 0.72;
 /** Hit pad beyond the glow ellipse, in image units. */
 const HIT_PAD = 1.55;
+/** Soft glow extent beyond the region ellipse. */
+const GLOW_PAD = 1.55;
 
 type AnatomyAvatarProps = {
   states?: Partial<MuscleStateMap>;
@@ -56,9 +67,9 @@ type AnatomyAvatarProps = {
 };
 
 /**
- * Backlit silhouette body map: matte charcoal figure over a soft warm
- * backlight, with translucent region glows clipped to the body. Recovered
- * regions stay dark; fatigued / recovering wash orange / amber from inside.
+ * Backlit silhouette body map: charcoal body + soft backlight as SVG images
+ * sharing one viewBox with clipped RadialGradient region glows. One coordinate
+ * frame keeps the figure centered and the washes on the right body parts.
  */
 export function AnatomyAvatar({
   states = {},
@@ -79,6 +90,8 @@ export function AnatomyAvatar({
   const box = artViewBox(face);
   const viewBox = `${box.x} ${box.y} ${box.width} ${box.height}`;
   const layersRaster = bodyLayers(model, facing);
+  const backlightUri = assetUri(layersRaster.backlight);
+  const bodyUri = assetUri(layersRaster.body);
   const pinned = useMemo(() => new Set(targeted), [targeted]);
   const selectedSet = useMemo(() => new Set(selected ?? []), [selected]);
   const selectRef = useRef(onSelectMuscle);
@@ -109,11 +122,11 @@ export function AnatomyAvatar({
     dim.value = reduceMotion ? next : withTiming(next, { duration: SELECT_MS });
   }, [dim, selectedSet.size, reduceMotion]);
 
-  const breathe = useSharedValue(0);
+  const breathe = useSharedValue(reduceMotion || compact ? 1 : 0.94);
   useEffect(() => {
     if (!active || reduceMotion || compact) {
       cancelAnimation(breathe);
-      breathe.value = 0;
+      breathe.value = 1;
       return;
     }
     breathe.value = withRepeat(
@@ -124,8 +137,8 @@ export function AnatomyAvatar({
     return () => cancelAnimation(breathe);
   }, [active, breathe, compact, reduceMotion]);
 
-  const backlightStyle = useAnimatedStyle(() => ({
-    opacity: reduceMotion || compact ? 1 : 0.92 + 0.08 * breathe.value,
+  const backlightProps = useAnimatedProps(() => ({
+    opacity: reduceMotion || compact ? 1 : 0.9 + 0.1 * breathe.value,
   }));
 
   return (
@@ -135,31 +148,106 @@ export function AnatomyAvatar({
       style={compact ? styles.compact : styles.stage}
     >
       <View style={[styles.art, { aspectRatio: box.width / box.height }]}>
-        <Animated.View style={[StyleSheet.absoluteFill, backlightStyle]} pointerEvents="none">
-          <Image
-            source={layersRaster.backlight}
-            style={StyleSheet.absoluteFill}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        </Animated.View>
-        <Image
-          source={layersRaster.body}
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox={viewBox}
+          preserveAspectRatio="xMidYMid meet"
           style={StyleSheet.absoluteFill}
-          resizeMode="contain"
-          accessibilityIgnoresInvertColors
-        />
-        <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={StyleSheet.absoluteFill}>
+        >
           <Defs>
             <ClipPath id={`${gid}clip`}>
               <Path d={face.silhouette} />
             </ClipPath>
+            {/* PNG alpha mask tracks the charcoal body exactly (path clip is a fallback). */}
+            {bodyUri ? (
+              <Mask
+                id={`${gid}mask`}
+                x={box.x}
+                y={box.y}
+                width={box.width}
+                height={box.height}
+                maskUnits="userSpaceOnUse"
+                // Web expects CSS mask-type; native uses maskType.
+                {...(Platform.OS === "web"
+                  ? ({ style: { maskType: "alpha" } } as object)
+                  : { maskType: "alpha" })}
+              >
+                <SvgImage
+                  href={bodyUri}
+                  x={box.x}
+                  y={box.y}
+                  width={box.width}
+                  height={box.height}
+                  preserveAspectRatio="xMidYMid meet"
+                />
+              </Mask>
+            ) : null}
+            {layers.map((layer) => {
+              const paint = heatPaint(fatigueOf(states, layer.muscle), pinned.has(layer.muscle));
+              return layer.pieces.map((piece) => {
+                const glow = glowOf(piece);
+                const rx = glow.rx * GLOW_PAD;
+                const ry = glow.ry * GLOW_PAD;
+                // Web SVG radialGradient only honors `r` (not rx/ry). Scale the
+                // circle into an ellipse so falloff stays soft on every platform.
+                const r = Math.max(rx, ry, 1);
+                const id = `${gid}rg-${piece.id}`;
+                const transform = `translate(${glow.cx} ${glow.cy}) scale(${rx / r} ${ry / r}) translate(${-glow.cx} ${-glow.cy})`;
+                return (
+                  <RadialGradient
+                    key={id}
+                    id={id}
+                    cx={glow.cx}
+                    cy={glow.cy}
+                    r={r}
+                    fx={glow.cx}
+                    fy={glow.cy}
+                    gradientUnits="userSpaceOnUse"
+                    gradientTransform={transform}
+                  >
+                    <Stop offset="0%" stopColor={paint.color} stopOpacity={1} />
+                    <Stop offset="35%" stopColor={paint.color} stopOpacity={0.55} />
+                    <Stop offset="68%" stopColor={paint.color} stopOpacity={0.18} />
+                    <Stop offset="100%" stopColor={paint.color} stopOpacity={0} />
+                  </RadialGradient>
+                );
+              });
+            })}
           </Defs>
 
-          <G clipPath={`url(#${gid}clip)`}>
+          <AnimatedG animatedProps={backlightProps}>
+            {backlightUri ? (
+              <SvgImage
+                href={backlightUri}
+                x={box.x}
+                y={box.y}
+                width={box.width}
+                height={box.height}
+                preserveAspectRatio="xMidYMid meet"
+              />
+            ) : null}
+          </AnimatedG>
+
+          {bodyUri ? (
+            <SvgImage
+              href={bodyUri}
+              x={box.x}
+              y={box.y}
+              width={box.width}
+              height={box.height}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          ) : null}
+
+          <G
+            clipPath={`url(#${gid}clip)`}
+            mask={bodyUri ? `url(#${gid}mask)` : undefined}
+          >
             {layers.map((layer) => (
               <RegionGlow
                 key={layer.muscle}
+                gid={gid}
                 layer={layer}
                 fatigue={fatigueOf(states, layer.muscle)}
                 targeted={pinned.has(layer.muscle)}
@@ -178,14 +266,8 @@ export function AnatomyAvatar({
   );
 }
 
-/** Nested soft rings approximate a RadialGradient falloff without hard edges. */
-const GLOW_RINGS = [
-  { scale: 1.55, weight: 0.22 },
-  { scale: 1.15, weight: 0.38 },
-  { scale: 0.72, weight: 0.55 },
-] as const;
-
 type RegionGlowProps = {
+  gid: string;
   layer: MuscleLayer;
   fatigue: number;
   targeted: boolean;
@@ -195,8 +277,9 @@ type RegionGlowProps = {
   reduceMotion: boolean;
 };
 
-/** Soft radial wash for one catalog muscle (both sides). */
+/** Soft radial wash for one catalog muscle (both sides), clipped by the parent. */
 const RegionGlow = memo(function RegionGlow({
+  gid,
   layer,
   fatigue,
   targeted,
@@ -235,17 +318,16 @@ const RegionGlow = memo(function RegionGlow({
     <AnimatedG animatedProps={groupProps}>
       {layer.pieces.map((piece) => {
         const glow = glowOf(piece);
-        return GLOW_RINGS.map((ring, index) => (
+        return (
           <Ellipse
-            key={`${piece.id}-${index}`}
+            key={piece.id}
             cx={glow.cx}
             cy={glow.cy}
-            rx={glow.rx * ring.scale}
-            ry={glow.ry * ring.scale}
-            fill={paint.color}
-            fillOpacity={ring.weight}
+            rx={glow.rx * GLOW_PAD}
+            ry={glow.ry * GLOW_PAD}
+            fill={`url(#${gid}rg-${piece.id})`}
           />
-        ));
+        );
       })}
     </AnimatedG>
   );
@@ -309,6 +391,30 @@ function pressProps(handler: () => void): { onPress?: () => void } {
   return { onPress: handler };
 }
 
+type RasterSource = number | string | { uri?: string; default?: string | { uri?: string } };
+
+/**
+ * Metro asset id (native), packed `{ uri }` (web), or URL string → href for
+ * react-native-svg Image. RN web has no Image.resolveAssetSource.
+ */
+function assetUri(source: RasterSource | null | undefined): string | null {
+  if (source == null) return null;
+  if (typeof source === "string") return source;
+  if (typeof source === "object") {
+    if (typeof source.uri === "string" && source.uri.length > 0) return source.uri;
+    const nested = source.default;
+    if (typeof nested === "string") return nested;
+    if (nested && typeof nested === "object" && typeof nested.uri === "string") return nested.uri;
+    return null;
+  }
+  const resolve = RNImage.resolveAssetSource;
+  if (typeof resolve === "function") {
+    const resolved = resolve(source);
+    return resolved?.uri ?? null;
+  }
+  return null;
+}
+
 const styles = StyleSheet.create({
   stage: {
     flex: 1,
@@ -324,5 +430,7 @@ const styles = StyleSheet.create({
   art: {
     height: "100%",
     maxWidth: "100%",
+    width: "100%",
+    alignSelf: "center",
   },
 });

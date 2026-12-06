@@ -33,6 +33,7 @@ function sampleStates(): Partial<MuscleStateMap> {
   for (const muscle of MUSCLE_GROUPS) out[muscle] = row(muscle, 12);
   out.biceps = row("biceps", 88);
   out.triceps = row("triceps", 88);
+  out.forearms = row("forearms", 82);
   out.glutes = row("glutes", 90);
   out.back = row("back", 45);
   return out;
