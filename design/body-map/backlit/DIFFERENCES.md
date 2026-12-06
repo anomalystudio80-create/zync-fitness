@@ -12,8 +12,12 @@
 - Four views with toggles; glass callout + Fatigado / Recuperando / Listo legend
 - Selection brightens both sides and pulses (reduce-motion disables pulse / backlight breathing / stage motes)
 
+## Female polish
+- Female front/back charcoal + backlight rebuilt from `inputs/base-v3` (aligned to the 720×1280 frame) for a slimmer hourglass, thinner limbs, male-matched AA, and a thinner rim/halo. Male PNGs and regions were not changed.
+- Female-back glutes re-centered (~cy 608) so the wash sits on the cheeks; other back bands rebuilt on the new mask.
+
 ## Remaining differences
-- Body proportions come from the existing base figures; the reference’s 3D silhouette is slightly smoother at the limbs
+- Body proportions come from the base-v3 figures; the painted refs are slightly smoother at the limbs
 - Region glows are elliptical radial washes, a bit less airbrushed than the painted ref
 - Arms selection lights biceps + triceps (plus fatigued forearms in sample data); the arms ref paints mainly the forearms
 - Callout leader stays steel blue for UI chrome; heat stays warm orange/amber
