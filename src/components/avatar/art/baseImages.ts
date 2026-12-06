@@ -1,11 +1,11 @@
-import femaleBackBacklight from "@/assets/body-map/backlit/female-back-backlight.png";
-import femaleBackBody from "@/assets/body-map/backlit/female-back-body.png";
-import femaleFrontBacklight from "@/assets/body-map/backlit/female-front-backlight.png";
-import femaleFrontBody from "@/assets/body-map/backlit/female-front-body.png";
-import maleBackBacklight from "@/assets/body-map/backlit/male-back-backlight.png";
-import maleBackBody from "@/assets/body-map/backlit/male-back-body.png";
-import maleFrontBacklight from "@/assets/body-map/backlit/male-front-backlight.png";
-import maleFrontBody from "@/assets/body-map/backlit/male-front-body.png";
+import femaleBackBacklight from "../../../../assets/body-map/backlit/female-back-backlight.png";
+import femaleBackBody from "../../../../assets/body-map/backlit/female-back-body.png";
+import femaleFrontBacklight from "../../../../assets/body-map/backlit/female-front-backlight.png";
+import femaleFrontBody from "../../../../assets/body-map/backlit/female-front-body.png";
+import maleBackBacklight from "../../../../assets/body-map/backlit/male-back-backlight.png";
+import maleBackBody from "../../../../assets/body-map/backlit/male-back-body.png";
+import maleFrontBacklight from "../../../../assets/body-map/backlit/male-front-backlight.png";
+import maleFrontBody from "../../../../assets/body-map/backlit/male-front-body.png";
 
 import type { BodyModel } from "@/components/avatar/art/index";
 

@@ -61,6 +61,10 @@ type AvatarStageProps = {
    * card, so the screen can scroll the panel into view without hiding the body.
    */
   onRevealDetail?: (layout: { stageTop: number; detailBottom: number }) => void;
+  /** Preview / screenshot helpers — pin facing, selection and body model. */
+  initialFacing?: AnatomyFacing;
+  initialSelection?: MuscleGroup[] | null;
+  forceModel?: BodyModelChoice;
 };
 
 const FLIP_MS = 520;
@@ -77,13 +81,16 @@ export function AvatarStage({
   onMarkRecovered,
   onTargetToday,
   onRevealDetail,
+  initialFacing = "front",
+  initialSelection = null,
+  forceModel,
 }: AvatarStageProps) {
   const { bio } = useUserProfile();
-  const model = resolveBodyModel(useBodyModelChoice(), bio?.biologicalSex);
+  const model = forceModel ?? resolveBodyModel(useBodyModelChoice(), bio?.biologicalSex);
   const { height: windowHeight } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const [facing, setFacing] = useState<AnatomyFacing>("front");
-  const [selection, setSelection] = useState<MuscleGroup[] | null>(null);
+  const [facing, setFacing] = useState<AnatomyFacing>(initialFacing);
+  const [selection, setSelection] = useState<MuscleGroup[] | null>(initialSelection);
   // The back face mounts on the first turn, then stays for instant flips.
   const [backMounted, setBackMounted] = useState(false);
   if (facing === "back" && !backMounted) setBackMounted(true);
