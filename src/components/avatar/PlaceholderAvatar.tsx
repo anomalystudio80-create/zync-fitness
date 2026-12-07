@@ -5,7 +5,7 @@ import type { BiologicalSex } from "@/types/database";
 import type { MuscleStateMap } from "@/services/database";
 
 /**
- * Compact / fallback entry. The interactive body map is the SVG AnatomyAvatar.
+ * Compact / fallback entry. The interactive body map is the minimal Skia AnatomyAvatar.
  */
 export function PlaceholderAvatar({
   states = {},

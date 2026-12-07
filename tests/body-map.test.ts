@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { calloutAnchor, faceArt, muscleLayers } from "../src/components/avatar/art/index.ts";
+import {
+  MINIMAL_BOX,
+  minimalBodySpan,
+  minimalCalloutAnchor,
+} from "../src/components/avatar/minimal/callout.ts";
+import { visibleMuscles, viewId } from "../src/components/avatar/minimal/assets.ts";
 import i18n from "../src/i18n/index.ts";
 import {
   bodyHeightFor,
@@ -347,19 +352,19 @@ test("body map copy is translated in both languages", async () => {
     for (const key of ["today", "yesterday", "noneLogged", "readyNow", "readyLight", "readyIn", "lastTrained", "soreShort", "recoveredShort", "targetShort", "inPlan"]) {
       assert.doesNotMatch(i18n.t(`muscleSheet.${key}`), /muscleSheet\./, key);
     }
-    for (const key of ["legendFatigued", "legendRecovering", "legendReady", "legendTarget", "legendA11y", "flip", "pickMuscle", "male", "female", "front", "back", "bodyType", "calloutReady", "calloutLight"]) {
+    for (const key of ["legendFatigued", "legendLoaded", "legendRecovering", "legendReady", "legendTarget", "legendA11y", "flip", "pickMuscle", "male", "female", "front", "back", "bodyType", "calloutReady", "calloutLight"]) {
       assert.doesNotMatch(i18n.t(`avatar.${key}`), /avatar\./, key);
     }
   };
   check();
-  assert.equal(i18n.t("avatar.summaryCooked", { count: 1 }), "1 fatigado");
+  assert.equal(i18n.t("avatar.summaryCooked", { count: 1 }), "1 cocido");
   assert.deepEqual(
     ["male", "female", "front", "back"].map((key) => i18n.t(`avatar.${key}`)),
     ["Hombre", "Mujer", "Frente", "Espalda"],
   );
   assert.deepEqual(
-    ["legendFatigued", "legendRecovering", "legendReady"].map((key) => i18n.t(`avatar.${key}`)),
-    ["Fatigado", "Recuperando", "Listo"],
+    ["legendFatigued", "legendLoaded", "legendRecovering", "legendReady"].map((key) => i18n.t(`avatar.${key}`)),
+    ["Cocido", "Cargado", "Recuperando", "Listo"],
   );
   assert.equal(i18n.t("avatar.summaryReady", { count: 7 }), "7 listos");
   assert.equal(muscleA11yLabel(["chest"], statesOf([["chest", 95]])), "Pecho, 5 % recuperado");
@@ -388,7 +393,7 @@ test("body height fits iPhone SE through Pro Max", () => {
 test("FACE_DRAWN lists exactly the groups each side of the art draws", () => {
   for (const model of ["male", "female"] as const) {
     for (const facing of ["front", "back"] as const) {
-      const drawn = muscleLayers(faceArt(model, facing)).map((layer) => layer.muscle).sort();
+      const drawn = visibleMuscles(viewId(model, facing)).sort();
       assert.deepEqual(drawn, [...FACE_DRAWN[facing]].sort(), `${model} ${facing}`);
     }
   }
@@ -415,25 +420,25 @@ test("the callout card never covers the figure and its leader starts on the musc
   for (const size of sizes) {
     for (const model of ["male", "female"] as const) {
       for (const facing of ["front", "back"] as const) {
-        const face = faceArt(model, facing);
-        const box = { x: -22, y: -12, width: 444, height: 922 };
+        const box = MINIMAL_BOX;
         const scale = size.stageHeight / box.height;
         const artLeft = (size.stageWidth - box.width * scale) / 2;
+        const span = minimalBodySpan(model, facing);
         for (const muscle of FACE_DRAWN[facing]) {
-          const anchor = calloutAnchor(face, [muscle]);
+          const anchor = minimalCalloutAnchor(model, facing, [muscle]);
           assert.ok(anchor, `${model} ${facing} ${muscle}`);
           const layout = calloutLayout({
             stageWidth: size.stageWidth,
             stageHeight: size.stageHeight,
             box,
-            bodyLeft: face.bounds[0],
-            bodyRight: face.bounds[2],
+            bodyLeft: span.left,
+            bodyRight: span.right,
             anchor,
           });
           assert.ok(layout, size.name);
           const label = `${size.name} ${model} ${facing} ${muscle}`;
-          const bodyRight = artLeft + (face.bounds[2] - box.x) * scale - layout.shift;
-          const bodyLeft = artLeft + (face.bounds[0] - box.x) * scale - layout.shift;
+          const bodyRight = artLeft + (span.right - box.x) * scale - layout.shift;
+          const bodyLeft = artLeft + (span.left - box.x) * scale - layout.shift;
           assert.ok(bodyRight <= layout.cardLeft - 4, `${label}: card covers the body`);
           assert.ok(bodyLeft >= 0, `${label}: body pushed off the stage`);
           assert.ok(layout.cardLeft + CALLOUT.width <= size.stageWidth, `${label}: card off the stage`);
@@ -448,10 +453,10 @@ test("the callout card never covers the figure and its leader starts on the musc
 });
 
 test("a callout only appears on a side that draws the muscle", () => {
-  assert.equal(calloutAnchor(faceArt("male", "front"), ["glutes"]), null);
-  assert.equal(calloutAnchor(faceArt("male", "back"), ["chest"]), null);
-  const arms = calloutAnchor(faceArt("male", "back"), ["biceps", "triceps"]);
-  assert.ok(arms && arms.x > 200, "points at the arm on the viewer's right");
+  assert.equal(minimalCalloutAnchor("male", "front", ["glutes"]), null);
+  assert.equal(minimalCalloutAnchor("male", "back", ["chest"]), null);
+  const arms = minimalCalloutAnchor("male", "back", ["biceps", "triceps"]);
+  assert.ok(arms && arms.x > MINIMAL_BOX.width * 0.45, "points at the arm on the viewer's right");
 });
 
 test("the body-type choice is saved on the device under a stable key", async () => {

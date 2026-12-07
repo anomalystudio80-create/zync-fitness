@@ -21,9 +21,10 @@ export const FACE_MUSCLES: Record<BodyFacing, readonly MuscleGroup[]> = {
  * the upper traps and the edge of the lats show from the front, the lower back
  * and obliques from behind.
  */
+/** Visible zones from the minimal v2 pack (manifest.views[*].zones[*].visible). */
 export const FACE_DRAWN: Record<BodyFacing, readonly MuscleGroup[]> = {
-  front: ["chest", "back", "lats", "shoulders", "biceps", "triceps", "forearms", "core", "quads", "calves"],
-  back: ["back", "lats", "shoulders", "triceps", "forearms", "core", "glutes", "hamstrings", "calves"],
+  front: ["chest", "lats", "shoulders", "biceps", "triceps", "forearms", "core", "quads", "calves"],
+  back: ["back", "lats", "shoulders", "biceps", "triceps", "forearms", "glutes", "hamstrings", "calves"],
 };
 
 /** On-body callout card, in points. */

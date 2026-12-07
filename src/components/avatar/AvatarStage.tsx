@@ -10,12 +10,17 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Defs, Ellipse, Line, Path, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, Line, RadialGradient, Stop } from "react-native-svg";
 
 import { AnatomyAvatar } from "@/components/avatar/AnatomyAvatar";
 import { MuscleSheet } from "@/components/avatar/MuscleSheet";
 import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
-import { artViewBox, calloutAnchor, faceArt } from "@/components/avatar/art";
+import {
+  MINIMAL_BOX,
+  minimalBodySpan,
+  minimalCalloutAnchor,
+} from "@/components/avatar/minimal/callout";
+import { LEGEND_SWATCHES } from "@/components/avatar/minimal/stateColor";
 import { Text } from "@/components/ui/ScaledText";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
@@ -37,7 +42,7 @@ import {
 } from "@/lib/bodyMap";
 import { TYPE } from "@/lib/fonts";
 import { haptics } from "@/lib/haptics";
-import { BODY_GLASS, heatLegend, heatOutline, heatSwatch } from "@/lib/heat";
+import { BODY_GLASS, heatOutline, heatSwatch } from "@/lib/heat";
 import { type MuscleGroup } from "@/lib/muscles";
 import { UI, ZYNC } from "@/lib/theme";
 import { saveBodyModelChoice, useBodyModelChoice } from "@/services/bodyModelStore";
@@ -69,7 +74,6 @@ type AvatarStageProps = {
 
 const FLIP_MS = 520;
 const SHIFT_MS = 280;
-const LEGEND = heatLegend();
 
 export function AvatarStage({
   states,
@@ -112,15 +116,15 @@ export function AvatarStage({
 
   const callout = useMemo(() => {
     if (!selection) return null;
-    const face = faceArt(model, facing);
-    const anchor = calloutAnchor(face, selection);
+    const anchor = minimalCalloutAnchor(model, facing, selection);
     if (!anchor) return null;
+    const span = minimalBodySpan(model, facing);
     return calloutLayout({
       stageWidth,
       stageHeight: bodyHeight,
-      box: artViewBox(face),
-      bodyLeft: face.bounds[0],
-      bodyRight: face.bounds[2],
+      box: MINIMAL_BOX,
+      bodyLeft: span.left,
+      bodyRight: span.right,
       anchor,
     });
   }, [bodyHeight, facing, model, selection, stageWidth]);
@@ -306,7 +310,7 @@ export function AvatarStage({
                 <MaterialCommunityIcons
                   name={warm ? "fire" : "check-circle-outline"}
                   size={14}
-                  color={warm ? ZYNC.orange : BODY_GLASS.cyan}
+                  color={warm ? ZYNC.orange : LEGEND_SWATCHES.targeted}
                 />
                 <Text style={styles.caption}>{caption}</Text>
               </View>
@@ -348,72 +352,29 @@ export function AvatarStage({
   );
 }
 
-/** Faint grid, a cool glow behind the figure and a few drifting motes. */
+/** Soft vignette so the pre-rendered figure sits on deep obsidian. */
 const Backdrop = memo(function Backdrop({ width, height }: { width: number; height: number }) {
-  const reduceMotion = useReducedMotion();
-  const grid = useMemo(() => {
-    const step = 26;
-    let d = "";
-    for (let x = (width / 2) % step; x < width; x += step) d += `M${x.toFixed(1)} 0V${height}`;
-    for (let y = step; y < height; y += step) d += `M0 ${y}H${width}`;
-    return d;
-  }, [height, width]);
-  const motes = useMemo(() => particles(width, height), [height, width]);
-
-  const twinkle = useSharedValue(0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    twinkle.value = withRepeat(withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin) }), -1, true);
-  }, [reduceMotion, twinkle]);
-  const evenStyle = useAnimatedStyle(() => ({ opacity: 0.45 + 0.55 * twinkle.value }));
-  const oddStyle = useAnimatedStyle(() => ({ opacity: 1 - 0.55 * twinkle.value }));
-
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width={width} height={height}>
         <Defs>
-          <RadialGradient id="zyncStageGlow" cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor={BODY_GLASS.glow} stopOpacity={0.1} />
-            <Stop offset="0.55" stopColor={BODY_GLASS.glow} stopOpacity={0.03} />
+          <RadialGradient id="zyncMinimalVignette" cx="50%" cy="48%" rx="48%" ry="55%">
+            <Stop offset="0" stopColor="#1A1C24" stopOpacity={0.55} />
+            <Stop offset="0.65" stopColor={ZYNC.obsidian} stopOpacity={0.2} />
             <Stop offset="1" stopColor={ZYNC.obsidian} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <Path d={grid} stroke={BODY_GLASS.rim} strokeOpacity={0.045} strokeWidth={1} fill="none" />
-        <Ellipse cx={width / 2} cy={height * 0.46} rx={width * 0.46} ry={height * 0.52} fill="url(#zyncStageGlow)" />
+        <Ellipse
+          cx={width / 2}
+          cy={height * 0.48}
+          rx={width * 0.42}
+          ry={height * 0.5}
+          fill="url(#zyncMinimalVignette)"
+        />
       </Svg>
-      {[evenStyle, oddStyle].map((style, group) => (
-        <Animated.View key={group} style={[StyleSheet.absoluteFill, style]}>
-          <Svg width={width} height={height}>
-            {motes
-              .filter((_, index) => index % 2 === group)
-              .map((mote, index) => (
-                <Circle key={index} cx={mote.x} cy={mote.y} r={mote.r} fill={BODY_GLASS.rim} fillOpacity={mote.opacity} />
-              ))}
-          </Svg>
-        </Animated.View>
-      ))}
     </View>
   );
 });
-
-/** Fixed pseudo-random motes, denser near the figure. Same layout every render. */
-function particles(width: number, height: number): { x: number; y: number; r: number; opacity: number }[] {
-  let seed = 41;
-  const next = () => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    return seed / 0x7fffffff;
-  };
-  return Array.from({ length: 34 }, () => {
-    const side = next() < 0.5 ? -1 : 1;
-    const spread = 0.14 + 0.3 * Math.pow(next(), 1.4);
-    return {
-      x: width / 2 + side * spread * width,
-      y: (0.06 + 0.86 * next()) * height,
-      r: 0.5 + next() * 0.9,
-      opacity: 0.18 + next() * 0.42,
-    };
-  });
-}
 
 /** Glass card on the right with a thin cyan leader to the muscle. */
 function Callout({
@@ -444,13 +405,13 @@ function Callout({
           y1={layout.dotY}
           x2={layout.cardLeft}
           y2={cardY}
-          stroke={BODY_GLASS.cyan}
+          stroke={LEGEND_SWATCHES.targeted}
           strokeWidth={1}
           strokeOpacity={0.9}
         />
-        <Circle cx={layout.dotX} cy={layout.dotY} r={5.5} fill={BODY_GLASS.cyan} fillOpacity={0.22} />
-        <Circle cx={layout.dotX} cy={layout.dotY} r={2.4} fill={BODY_GLASS.cyan} />
-        <Circle cx={layout.cardLeft} cy={cardY} r={1.6} fill={BODY_GLASS.cyan} />
+        <Circle cx={layout.dotX} cy={layout.dotY} r={5.5} fill={LEGEND_SWATCHES.targeted} fillOpacity={0.22} />
+        <Circle cx={layout.dotX} cy={layout.dotY} r={2.4} fill={LEGEND_SWATCHES.targeted} />
+        <Circle cx={layout.cardLeft} cy={cardY} r={1.6} fill={LEGEND_SWATCHES.targeted} />
       </Svg>
       <View style={[styles.callout, { left: layout.cardLeft, top: layout.cardTop }]}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.calloutName}>
@@ -522,9 +483,34 @@ function PillToggle<T extends string>({
 
 function Legend({ summary, showTarget }: { summary: BodyMapSummary; showTarget: boolean }) {
   const rows = [
-    { ...LEGEND[0], label: t("avatar.legendFatigued"), count: summary.cooked, a11y: t("avatar.summaryCooked", { count: summary.cooked }) },
-    { ...LEGEND[1], label: t("avatar.legendRecovering"), count: summary.recovering, a11y: t("avatar.summaryRecovering", { count: summary.recovering }) },
-    { ...LEGEND[2], label: t("avatar.legendReady"), count: summary.ready, a11y: t("avatar.summaryReady", { count: summary.ready }) },
+    {
+      key: "cooked",
+      label: t("avatar.legendFatigued"),
+      fill: LEGEND_SWATCHES.cooked,
+      count: summary.cooked,
+      a11y: t("avatar.summaryCooked", { count: summary.cooked }),
+    },
+    {
+      key: "loaded",
+      label: t("avatar.legendLoaded"),
+      fill: LEGEND_SWATCHES.loaded,
+      count: null as number | null,
+      a11y: t("avatar.legendLoaded"),
+    },
+    {
+      key: "recovering",
+      label: t("avatar.legendRecovering"),
+      fill: LEGEND_SWATCHES.recovering,
+      count: summary.recovering,
+      a11y: t("avatar.summaryRecovering", { count: summary.recovering }),
+    },
+    {
+      key: "ready",
+      label: t("avatar.legendReady"),
+      fill: LEGEND_SWATCHES.ready,
+      count: summary.ready,
+      a11y: t("avatar.summaryReady", { count: summary.ready }),
+    },
   ];
   return (
     <View
@@ -534,49 +520,49 @@ function Legend({ summary, showTarget }: { summary: BodyMapSummary; showTarget: 
     >
       <View style={styles.legendRow}>
         {rows.map((row) => (
-          <View key={row.label} style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: row.fill, borderColor: row.outline }]} />
+          <View key={row.key} style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: row.fill, borderColor: row.fill }]} />
             <Text style={styles.legendLabel}>{row.label}</Text>
-            <Text style={styles.legendCount}>{row.count}</Text>
+            {row.count !== null ? <Text style={styles.legendCount}>{row.count}</Text> : null}
           </View>
         ))}
+        {showTarget ? (
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, styles.legendPlan]} />
+            <Text style={styles.legendLabel}>{t("avatar.legendTarget")}</Text>
+          </View>
+        ) : null}
       </View>
-      {showTarget ? (
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, styles.legendPlan]} />
-          <Text style={styles.legendLabel}>{t("avatar.legendTarget")}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }
 
-const CYAN_FILL = "rgba(63,217,245,0.2)";
-const CYAN_LINE = "rgba(63,217,245,0.85)";
+const STEEL_FILL = "rgba(106,138,168,0.22)";
+const STEEL_LINE = "rgba(106,138,168,0.75)";
 
 const styles = StyleSheet.create({
   card: {
     overflow: "hidden",
     width: "100%",
-    borderRadius: 24,
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: ZYNC.line,
-    backgroundColor: ZYNC.obsidian,
-    paddingTop: 14,
-    paddingBottom: 14,
+    borderColor: "rgba(44,46,58,0.9)",
+    backgroundColor: "#12131A",
+    paddingTop: 18,
+    paddingBottom: 20,
   },
   header: {
     flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 12,
+    gap: 10,
+    paddingHorizontal: 16,
   },
   toggle: {
     flex: 1,
     flexDirection: "row",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(201,244,255,0.14)",
-    backgroundColor: "rgba(201,244,255,0.03)",
+    borderColor: "rgba(106,138,168,0.18)",
+    backgroundColor: "rgba(28,30,38,0.7)",
     padding: 4,
   },
   toggleThumb: {
@@ -586,10 +572,10 @@ const styles = StyleSheet.create({
     left: 4,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: CYAN_LINE,
-    backgroundColor: CYAN_FILL,
-    shadowColor: BODY_GLASS.cyan,
-    shadowOpacity: 0.55,
+    borderColor: STEEL_LINE,
+    backgroundColor: STEEL_FILL,
+    shadowColor: LEGEND_SWATCHES.targeted,
+    shadowOpacity: 0.35,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
   },
@@ -599,42 +585,42 @@ const styles = StyleSheet.create({
     top: 12,
     bottom: 12,
     width: 1,
-    backgroundColor: "rgba(201,244,255,0.12)",
+    backgroundColor: "rgba(106,138,168,0.14)",
   },
   toggleOption: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   toggleLabel: { ...TYPE.satoshiBold, fontSize: 13, color: UI.softInk },
   toggleLabelOn: { color: ZYNC.ink },
   stage: {
     width: "100%",
-    marginTop: 8,
+    marginTop: 14,
   },
   callout: {
     position: "absolute",
     width: CALLOUT.width,
     height: CALLOUT.height,
     justifyContent: "center",
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(63,217,245,0.6)",
-    backgroundColor: "rgba(14,22,30,0.86)",
+    borderColor: "rgba(106,138,168,0.55)",
+    backgroundColor: "rgba(18,19,26,0.92)",
     paddingHorizontal: 10,
-    shadowColor: BODY_GLASS.cyan,
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
+    shadowColor: LEGEND_SWATCHES.targeted,
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 0 },
   },
   calloutName: { ...TYPE.satoshiBold, fontSize: 12, lineHeight: 15, color: UI.softInk },
   calloutValue: { ...TYPE.clash, fontSize: 24, lineHeight: 28, letterSpacing: -0.4, color: ZYNC.ink },
-  calloutUnit: { ...TYPE.satoshiBold, fontSize: 15, color: BODY_GLASS.cyan },
+  calloutUnit: { ...TYPE.satoshiBold, fontSize: 15, color: LEGEND_SWATCHES.targeted },
   calloutReady: { ...TYPE.satoshi, fontSize: 11, lineHeight: 14, color: UI.softInk },
-  legend: { marginTop: 8, alignItems: "center", gap: 6, paddingHorizontal: 12 },
-  legendRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 14, rowGap: 4 },
+  legend: { marginTop: 14, alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  legendRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 16, rowGap: 8 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { height: 10, width: 10, borderRadius: 5, borderWidth: 1 },
-  legendPlan: { backgroundColor: BODY_GLASS.frostBright, borderColor: BODY_GLASS.cyan },
+  legendPlan: { backgroundColor: LEGEND_SWATCHES.targeted, borderColor: BODY_GLASS.frost },
   legendLabel: { ...TYPE.satoshiBold, fontSize: 12, color: UI.softInk },
   legendCount: { ...TYPE.satoshiBold, fontSize: 12, color: ZYNC.ghost },
-  footer: { marginTop: 14, paddingHorizontal: 12, gap: 8 },
+  footer: { marginTop: 16, paddingHorizontal: 16, gap: 8 },
   captionRow: { flexDirection: "row", alignItems: "flex-start", gap: 6, paddingHorizontal: 4 },
   caption: { ...TYPE.satoshi, flex: 1, fontSize: 12, lineHeight: 17, color: UI.softInk },
   kicker: {

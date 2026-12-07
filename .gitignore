@@ -53,3 +53,4 @@ web-backup-*/
 
 __pycache__/
 *.pyc
+public/canvaskit.wasm

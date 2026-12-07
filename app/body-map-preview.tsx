@@ -18,7 +18,10 @@ import { UI, ZYNC } from "@/lib/theme";
 import type { MuscleStateMap } from "@/services/database";
 import type { MuscleState } from "@/types/database";
 
-/** Arms + glutes fatigued, upper back recovering, everything else recovered. */
+/**
+ * Mixed sheet-like states: cooked glutes/quads, loaded shoulders, recovering
+ * back/core, ready elsewhere (steel targets applied via targetMuscles in stage).
+ */
 function sampleStates(): Partial<MuscleStateMap> {
   const now = new Date().toISOString();
   const row = (muscle: MuscleGroup, fatigue: number): MuscleState => ({
@@ -31,11 +34,17 @@ function sampleStates(): Partial<MuscleStateMap> {
   });
   const out: Partial<MuscleStateMap> = {};
   for (const muscle of MUSCLE_GROUPS) out[muscle] = row(muscle, 12);
-  out.biceps = row("biceps", 88);
-  out.triceps = row("triceps", 88);
-  out.forearms = row("forearms", 82);
-  out.glutes = row("glutes", 90);
-  out.back = row("back", 45);
+  out.shoulders = row("shoulders", 55);
+  out.triceps = row("triceps", 48);
+  out.biceps = row("biceps", 42);
+  out.back = row("back", 52);
+  out.lats = row("lats", 48);
+  out.core = row("core", 40);
+  out.glutes = row("glutes", 88);
+  out.quads = row("quads", 82);
+  out.hamstrings = row("hamstrings", 45);
+  out.calves = row("calves", 38);
+  out.forearms = row("forearms", 10);
   return out;
 }
 
@@ -73,11 +82,12 @@ export default function BodyMapPreviewScreen() {
   const stage = (
     <AvatarStage
       states={states}
-      caption={t("board.stillHot", { names: "brazos y glúteos" })}
+      caption={t("board.stillHot", { names: "glúteos y cuádriceps" })}
       height={420}
       forceModel={model}
       initialFacing={facing}
       initialSelection={initialSelection}
+      targetMuscles={["core", "forearms"]}
       onMarkSore={() => {}}
       onMarkRecovered={() => {}}
       onTargetToday={() => {}}
