@@ -1,4 +1,5 @@
-import { viewId, viewZones, type MinimalZone } from "@/components/avatar/minimal/assets";
+import { bodyBBox, viewId, viewZones, type MinimalZone } from "@/components/avatar/minimal/assets";
+import { CALLOUT, type CalloutLayout } from "@/lib/bodyMap";
 import type { MuscleGroup } from "@/lib/muscles";
 
 /** Logical canvas for the 9:16 minimal figure (matches @2x pixels). */
@@ -54,4 +55,44 @@ export function minimalBodySpan(
   }
   if (!(right > left)) return { left: MINIMAL_BOX.width * 0.22, right: MINIMAL_BOX.width * 0.78 };
   return { left, right };
+}
+
+/**
+ * Callout placement using the same bodyBBox framing as AnatomyAvatar
+ * (body fills ~98% of stage height).
+ */
+export function framedCalloutLayout({
+  stageWidth,
+  stageHeight,
+  model,
+  facing,
+  anchor,
+}: {
+  stageWidth: number;
+  stageHeight: number;
+  model: "male" | "female";
+  facing: "front" | "back";
+  anchor: { x: number; y: number };
+}): CalloutLayout | null {
+  if (!(stageWidth > 0) || !(stageHeight > 0)) return null;
+  const bbox = bodyBBox(viewId(model, facing));
+  const bodyH = Math.max(0.5, bbox[3] - bbox[1]);
+  const artHeight = (stageHeight * 0.98) / bodyH;
+  const artWidth = artHeight * (MINIMAL_BOX.width / MINIMAL_BOX.height);
+  const bodyMidY = ((bbox[1] + bbox[3]) / 2) * artHeight;
+  const artY = stageHeight / 2 - bodyMidY;
+  const artX = (stageWidth - artWidth) / 2;
+  const scale = artWidth / MINIMAL_BOX.width;
+  const span = minimalBodySpan(model, facing);
+  const toX = (x: number) => artX + x * scale;
+  const toY = (y: number) => artY + y * scale;
+  const cardLeft = stageWidth - CALLOUT.margin - CALLOUT.width;
+  const room = Math.max(0, toX(span.left) - 4);
+  const shift = Math.min(room, Math.max(0, toX(span.right) + CALLOUT.gap - cardLeft));
+  const dotY = toY(anchor.y);
+  const cardTop = Math.min(
+    Math.max(CALLOUT.margin, stageHeight - CALLOUT.margin - CALLOUT.height),
+    Math.max(CALLOUT.margin, dotY - CALLOUT.height / 2),
+  );
+  return { shift, dotX: toX(anchor.x) - shift, dotY, cardLeft, cardTop };
 }

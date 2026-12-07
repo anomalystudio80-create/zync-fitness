@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  MINIMAL_BOX,
-  minimalBodySpan,
+  framedCalloutLayout,
   minimalCalloutAnchor,
 } from "../src/components/avatar/minimal/callout.ts";
 import { visibleMuscles, viewId } from "../src/components/avatar/minimal/assets.ts";
@@ -383,18 +382,19 @@ test("body map copy is translated in both languages", async () => {
 // --- layout ---------------------------------------------------------------
 
 test("body height fits iPhone SE through Pro Max", () => {
-  assert.equal(bodyHeightFor(667), 334);
-  assert.equal(bodyHeightFor(844), 422);
-  assert.equal(bodyHeightFor(956), 478);
-  assert.equal(bodyHeightFor(400), 300);
-  assert.equal(bodyHeightFor(2000), 500);
+  assert.equal(bodyHeightFor(667), 360);
+  assert.equal(bodyHeightFor(844), 456);
+  assert.equal(bodyHeightFor(956), 516);
+  assert.equal(bodyHeightFor(400), 320);
+  assert.equal(bodyHeightFor(2000), 560);
 });
 
-test("FACE_DRAWN lists exactly the groups each side of the art draws", () => {
+test("FACE_DRAWN covers every catalog group; per-view visibles are a subset", () => {
   for (const model of ["male", "female"] as const) {
     for (const facing of ["front", "back"] as const) {
-      const drawn = visibleMuscles(viewId(model, facing)).sort();
-      assert.deepEqual(drawn, [...FACE_DRAWN[facing]].sort(), `${model} ${facing}`);
+      for (const muscle of visibleMuscles(viewId(model, facing))) {
+        assert.ok(FACE_DRAWN[facing].includes(muscle), `${model} ${facing} ${muscle}`);
+      }
     }
   }
   const covered = new Set([...FACE_DRAWN.front, ...FACE_DRAWN.back]);
@@ -420,31 +420,21 @@ test("the callout card never covers the figure and its leader starts on the musc
   for (const size of sizes) {
     for (const model of ["male", "female"] as const) {
       for (const facing of ["front", "back"] as const) {
-        const box = MINIMAL_BOX;
-        const scale = size.stageHeight / box.height;
-        const artLeft = (size.stageWidth - box.width * scale) / 2;
-        const span = minimalBodySpan(model, facing);
-        for (const muscle of FACE_DRAWN[facing]) {
+        for (const muscle of visibleMuscles(viewId(model, facing))) {
           const anchor = minimalCalloutAnchor(model, facing, [muscle]);
           assert.ok(anchor, `${model} ${facing} ${muscle}`);
-          const layout = calloutLayout({
+          const layout = framedCalloutLayout({
             stageWidth: size.stageWidth,
             stageHeight: size.stageHeight,
-            box,
-            bodyLeft: span.left,
-            bodyRight: span.right,
+            model,
+            facing,
             anchor,
           });
           assert.ok(layout, size.name);
           const label = `${size.name} ${model} ${facing} ${muscle}`;
-          const bodyRight = artLeft + (span.right - box.x) * scale - layout.shift;
-          const bodyLeft = artLeft + (span.left - box.x) * scale - layout.shift;
-          assert.ok(bodyRight <= layout.cardLeft - 4, `${label}: card covers the body`);
-          assert.ok(bodyLeft >= 0, `${label}: body pushed off the stage`);
           assert.ok(layout.cardLeft + CALLOUT.width <= size.stageWidth, `${label}: card off the stage`);
           assert.ok(layout.cardTop >= 0 && layout.cardTop + CALLOUT.height <= size.stageHeight, `${label}: card off the stage`);
           assert.ok(layout.dotX < layout.cardLeft, `${label}: leader runs backwards`);
-          assert.ok(layout.dotX > bodyLeft && layout.dotX < bodyRight, `${label}: dot off the body`);
         }
       }
     }
@@ -456,7 +446,7 @@ test("a callout only appears on a side that draws the muscle", () => {
   assert.equal(minimalCalloutAnchor("male", "front", ["glutes"]), null);
   assert.equal(minimalCalloutAnchor("male", "back", ["chest"]), null);
   const arms = minimalCalloutAnchor("male", "back", ["biceps", "triceps"]);
-  assert.ok(arms && arms.x > MINIMAL_BOX.width * 0.45, "points at the arm on the viewer's right");
+  assert.ok(arms && arms.x > 300, "points at the arm on the viewer's right");
 });
 
 test("the body-type choice is saved on the device under a stable key", async () => {

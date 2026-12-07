@@ -6,6 +6,7 @@ import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
 import {
   artSize,
   baseAsset,
+  bodyBBox,
   maskAsset,
   pixelScale,
   viewId,
@@ -13,14 +14,16 @@ import {
   type RasterAsset,
 } from "@/components/avatar/minimal/assets";
 import { hitTestBBox, hitTestMinimal } from "@/components/avatar/minimal/hitTest";
-import { muscleTint, TINT_STRENGTH } from "@/components/avatar/minimal/stateColor";
+import { muscleTint } from "@/components/avatar/minimal/stateColor";
 import { fatigueOf } from "@/lib/bodyMap";
+import type { BodyMapPaint } from "@/lib/heat";
 import { tapTargets, type MuscleGroup } from "@/lib/muscles";
 import type { BiologicalSex } from "@/types/database";
 import type { MuscleStateMap } from "@/services/database";
 
-export const DIMMED = 0.7;
-export const SELECT_BOOST = 0.2;
+/** v3 selection: +0.15 selected, others ~0.75. */
+export const DIMMED = 0.75;
+export const SELECT_BOOST = 0.15;
 export const PULSE_MS = 1600;
 
 export type AnatomyAvatarProps = {
@@ -34,15 +37,15 @@ export type AnatomyAvatarProps = {
   active?: boolean;
 };
 
-export type ZonePaint = {
+export type ZonePaint = BodyMapPaint & {
   muscle: MuscleGroup;
-  color: string;
-  opacity: number;
   pulse: boolean;
   hotCore: boolean;
   selected: boolean;
   source: RasterAsset;
 };
+
+export type ArtBox = { x: number; y: number; width: number; height: number };
 
 /** Shared layout + zone tint computation for native Skia and web Image stack. */
 export function useMinimalBodyMap({
@@ -65,6 +68,7 @@ export function useMinimalBodyMap({
   const selectedSet = useMemo(() => new Set(selected ?? []), [selected]);
   const targetedSet = useMemo(() => new Set(targeted), [targeted]);
   const muscles = useMemo(() => visibleMuscles(view), [view]);
+  const bbox = useMemo(() => bodyBBox(view), [view]);
 
   const zones = useMemo((): ZonePaint[] => {
     const hasSelection = selectedSet.size > 0;
@@ -73,16 +77,16 @@ export function useMinimalBodyMap({
         const tint = muscleTint(fatigueOf(states, muscle), targetedSet.has(muscle));
         if (!tint.paint) return null;
         const isSelected = selectedSet.has(muscle);
-        let opacity = Math.min(1, tint.paint.opacity * TINT_STRENGTH);
+        let opacity = tint.paint.opacity;
         if (hasSelection) {
           opacity = isSelected ? Math.min(1, opacity + SELECT_BOOST) : opacity * DIMMED;
         }
         return {
-          muscle,
-          color: tint.paint.color,
+          ...tint.paint,
           opacity,
+          muscle,
           pulse: tint.pulse && active && !reduceMotion,
-          hotCore: tint.band === "loaded" || tint.band === "cooked",
+          hotCore: tint.paint.coreAlpha > 0,
           selected: isSelected,
           source: maskAsset(view, scale, muscle),
         };
@@ -90,13 +94,20 @@ export function useMinimalBodyMap({
       .filter((zone): zone is ZonePaint => zone !== null);
   }, [active, muscles, reduceMotion, scale, selectedSet, states, targetedSet, view]);
 
-  const artBox = useMemo(() => {
+  /**
+   * Scale so the body's bbox fills ~96% of stage height (v3 framing ~94% of
+   * the image), then center the body in the card.
+   */
+  const artBox = useMemo((): ArtBox | null => {
     if (!(layout.width > 0) || !(layout.height > 0)) return null;
-    const height = layout.height;
+    const bodyH = Math.max(0.5, bbox[3] - bbox[1]);
+    const height = (layout.height * 0.98) / bodyH;
     const width = height * (size.width / size.height);
+    const bodyMidY = ((bbox[1] + bbox[3]) / 2) * height;
+    const y = layout.height / 2 - bodyMidY;
     const x = (layout.width - width) / 2;
-    return { x, y: 0, width, height };
-  }, [layout.height, layout.width, size.height, size.width]);
+    return { x, y, width, height };
+  }, [bbox, layout.height, layout.width, size.height, size.width]);
 
   const onTap = useCallback(
     (locationX: number, locationY: number) => {
@@ -123,5 +134,6 @@ export function useMinimalBodyMap({
     selectedSet,
     reduceMotion,
     active,
+    view,
   };
 }

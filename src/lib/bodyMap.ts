@@ -21,7 +21,10 @@ export const FACE_MUSCLES: Record<BodyFacing, readonly MuscleGroup[]> = {
  * the upper traps and the edge of the lats show from the front, the lower back
  * and obliques from behind.
  */
-/** Visible zones from the minimal v2 pack (manifest.views[*].zones[*].visible). */
+/**
+ * Union of visible zones across male/female for each facing (minimal v3).
+ * Prefer `visibleMuscles(viewId(...))` when sex is known — male front has no lats.
+ */
 export const FACE_DRAWN: Record<BodyFacing, readonly MuscleGroup[]> = {
   front: ["chest", "lats", "shoulders", "biceps", "triceps", "forearms", "core", "quads", "calves"],
   back: ["back", "lats", "shoulders", "biceps", "triceps", "forearms", "glutes", "hamstrings", "calves"],
@@ -87,16 +90,16 @@ export function resolveBodyModel(saved: unknown, profileSex: unknown): BodyModel
   return parseBodyModel(saved) ?? parseBodyModel(profileSex) ?? "male";
 }
 
-const MIN_BODY = 300;
-const MAX_BODY = 500;
+const MIN_BODY = 320;
+const MAX_BODY = 560;
 
 /**
- * Body-map height for a window: about half the screen, clamped, so the whole
- * figure (feet included) fits from iPhone SE (667 pt) to Pro Max (956 pt).
+ * Body-map height for a window: a bit over half the screen, clamped, so the
+ * v3 figure (taller framing) still fits from iPhone SE to Pro Max.
  */
 export function bodyHeightFor(windowHeight: number): number {
   const height = Number.isFinite(windowHeight) ? windowHeight : 0;
-  return Math.round(Math.min(MAX_BODY, Math.max(MIN_BODY, height * 0.5)));
+  return Math.round(Math.min(MAX_BODY, Math.max(MIN_BODY, height * 0.54)));
 }
 
 /**

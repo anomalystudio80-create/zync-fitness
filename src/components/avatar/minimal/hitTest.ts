@@ -7,14 +7,15 @@ import type { MuscleGroup } from "@/lib/muscles";
 const decoded = new Map<MinimalViewId, Uint8Array>();
 
 function decodeHitMap(blob: HitMapBlob): Uint8Array {
-  // Prefer Node Buffer in tests; atob in Hermes / browsers.
-  const NodeBuffer = (globalThis as { Buffer?: { from(data: string, enc: string): Uint8Array } }).Buffer;
-  if (NodeBuffer) {
-    return Uint8Array.from(NodeBuffer.from(blob.data, "base64"));
+  const out = new Uint8Array(blob.width * blob.height);
+  let i = 0;
+  const data = blob.data;
+  for (let p = 0; p < data.length; p += 2) {
+    const count = data[p] ?? 0;
+    const value = data[p + 1] ?? 0;
+    out.fill(value, i, i + count);
+    i += count;
   }
-  const bin = atob(blob.data);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
   return out;
 }
 
@@ -27,8 +28,8 @@ export function hitMapBytes(view: MinimalViewId): Uint8Array {
 }
 
 /**
- * Hit-test a point in the displayed image rect (normalized 0–1 or pixel coords
- * of the hit map). Pixel value = index into manifest.ids + 1; 0 = miss.
+ * Hit-test a point in the displayed image rect (normalized 0–1).
+ * Pixel value = index into manifest.ids + 1; 0 = miss.
  */
 export function hitTestMinimal(
   view: MinimalViewId,

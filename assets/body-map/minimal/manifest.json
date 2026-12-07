@@ -1,8 +1,8 @@
 {
- "version": 2,
+ "version": 3,
  "generated": "2026-12-07",
- "source": "Blender 4.2 Cycles, MakeHuman CC0 base mesh (athletic profile)",
- "license": "CC0 1.0 (MakeHuman assets and renders; no attribution required)",
+ "source": "Blender 4.2 Cycles; MakeHuman 1.x CC0 base mesh + CC0 targets (realistic athletic profile), procedural sculpt relief written for this pack",
+ "license": "CC0 1.0 (MakeHuman assets; renders and sculpt are original work, no attribution required)",
  "background": "#12131A",
  "aspect": "9:16",
  "sizes": {
@@ -15,6 +15,7 @@
    "height": 1280
   }
  },
+ "framing": "orthographic, full body head-to-toe, body height = 1/1.06 of frame height",
  "ids": [
   "chest",
   "back",
@@ -111,24 +112,24 @@
    "zones": {
     "chest": {
      "visible": true,
-     "coverage": 0.0349,
+     "coverage": 0.0376,
      "centroid": [
       0.4995,
-      0.307
+      0.2888
      ],
      "centroidImageLeft": [
-      0.4231,
-      0.307
+      0.4244,
+      0.2888
      ],
      "centroidImageRight": [
-      0.576,
-      0.307
+      0.5747,
+      0.2888
      ],
      "bbox": [
-      0.3241,
-      0.2495,
-      0.675,
-      0.3719
+      0.3306,
+      0.2266,
+      0.6685,
+      0.3594
      ]
     },
     "back": {
@@ -140,135 +141,121 @@
      "bbox": null
     },
     "lats": {
-     "visible": true,
-     "coverage": 0.0003,
-     "centroid": [
-      0.4982,
-      0.3677
-     ],
-     "centroidImageLeft": [
-      0.382,
-      0.3683
-     ],
-     "centroidImageRight": [
-      0.6172,
-      0.3671
-     ],
-     "bbox": [
-      0.3667,
-      0.3365,
-      0.6324,
-      0.4214
-     ]
+     "visible": false,
+     "coverage": 0.0,
+     "centroid": null,
+     "centroidImageLeft": null,
+     "centroidImageRight": null,
+     "bbox": null
     },
     "shoulders": {
      "visible": true,
-     "coverage": 0.0191,
+     "coverage": 0.0199,
      "centroid": [
-      0.4995,
-      0.2567
+      0.4996,
+      0.2351
      ],
      "centroidImageLeft": [
-      0.2871,
-      0.2567
+      0.2974,
+      0.2351
      ],
      "centroidImageRight": [
-      0.712,
-      0.2567
+      0.7017,
+      0.2351
      ],
      "bbox": [
-      0.2241,
-      0.2068,
-      0.775,
-      0.3057
+      0.2352,
+      0.1802,
+      0.7639,
+      0.2891
      ]
     },
     "biceps": {
      "visible": true,
-     "coverage": 0.0163,
+     "coverage": 0.0165,
      "centroid": [
       0.4995,
-      0.305
+      0.2886
      ],
      "centroidImageLeft": [
-      0.2609,
-      0.305
+      0.2664,
+      0.2886
      ],
      "centroidImageRight": [
-      0.7382,
-      0.305
+      0.7327,
+      0.2886
      ],
      "bbox": [
-      0.2083,
-      0.2458,
-      0.7907,
-      0.3604
+      0.2074,
+      0.224,
+      0.7917,
+      0.349
      ]
     },
     "triceps": {
      "visible": true,
-     "coverage": 0.0008,
+     "coverage": 0.0009,
      "centroid": [
-      0.4994,
-      0.2884
+      0.4999,
+      0.2732
      ],
      "centroidImageLeft": [
-      0.2294,
-      0.2884
+      0.2516,
+      0.2733
      ],
      "centroidImageRight": [
-      0.7696,
-      0.2884
+      0.7478,
+      0.273
      ],
      "bbox": [
-      0.2213,
-      0.2589,
-      0.7778,
-      0.3198
+      0.225,
+      0.2359,
+      0.7741,
+      0.3089
      ]
     },
     "forearms": {
      "visible": true,
-     "coverage": 0.0137,
+     "coverage": 0.0151,
      "centroid": [
       0.4995,
-      0.3727
+      0.3595
      ],
      "centroidImageLeft": [
-      0.225,
-      0.3727
+      0.2249,
+      0.3595
      ],
      "centroidImageRight": [
-      0.7741,
-      0.3727
+      0.7742,
+      0.3595
      ],
      "bbox": [
-      0.1713,
-      0.3219,
-      0.8278,
-      0.4286
+      0.1639,
+      0.3057,
+      0.8352,
+      0.4214
      ]
     },
     "core": {
      "visible": true,
-     "coverage": 0.0348,
+     "coverage": 0.0416,
      "centroid": [
       0.4995,
-      0.3949
+      0.3852
      ],
      "centroidImageLeft": [
-      0.4495,
-      0.395
+      0.4448,
+      0.3852
      ],
      "centroidImageRight": [
-      0.5496,
-      0.3949
+      0.5542,
+      0.3852
      ],
      "bbox": [
-      0.3843,
-      0.301,
-      0.6148,
-      0.4865
+      0.3741,
+      0.2823,
+      0.625,
+      0.4854
      ]
     },
     "glutes": {
@@ -281,24 +268,24 @@
     },
     "quads": {
      "visible": true,
-     "coverage": 0.0431,
+     "coverage": 0.048,
      "centroid": [
-      0.4995,
-      0.5734
+      0.4996,
+      0.5807
      ],
      "centroidImageLeft": [
-      0.397,
-      0.5734
+      0.3883,
+      0.5807
      ],
      "centroidImageRight": [
-      0.602,
-      0.5734
+      0.6108,
+      0.5807
      ],
      "bbox": [
-      0.3222,
-      0.4875,
-      0.6769,
-      0.6667
+      0.3194,
+      0.487,
+      0.6796,
+      0.6833
      ]
     },
     "hamstrings": {
@@ -311,27 +298,33 @@
     },
     "calves": {
      "visible": true,
-     "coverage": 0.0009,
+     "coverage": 0.0013,
      "centroid": [
-      0.4993,
-      0.7388
+      0.4996,
+      0.7637
      ],
      "centroidImageLeft": [
-      0.3412,
-      0.7388
+      0.3214,
+      0.7638
      ],
      "centroidImageRight": [
-      0.6573,
-      0.7388
+      0.6777,
+      0.7637
      ],
      "bbox": [
-      0.2861,
-      0.7021,
-      0.713,
-      0.7688
+      0.2759,
+      0.7203,
+      0.7231,
+      0.8052
      ]
     }
-   }
+   },
+   "bodyBBox": [
+    0.1333,
+    0.025,
+    0.8657,
+    0.9677
+   ]
   },
   "male_back": {
    "sex": "male",
@@ -423,134 +416,134 @@
     },
     "back": {
      "visible": true,
-     "coverage": 0.0487,
+     "coverage": 0.0551,
      "centroid": [
       0.4995,
-      0.283
+      0.2614
      ],
      "centroidImageLeft": [
-      0.4232,
-      0.283
+      0.4208,
+      0.2614
      ],
      "centroidImageRight": [
-      0.5759,
-      0.283
+      0.5783,
+      0.2614
      ],
      "bbox": [
-      0.3148,
-      0.2,
-      0.6843,
-      0.3708
+      0.3,
+      0.1719,
+      0.6991,
+      0.3594
      ]
     },
     "lats": {
      "visible": true,
-     "coverage": 0.0412,
+     "coverage": 0.0471,
      "centroid": [
-      0.4996,
-      0.3691
+      0.4995,
+      0.3601
      ],
      "centroidImageLeft": [
-      0.4236,
-      0.369
+      0.4209,
+      0.36
      ],
      "centroidImageRight": [
-      0.5755,
-      0.3691
+      0.5782,
+      0.3601
      ],
      "bbox": [
-      0.3352,
-      0.2766,
-      0.6639,
-      0.4729
+      0.3389,
+      0.2552,
+      0.6602,
+      0.4714
      ]
     },
     "shoulders": {
      "visible": true,
-     "coverage": 0.0168,
+     "coverage": 0.0186,
      "centroid": [
       0.4996,
-      0.2543
+      0.2354
      ],
      "centroidImageLeft": [
-      0.2836,
-      0.2542
+      0.2944,
+      0.2354
      ],
      "centroidImageRight": [
-      0.7155,
-      0.2543
+      0.7047,
+      0.2354
      ],
      "bbox": [
-      0.2241,
-      0.2068,
-      0.775,
-      0.3042
+      0.2352,
+      0.1802,
+      0.7639,
+      0.2891
      ]
     },
     "biceps": {
      "visible": true,
-     "coverage": 0.0007,
+     "coverage": 0.0008,
      "centroid": [
-      0.4983,
-      0.3028
+      0.4992,
+      0.2907
      ],
      "centroidImageLeft": [
-      0.2258,
-      0.303
+      0.2361,
+      0.2909
      ],
      "centroidImageRight": [
-      0.7732,
-      0.3027
+      0.7629,
+      0.2905
      ],
      "bbox": [
-      0.2167,
-      0.2646,
-      0.7824,
-      0.3354
+      0.2176,
+      0.249,
+      0.7815,
+      0.3224
      ]
     },
     "triceps": {
      "visible": true,
-     "coverage": 0.018,
+     "coverage": 0.0188,
      "centroid": [
-      0.4994,
-      0.3013
+      0.4995,
+      0.2849
      ],
      "centroidImageLeft": [
-      0.2633,
-      0.3013
+      0.2679,
+      0.2849
      ],
      "centroidImageRight": [
-      0.7358,
-      0.3013
+      0.7311,
+      0.2849
      ],
      "bbox": [
-      0.212,
-      0.2406,
-      0.787,
-      0.3609
+      0.2102,
+      0.2161,
+      0.7889,
+      0.351
      ]
     },
     "forearms": {
      "visible": true,
-     "coverage": 0.0127,
+     "coverage": 0.0141,
      "centroid": [
-      0.4996,
-      0.3827
+      0.4994,
+      0.3713
      ],
      "centroidImageLeft": [
-      0.2177,
-      0.3827
+      0.216,
+      0.3713
      ],
      "centroidImageRight": [
-      0.7814,
-      0.3827
+      0.783,
+      0.3713
      ],
      "bbox": [
-      0.1667,
-      0.3297,
-      0.8324,
-      0.4354
+      0.1602,
+      0.313,
+      0.8389,
+      0.4292
      ]
     },
     "core": {
@@ -563,24 +556,24 @@
     },
     "glutes": {
      "visible": true,
-     "coverage": 0.0358,
+     "coverage": 0.0403,
      "centroid": [
       0.4995,
-      0.5074
+      0.5068
      ],
      "centroidImageLeft": [
-      0.4219,
-      0.5074
+      0.4162,
+      0.5069
      ],
      "centroidImageRight": [
-      0.5772,
-      0.5074
+      0.5828,
+      0.5068
      ],
      "bbox": [
-      0.338,
-      0.4391,
-      0.6611,
-      0.574
+      0.3315,
+      0.4344,
+      0.6676,
+      0.5807
      ]
     },
     "quads": {
@@ -593,49 +586,55 @@
     },
     "hamstrings": {
      "visible": true,
-     "coverage": 0.0405,
+     "coverage": 0.0448,
      "centroid": [
       0.4995,
-      0.5842
+      0.5934
      ],
      "centroidImageLeft": [
-      0.3948,
-      0.5842
+      0.3855,
+      0.5934
      ],
      "centroidImageRight": [
-      0.6043,
-      0.5842
+      0.6136,
+      0.5934
      ],
      "bbox": [
-      0.3222,
-      0.5036,
-      0.6769,
-      0.6724
+      0.3194,
+      0.5042,
+      0.6796,
+      0.6891
      ]
     },
     "calves": {
      "visible": true,
-     "coverage": 0.0271,
+     "coverage": 0.0283,
      "centroid": [
       0.4995,
-      0.7404
+      0.7631
      ],
      "centroidImageLeft": [
-      0.3462,
-      0.7404
+      0.3315,
+      0.7631
      ],
      "centroidImageRight": [
-      0.6528,
-      0.7404
+      0.6675,
+      0.7631
      ],
      "bbox": [
-      0.2852,
-      0.6719,
-      0.7139,
-      0.8125
+      0.275,
+      0.687,
+      0.7241,
+      0.8427
      ]
     }
-   }
+   },
+   "bodyBBox": [
+    0.1333,
+    0.025,
+    0.8657,
+    0.9682
+   ]
   },
   "female_front": {
    "sex": "female",
@@ -718,24 +717,24 @@
    "zones": {
     "chest": {
      "visible": true,
-     "coverage": 0.0295,
+     "coverage": 0.0345,
      "centroid": [
       0.4995,
-      0.3171
+      0.3009
      ],
      "centroidImageLeft": [
-      0.4402,
-      0.3171
+      0.4364,
+      0.3009
      ],
      "centroidImageRight": [
-      0.5589,
-      0.3171
+      0.5627,
+      0.3009
      ],
      "bbox": [
-      0.3713,
-      0.2547,
-      0.6278,
-      0.3849
+      0.3657,
+      0.2318,
+      0.6333,
+      0.3745
      ]
     },
     "back": {
@@ -748,137 +747,175 @@
     },
     "lats": {
      "visible": true,
-     "coverage": 0.0013,
+     "coverage": 0.0008,
      "centroid": [
-      0.4987,
-      0.3846
+      0.4995,
+      0.3748
      ],
      "centroidImageLeft": [
-      0.3925,
-      0.3848
+      0.3814,
+      0.3748
      ],
      "centroidImageRight": [
-      0.6064,
-      0.3843
+      0.6176,
+      0.3748
      ],
      "bbox": [
-      0.3667,
-      0.3318,
-      0.6315,
-      0.4281
+      0.363,
+      0.3307,
+      0.6361,
+      0.4135
      ]
     },
     "shoulders": {
      "visible": true,
-     "coverage": 0.0201,
+     "coverage": 0.0216,
      "centroid": [
-      0.4995,
-      0.2618
+      0.4996,
+      0.2393
      ],
      "centroidImageLeft": [
-      0.3343,
-      0.2617
+      0.3254,
+      0.2393
      ],
      "centroidImageRight": [
-      0.6647,
-      0.2618
+      0.6737,
+      0.2393
      ],
      "bbox": [
-      0.2685,
-      0.2099,
-      0.7306,
-      0.3177
+      0.2546,
+      0.1823,
+      0.7444,
+      0.301
      ]
     },
     "biceps": {
      "visible": true,
-     "coverage": 0.0153,
+     "coverage": 0.0169,
      "centroid": [
       0.4995,
-      0.3046
+      0.2889
      ],
      "centroidImageLeft": [
-      0.3036,
-      0.3046
+      0.29,
+      0.2889
      ],
      "centroidImageRight": [
-      0.6955,
-      0.3046
+      0.709,
+      0.2889
      ],
      "bbox": [
-      0.2509,
-      0.2458,
-      0.7481,
-      0.3646
+      0.2315,
+      0.2245,
+      0.7676,
+      0.3526
      ]
     },
     "triceps": {
      "visible": true,
-     "coverage": 0.0015,
+     "coverage": 0.0025,
      "centroid": [
-      0.4989,
-      0.3015
+      0.4997,
+      0.2851
      ],
      "centroidImageLeft": [
-      0.2947,
-      0.3014
+      0.2832,
+      0.2851
      ],
      "centroidImageRight": [
-      0.7044,
-      0.3015
+      0.7159,
+      0.2851
      ],
      "bbox": [
-      0.263,
-      0.2568,
-      0.7361,
-      0.3438
+      0.2435,
+      0.2339,
+      0.7556,
+      0.3344
      ]
     },
     "forearms": {
      "visible": true,
-     "coverage": 0.0129,
+     "coverage": 0.0146,
      "centroid": [
       0.4995,
-      0.3749
+      0.3631
      ],
      "centroidImageLeft": [
-      0.2659,
-      0.3749
+      0.2477,
+      0.3631
      ],
      "centroidImageRight": [
-      0.7331,
-      0.3749
+      0.7513,
+      0.3631
      ],
      "bbox": [
-      0.2167,
-      0.3245,
-      0.7824,
-      0.4312
+      0.1935,
+      0.3089,
+      0.8056,
+      0.425
      ]
     },
     "core": {
      "visible": true,
-     "coverage": 0.0403,
+     "coverage": 0.0479,
      "centroid": [
       0.4995,
-      0.4083
+      0.3994
      ],
      "centroidImageLeft": [
-      0.4464,
-      0.4083
+      0.4417,
+      0.3994
      ],
      "centroidImageRight": [
-      0.5527,
-      0.4082
+      0.5574,
+      0.3994
      ],
      "bbox": [
-      0.3722,
-      0.3062,
-      0.6269,
-      0.5068
+      0.3611,
+      0.2875,
+      0.638,
+      0.5073
      ]
     },
     "glutes": {
+     "visible": false,
+     "coverage": 0.0,
+     "centroid": [
+      0.5,
+      0.531
+     ],
+     "centroidImageLeft": null,
+     "centroidImageRight": null,
+     "bbox": [
+      0.4815,
+      0.5297,
+      0.5176,
+      0.5328
+     ]
+    },
+    "quads": {
+     "visible": true,
+     "coverage": 0.0481,
+     "centroid": [
+      0.4995,
+      0.5932
+     ],
+     "centroidImageLeft": [
+      0.3846,
+      0.5932
+     ],
+     "centroidImageRight": [
+      0.6145,
+      0.5932
+     ],
+     "bbox": [
+      0.3148,
+      0.499,
+      0.6843,
+      0.6953
+     ]
+    },
+    "hamstrings": {
      "visible": false,
      "coverage": 0.0,
      "centroid": null,
@@ -886,67 +923,35 @@
      "centroidImageRight": null,
      "bbox": null
     },
-    "quads": {
-     "visible": true,
-     "coverage": 0.0428,
-     "centroid": [
-      0.4995,
-      0.5851
-     ],
-     "centroidImageLeft": [
-      0.3936,
-      0.5851
-     ],
-     "centroidImageRight": [
-      0.6054,
-      0.5851
-     ],
-     "bbox": [
-      0.3231,
-      0.4984,
-      0.6759,
-      0.6776
-     ]
-    },
-    "hamstrings": {
-     "visible": false,
-     "coverage": 0.0001,
-     "centroid": [
-      0.5026,
-      0.5888
-     ],
-     "centroidImageLeft": null,
-     "centroidImageRight": null,
-     "bbox": [
-      0.3241,
-      0.5792,
-      0.675,
-      0.6052
-     ]
-    },
     "calves": {
      "visible": true,
-     "coverage": 0.0013,
+     "coverage": 0.0018,
      "centroid": [
-      0.4994,
-      0.7476
+      0.4997,
+      0.771
      ],
      "centroidImageLeft": [
-      0.3668,
-      0.7476
+      0.349,
+      0.771
      ],
      "centroidImageRight": [
-      0.6323,
-      0.7476
+      0.6501,
+      0.7709
      ],
      "bbox": [
-      0.3009,
-      0.7115,
-      0.6981,
-      0.7859
+      0.288,
+      0.7297,
+      0.7111,
+      0.8156
      ]
     }
-   }
+   },
+   "bodyBBox": [
+    0.1769,
+    0.025,
+    0.8222,
+    0.9677
+   ]
   },
   "female_back": {
    "sex": "female",
@@ -1038,134 +1043,134 @@
     },
     "back": {
      "visible": true,
-     "coverage": 0.0503,
+     "coverage": 0.0592,
      "centroid": [
-      0.4995,
-      0.2851
+      0.4996,
+      0.2651
      ],
      "centroidImageLeft": [
-      0.4248,
-      0.2851
+      0.4192,
+      0.2651
      ],
      "centroidImageRight": [
-      0.5743,
-      0.2851
+      0.5799,
+      0.2651
      ],
      "bbox": [
-      0.3037,
-      0.1979,
-      0.6954,
-      0.3854
+      0.2889,
+      0.1693,
+      0.7102,
+      0.375
      ]
     },
     "lats": {
      "visible": true,
-     "coverage": 0.0436,
+     "coverage": 0.0506,
      "centroid": [
-      0.4996,
-      0.3941
+      0.4995,
+      0.3842
      ],
      "centroidImageLeft": [
-      0.4294,
-      0.394
+      0.4242,
+      0.3842
      ],
      "centroidImageRight": [
-      0.5697,
-      0.3941
+      0.5749,
+      0.3843
      ],
      "bbox": [
-      0.3519,
-      0.2844,
-      0.6481,
-      0.4974
+      0.3426,
+      0.2651,
+      0.6565,
+      0.4964
      ]
     },
     "shoulders": {
      "visible": true,
-     "coverage": 0.0199,
+     "coverage": 0.0216,
      "centroid": [
-      0.4995,
-      0.2636
+      0.4996,
+      0.2419
      ],
      "centroidImageLeft": [
-      0.3327,
-      0.2636
+      0.3237,
+      0.2419
      ],
      "centroidImageRight": [
-      0.6663,
-      0.2636
+      0.6753,
+      0.2419
      ],
      "bbox": [
-      0.2685,
-      0.2099,
-      0.7306,
-      0.3182
+      0.2546,
+      0.1828,
+      0.7444,
+      0.3021
      ]
     },
     "biceps": {
      "visible": true,
-     "coverage": 0.0013,
+     "coverage": 0.0024,
      "centroid": [
-      0.4993,
-      0.3085
+      0.4992,
+      0.2927
      ],
      "centroidImageLeft": [
-      0.2885,
-      0.3085
+      0.2824,
+      0.2927
      ],
      "centroidImageRight": [
-      0.7105,
-      0.3085
+      0.7166,
+      0.2927
      ],
      "bbox": [
-      0.2602,
-      0.2661,
-      0.7389,
-      0.3432
+      0.2407,
+      0.2453,
+      0.7583,
+      0.3349
      ]
     },
     "triceps": {
      "visible": true,
-     "coverage": 0.0165,
+     "coverage": 0.0183,
      "centroid": [
       0.4995,
-      0.3035
+      0.2876
      ],
      "centroidImageLeft": [
-      0.3039,
-      0.3035
+      0.2903,
+      0.2877
      ],
      "centroidImageRight": [
-      0.6952,
-      0.3036
+      0.7088,
+      0.2876
      ],
      "bbox": [
-      0.2528,
-      0.2406,
-      0.7463,
-      0.3661
+      0.2333,
+      0.2177,
+      0.7657,
+      0.3547
      ]
     },
     "forearms": {
      "visible": true,
-     "coverage": 0.0118,
+     "coverage": 0.0135,
      "centroid": [
-      0.4994,
-      0.3852
+      0.4996,
+      0.3747
      ],
      "centroidImageLeft": [
-      0.2593,
-      0.3852
+      0.2402,
+      0.3747
      ],
      "centroidImageRight": [
-      0.7398,
-      0.3852
+      0.7589,
+      0.3747
      ],
      "bbox": [
-      0.2157,
-      0.3328,
-      0.7833,
-      0.4375
+      0.1917,
+      0.3167,
+      0.8074,
+      0.4318
      ]
     },
     "core": {
@@ -1178,24 +1183,24 @@
     },
     "glutes": {
      "visible": true,
-     "coverage": 0.0405,
+     "coverage": 0.0457,
      "centroid": [
-      0.4995,
-      0.5237
+      0.4996,
+      0.525
      ],
      "centroidImageLeft": [
-      0.4143,
-      0.5237
+      0.4089,
+      0.525
      ],
      "centroidImageRight": [
-      0.5848,
-      0.5237
+      0.5901,
+      0.525
      ],
      "bbox": [
-      0.3324,
-      0.4521,
-      0.6667,
-      0.5995
+      0.3241,
+      0.4479,
+      0.675,
+      0.6078
      ]
     },
     "quads": {
@@ -1208,92 +1213,143 @@
     },
     "hamstrings": {
      "visible": true,
-     "coverage": 0.0399,
+     "coverage": 0.0443,
      "centroid": [
-      0.4995,
-      0.597
+      0.4996,
+      0.6065
      ],
      "centroidImageLeft": [
-      0.3922,
-      0.5971
+      0.3826,
+      0.6065
      ],
      "centroidImageRight": [
-      0.6069,
-      0.597
+      0.6164,
+      0.6065
      ],
      "bbox": [
-      0.3222,
-      0.5156,
-      0.6769,
-      0.6828
+      0.3148,
+      0.5177,
+      0.6843,
+      0.7005
      ]
     },
     "calves": {
      "visible": true,
-     "coverage": 0.0251,
+     "coverage": 0.0281,
      "centroid": [
       0.4995,
-      0.745
+      0.7682
      ],
      "centroidImageLeft": [
-      0.3578,
-      0.745
+      0.3441,
+      0.7682
      ],
      "centroidImageRight": [
-      0.6413,
-      0.745
+      0.655,
+      0.7682
      ],
      "bbox": [
-      0.3,
-      0.6781,
-      0.6991,
-      0.8151
+      0.287,
+      0.6943,
+      0.712,
+      0.8464
      ]
     }
-   }
+   },
+   "bodyBBox": [
+    0.1769,
+    0.0245,
+    0.8222,
+    0.9677
+   ]
   }
  },
  "states": {
   "thresholds": {
    "FRESH_MAX": 35,
    "HEATMAP": 50,
-   "AI_AVOID": 60
+   "AI_AVOID": 60,
+   "pulseAbove": 60
   },
   "bands": [
    {
     "id": "ready",
-    "fatigue": "0-35",
-    "color": null,
+    "fatigue": [
+     0,
+     35
+    ],
     "opacity": 0,
-    "glow": false,
-    "note": "no glow (legend swatch uses #FFB020 at 0 -> body colour)"
+    "glow": null,
+    "note": "no tint, body only"
    },
    {
     "id": "recovering",
-    "fatigue": "35-50",
-    "colorFrom": "#FFB020",
-    "colorTo": "#FF8A1A",
-    "opacityFrom": 0.36,
-    "opacityTo": 0.46,
-    "glow": true
+    "fatigue": [
+     35,
+     50
+    ],
+    "colorFrom": "#F4BC74",
+    "colorTo": "#F2A85C",
+    "opacityFrom": 0.18,
+    "opacityTo": 0.25,
+    "maskPower": 2.0,
+    "form": [
+     0.25,
+     2.6
+    ],
+    "glow": {
+     "blurSigmaPt": 6,
+     "alphaMul": 0.28
+    },
+    "core": null,
+    "pulse": false
    },
    {
     "id": "loaded",
-    "fatigue": "50-60",
+    "fatigue": [
+     50,
+     60
+    ],
     "colorFrom": "#FF8A1A",
-    "colorTo": "#FF5C00",
-    "opacityFrom": 0.46,
-    "opacityTo": 0.58,
-    "glow": true
+    "colorTo": "#FF6A0A",
+    "opacityFrom": 0.45,
+    "opacityTo": 0.56,
+    "maskPower": 1.3,
+    "form": [
+     0.55,
+     1.6
+    ],
+    "glow": {
+     "blurSigmaPt": 11,
+     "alphaMul": 0.45
+    },
+    "core": {
+     "alphaMul": 0.06
+    },
+    "pulse": false
    },
    {
     "id": "cooked",
-    "fatigue": "60-100",
+    "fatigue": [
+     60,
+     100
+    ],
     "colorFrom": "#FF5C00",
     "colorTo": "#FF453A",
-    "opacityFrom": 0.58,
-    "opacityTo": 0.66,
-    "glow": true,
+    "opacityFrom": 0.66,
+    "opacityTo": 0.8,
+    "maskPower": 1.0,
+    "form": [
+     0.45,
+     2.0
+    ],
+    "glow": {
+     "blurSigmaPt": 16,
+     "alphaMul": 0.65
+    },
+    "core": {
+     "alphaMul": 0.12
+    },
     "pulse": true
    }
   ],
@@ -1301,91 +1357,45 @@
    "id": "targeted",
    "when": "protocol pin on a ready muscle (fatigue <= 35)",
    "color": "#6A8AA8",
-   "opacity": 0.28
+   "opacity": 0.3,
+   "maskPower": 1.6,
+   "glow": {
+    "blurSigmaPt": 6,
+    "alphaMul": 0.22
+   }
   },
-  "HEAT_RAMP": {
+  "HEAT_RAMP_V3": {
    "fatigue": [
     0,
-    34,
+    34.99,
     35,
+    49.99,
     50,
+    59.99,
     60,
     100
    ],
    "color": [
-    "#FFB020",
-    "#FFB020",
-    "#FFB020",
+    "#F4BC74",
+    "#F4BC74",
+    "#F4BC74",
+    "#F2A85C",
     "#FF8A1A",
+    "#FF6A0A",
     "#FF5C00",
     "#FF453A"
-   ],
-   "opacity": [
-    0,
-    0,
-    0.36,
-    0.46,
-    0.58,
-    0.66
-   ]
-  },
-  "TARGET_RAMP": {
-   "fatigue": [
-    0,
-    34,
-    35,
-    50,
-    60,
-    100
-   ],
-   "color": [
-    "#6A8AA8",
-    "#6A8AA8",
-    "#FFB020",
-    "#FF8A1A",
-    "#FF5C00",
-    "#FF453A"
-   ],
-   "opacity": [
-    0.28,
-    0.28,
-    0.36,
-    0.46,
-    0.58,
-    0.66
-   ]
-  },
-  "OUTLINE_RAMP": {
-   "fatigue": [
-    0,
-    34,
-    35,
-    50,
-    60,
-    100
-   ],
-   "color": [
-    "#FFD98A",
-    "#FFD98A",
-    "#FFD98A",
-    "#FFC08A",
-    "#FFA970",
-    "#FFB98C"
    ],
    "opacity": [
     0,
     0,
     0.18,
-    0.22,
-    0.28,
-    0.32
+    0.25,
+    0.45,
+    0.56,
+    0.66,
+    0.8
    ]
   },
-  "legend": [
-   "fatigued",
-   "recovering",
-   "ready"
-  ],
   "previewFatigue": {
    "ready": 10,
    "recovering": 42,
@@ -1393,40 +1403,61 @@
    "cooked": 88,
    "targeted": 10
   },
-  "release_1_1_0_reference": {
-   "HEAT_GRADIENT": {
-    "cool": "#0A84FF",
-    "warm": "#FF5C00",
-    "hot": "#FF453A"
+  "legend": [
+   "fatigued",
+   "recovering",
+   "ready"
+  ],
+  "repoReference_v2": {
+   "HEAT_RAMP": {
+    "fatigue": [
+     0,
+     34,
+     35,
+     50,
+     60,
+     100
+    ],
+    "color": [
+     "#FFB020",
+     "#FFB020",
+     "#FFB020",
+     "#FF8A1A",
+     "#FF5C00",
+     "#FF453A"
+    ],
+    "opacity": [
+     0,
+     0,
+     0.36,
+     0.46,
+     0.58,
+     0.66
+    ]
    },
-   "svgCookedDeep": "#5C0A0A",
-   "frame": "#2C2E3A"
+   "v2Strength": 1.45,
+   "note": "v2 multiplied opacity by 1.45; v3 opacities are final alpha (strength 1.0)"
   }
  },
  "compositing": {
   "order": [
    "base",
-   "per-zone tint (screen/plus)",
-   "blurred glow copy (plus)",
-   "hot core (plus, optional)"
+   "per-zone tint (form-preserving screen)",
+   "per-zone blurred glow (plus, sigma/alpha by band)",
+   "hot core (plus, loaded+cooked)",
+   "pulse (cooked)"
   ],
-  "tint": "layerColor = rampColor(fatigue); layerAlpha = mask * rampOpacity(fatigue) * strength",
-  "strength": 1.45,
-  "blend": "screen (or plus/additive on dark bg)",
-  "glow": {
-   "blurSigmaPt": 14,
-   "alphaMul": 0.55,
-   "blend": "plus"
-  },
+  "tint": "a = mask^band.maskPower * opacity(fatigue) * (floor + gain * luma(base)), floor/gain = band.form or (formFloor, formGain); out = 1-(1-base)*(1-color*a)",
+  "strength": 1.0,
+  "formFloor": 0.7,
+  "formGain": 1.2,
+  "fallbackWithoutShader": "plain screen with a = mask*opacity*0.85 (slightly flatter, still fine)",
+  "glow": "blur(color * mask^band.maskPower * opacity, sigma=band.glow.blurSigmaPt * scale) * band.glow.alphaMul, plus-blended",
   "core": {
    "maskPower": 2.5,
    "color": "#FFC09A",
-   "alphaMul": 0.18,
    "blend": "plus",
-   "onlyFor": [
-    "loaded",
-    "cooked"
-   ]
+   "alphaMul": "band.core.alphaMul"
   },
   "pulse": {
    "bands": [
@@ -1434,10 +1465,11 @@
    ],
    "periodMs": 1600,
    "opacityRange": [
-    0.86,
+    0.82,
     1.0
-   ]
+   ],
+   "easing": "sine in-out"
   },
-  "masksEncoding": "8-bit greyscale, sRGB-encoded soft weight; use directly as alpha"
+  "masksEncoding": "8-bit greyscale soft weight; use directly as alpha"
  }
 }

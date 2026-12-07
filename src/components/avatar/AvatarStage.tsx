@@ -16,8 +16,7 @@ import { AnatomyAvatar } from "@/components/avatar/AnatomyAvatar";
 import { MuscleSheet } from "@/components/avatar/MuscleSheet";
 import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
 import {
-  MINIMAL_BOX,
-  minimalBodySpan,
+  framedCalloutLayout,
   minimalCalloutAnchor,
 } from "@/components/avatar/minimal/callout";
 import { LEGEND_SWATCHES } from "@/components/avatar/minimal/stateColor";
@@ -27,7 +26,6 @@ import {
   bodyHeightFor,
   bodyMapSummary,
   CALLOUT,
-  calloutLayout,
   type CalloutLayout,
   calloutReadyLabel,
   facingForSelection,
@@ -118,13 +116,11 @@ export function AvatarStage({
     if (!selection) return null;
     const anchor = minimalCalloutAnchor(model, facing, selection);
     if (!anchor) return null;
-    const span = minimalBodySpan(model, facing);
-    return calloutLayout({
+    return framedCalloutLayout({
       stageWidth,
       stageHeight: bodyHeight,
-      box: MINIMAL_BOX,
-      bodyLeft: span.left,
-      bodyRight: span.right,
+      model,
+      facing,
       anchor,
     });
   }, [bodyHeight, facing, model, selection, stageWidth]);

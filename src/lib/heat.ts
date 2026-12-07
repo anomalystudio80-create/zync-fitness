@@ -83,6 +83,16 @@ export const HEAT_RAMP = {
 } as const;
 
 /**
+ * Body-map-only ramp (minimal v3). Recovering is much subtler; no 1.45 strength.
+ * Legends/chips elsewhere keep {@link HEAT_RAMP}.
+ */
+export const HEAT_RAMP_V3 = {
+  fatigue: [0, 34.99, 35, 49.99, 50, 59.99, 60, 100],
+  color: ["#F4BC74", "#F4BC74", "#F4BC74", "#F2A85C", "#FF8A1A", "#FF6A0A", "#FF5C00", "#FF453A"],
+  opacity: [0, 0, 0.18, 0.25, 0.45, 0.56, 0.66, 0.8],
+} as const;
+
+/**
  * Protocol pin on a recovered muscle: faint steel wash. Once fatigue reaches
  * FRESH_MAX the heat colours take over (fatigue wins over the pin).
  */
@@ -100,6 +110,25 @@ export const OUTLINE_RAMP = {
 } as const;
 
 export type HeatPaint = { color: string; opacity: number };
+
+/** Per-band compositing knobs for the minimal v3 body map (INTEGRATION.md). */
+export type BodyMapBandStyle = {
+  maskPower: number;
+  formFloor: number;
+  formGain: number;
+  glowSigmaPt: number;
+  glowAlpha: number;
+  coreAlpha: number;
+};
+
+export type BodyMapPaint = HeatPaint & BodyMapBandStyle & { pulse: boolean; targeted: boolean };
+
+const BAND_STYLE: Record<"recovering" | "loaded" | "cooked" | "targeted", BodyMapBandStyle> = {
+  recovering: { maskPower: 2, formFloor: 0.25, formGain: 2.6, glowSigmaPt: 6, glowAlpha: 0.28, coreAlpha: 0 },
+  loaded: { maskPower: 1.3, formFloor: 0.55, formGain: 1.6, glowSigmaPt: 11, glowAlpha: 0.45, coreAlpha: 0.06 },
+  cooked: { maskPower: 1, formFloor: 0.45, formGain: 2, glowSigmaPt: 16, glowAlpha: 0.65, coreAlpha: 0.12 },
+  targeted: { maskPower: 1.6, formFloor: 0.7, formGain: 1.2, glowSigmaPt: 6, glowAlpha: 0.22, coreAlpha: 0 },
+};
 
 type Ramp = { fatigue: readonly number[]; color: readonly string[]; opacity: readonly number[] };
 
@@ -130,6 +159,33 @@ function sampleRamp(ramp: Ramp, fatigueLevel: number): HeatPaint {
  */
 export function heatPaint(fatigueLevel: number, targeted = false): HeatPaint {
   return sampleRamp(targeted ? TARGET_RAMP : HEAT_RAMP, fatigueLevel);
+}
+
+/**
+ * Body-map paint from HEAT_RAMP_V3 + band form/glow settings.
+ * Ready + targeted → steel; ready alone → null opacity (caller skips draw).
+ */
+export function bodyMapPaint(fatigueLevel: number, targeted = false): BodyMapPaint | null {
+  const fatigue = Math.min(100, Math.max(0, Number.isFinite(fatigueLevel) ? fatigueLevel : 0));
+  if (fatigue <= FATIGUE.FRESH_MAX) {
+    if (!targeted) return null;
+    return {
+      color: "#6A8AA8",
+      opacity: 0.3,
+      pulse: false,
+      targeted: true,
+      ...BAND_STYLE.targeted,
+    };
+  }
+  const paint = sampleRamp(HEAT_RAMP_V3, fatigue);
+  const band =
+    fatigue > FATIGUE.AI_AVOID ? "cooked" : fatigue > FATIGUE.HEATMAP ? "loaded" : "recovering";
+  return {
+    ...paint,
+    pulse: fatigue > FATIGUE.AI_AVOID,
+    targeted: false,
+    ...BAND_STYLE[band],
+  };
 }
 
 export function heatOutline(fatigueLevel: number): HeatPaint {

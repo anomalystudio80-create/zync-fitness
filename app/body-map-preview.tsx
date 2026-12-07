@@ -1,6 +1,7 @@
 /**
  * Unauthenticated preview of the real body-map UI (Spanish) for screenshots.
- * Query: ?model=male|female&facing=front|back&select=arms|glutes|none&shell=today|stage
+ * Query: ?model=male|female&facing=front|back&select=arms|glutes|none
+ *        &scenario=mixed|recovering8&shell=today|stage
  */
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
@@ -18,20 +19,24 @@ import { UI, ZYNC } from "@/lib/theme";
 import type { MuscleStateMap } from "@/services/database";
 import type { MuscleState } from "@/types/database";
 
-/**
- * Mixed sheet-like states: cooked glutes/quads, loaded shoulders, recovering
- * back/core, ready elsewhere (steel targets applied via targetMuscles in stage).
- */
-function sampleStates(): Partial<MuscleStateMap> {
-  const now = new Date().toISOString();
-  const row = (muscle: MuscleGroup, fatigue: number): MuscleState => ({
+const nowIso = () => new Date().toISOString();
+
+function row(muscle: MuscleGroup, fatigue: number): MuscleState {
+  return {
     id: `preview-${muscle}`,
     user_id: "preview",
     muscle_group: muscle,
     fatigue_level: fatigue,
     growth_level: 1,
-    last_updated: now,
-  });
+    last_updated: nowIso(),
+  };
+}
+
+/**
+ * Mixed sheet-like states: cooked glutes/quads, loaded shoulders, recovering
+ * back/core, ready elsewhere (steel targets applied via targetMuscles in stage).
+ */
+function sampleStates(): Partial<MuscleStateMap> {
   const out: Partial<MuscleStateMap> = {};
   for (const muscle of MUSCLE_GROUPS) out[muscle] = row(muscle, 12);
   out.shoulders = row("shoulders", 55);
@@ -48,6 +53,27 @@ function sampleStates(): Partial<MuscleStateMap> {
   return out;
 }
 
+/** Eight female-back zones in recovering (35–50) so the subtle amber stays readable. */
+function recoveringEightStates(): Partial<MuscleStateMap> {
+  const out: Partial<MuscleStateMap> = {};
+  for (const muscle of MUSCLE_GROUPS) out[muscle] = row(muscle, 10);
+  const recovering: MuscleGroup[] = [
+    "back",
+    "lats",
+    "shoulders",
+    "biceps",
+    "triceps",
+    "glutes",
+    "hamstrings",
+    "calves",
+  ];
+  const levels = [42, 46, 40, 38, 44, 48, 41, 39];
+  recovering.forEach((muscle, index) => {
+    out[muscle] = row(muscle, levels[index]!);
+  });
+  return out;
+}
+
 function param(value: string | string[] | undefined, fallback: string): string {
   if (Array.isArray(value)) return value[0] ?? fallback;
   return value ?? fallback;
@@ -60,16 +86,29 @@ export default function BodyMapPreviewScreen() {
     facing?: string;
     select?: string;
     shell?: string;
+    scenario?: string;
   }>();
   const [ready, setReady] = useState(false);
   const model = param(params.model, "male") === "female" ? "female" : "male";
   const facing = param(params.facing, "front") === "back" ? "back" : "front";
   const select = param(params.select, "arms");
   const shell = param(params.shell, "today");
-  const states = useMemo(() => sampleStates(), []);
+  const scenario = param(params.scenario, "mixed");
+  const states = useMemo(
+    () => (scenario === "recovering8" ? recoveringEightStates() : sampleStates()),
+    [scenario],
+  );
 
   const initialSelection: MuscleGroup[] | null =
-    select === "arms" ? ["biceps", "triceps"] : select === "glutes" ? ["glutes"] : select === "back" ? ["back"] : null;
+    select === "arms"
+      ? ["biceps", "triceps"]
+      : select === "glutes"
+        ? ["glutes"]
+        : select === "back"
+          ? ["back"]
+          : select === "none"
+            ? null
+            : null;
 
   useEffect(() => {
     void setLanguage("es").finally(() => setReady(true));
