@@ -1,6 +1,7 @@
 /**
  * Unauthenticated preview of the Hoy hero card for screenshots.
- * Query: ?title=short|long&kind=clear|around|hold|baseline&score=100&layout=after|before
+ * Query: ?title=short|long&kind=clear|around|hold|baseline&score=100
+ *        &layout=after|before&shell=pick|done
  * `before` recreates the old standalone readiness row under the card.
  */
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -10,7 +11,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ReadinessPill } from "@/components/today/ReadinessPill";
-import { TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
+import { TodayDoneCard, TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
 import { Text } from "@/components/ui/ScaledText";
 import { IconTile } from "@/components/ui/IconRow";
 import { Label } from "@/components/ui/Typography";
@@ -51,14 +52,18 @@ export default function TodayHeroPreviewScreen() {
     kind?: string;
     score?: string;
     layout?: string;
+    shell?: string;
   }>();
   const [ready, setReady] = useState(false);
   const titleMode = param(params.title, "short");
   const kind = (param(params.kind, "clear") as ReadinessKind) || "clear";
   const score = Number.parseInt(param(params.score, "100"), 10);
   const layout = param(params.layout, "after");
+  const shell = param(params.shell, "pick");
   const workoutName = titleMode === "long" ? LONG_TITLE : SHORT_TITLE;
   const tint = readinessAccent(kind);
+  const scoreValue = Number.isFinite(score) ? score : 100;
+  const doneShell = shell === "done";
 
   useEffect(() => {
     void setLanguage("es").finally(() => setReady(true));
@@ -68,10 +73,13 @@ export default function TodayHeroPreviewScreen() {
     return <View style={[styles.root, { paddingTop: insets.top }]} />;
   }
 
-  const pill =
-    layout === "after" ? (
-      <ReadinessPill score={Number.isFinite(score) ? score : 100} kind={kind} variant="onOrange" onPress={() => {}} />
+  const pickPill =
+    layout === "after" && !doneShell ? (
+      <ReadinessPill score={scoreValue} kind={kind} variant="onOrange" onPress={() => {}} />
     ) : null;
+  const donePill = (
+    <ReadinessPill score={scoreValue} kind={kind} variant="surface" onPress={() => {}} />
+  );
 
   return (
     <View style={styles.root} testID="today-hero-preview">
@@ -83,51 +91,64 @@ export default function TodayHeroPreviewScreen() {
         <View style={styles.pad}>
           <TodayHeader
             greeting="Buenas tardes"
-            title="¿Listo, Ana?"
+            title={doneShell ? "¡Bien hecho, Ana!" : "¿Listo, Ana?"}
             streak={4}
-            checkedIn={false}
+            checkedIn={doneShell}
             celebrate={false}
-            celebrated={false}
+            celebrated={doneShell}
             onStreakPress={() => {}}
           />
-          <WeekCard summary={WEEK} celebrate={false} />
-          <TodayPickCard
-            name={workoutName}
-            meta="20 min · 118 kcal"
-            coachLabel={t("todayHero.talkCoach")}
-            onCoach={() => {}}
-            primaryLabel={t("todayHero.startWorkout")}
-            onPrimary={() => {}}
-            readiness={pill}
-          />
-          {layout === "before" ? (
+          <WeekCard summary={{ ...WEEK, completedToday: doneShell, done: doneShell ? 3 : 2 }} celebrate={false} />
+          {doneShell ? (
+            <TodayDoneCard
+              name={workoutName}
+              meta="20 min · 118 kcal"
+              streak={4}
+              note="Siguiente: Día 2 del protocolo."
+              onCoach={() => {}}
+              readiness={donePill}
+            />
+          ) : (
+            <TodayPickCard
+              name={workoutName}
+              meta="20 min · 118 kcal"
+              coachLabel={t("todayHero.talkCoach")}
+              onCoach={() => {}}
+              primaryLabel={t("todayHero.startWorkout")}
+              onPrimary={() => {}}
+              readiness={pickPill}
+            />
+          )}
+          {layout === "before" && !doneShell ? (
             <View style={styles.legacyRow} testID="legacy-readiness-row">
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("today.openReadiness", {
-                  label: `${Number.isFinite(score) ? score : 100}`,
+                  label: `${scoreValue}`,
                   hint: t("today.ready"),
                 })}
                 onPress={() => {}}
                 style={styles.legacyChip}
               >
                 <IconTile icon="heart-pulse" tint={tint} size={28} />
-                <Text style={styles.legacyValue}>{Number.isFinite(score) ? score : 100}</Text>
+                <Text style={styles.legacyValue}>{scoreValue}</Text>
                 <Label style={styles.legacyHint}>{t("today.ready")}</Label>
               </Pressable>
             </View>
           ) : null}
-          <View style={styles.adjustRow} testID="adjust-chips">
-            <View style={styles.adjustChip}>
-              <Text style={styles.adjustText}>{t("adjust.shortChip")}</Text>
+          {!doneShell ? (
+            <View style={styles.adjustRow} testID="adjust-chips">
+              <View style={styles.adjustChip}>
+                <Text style={styles.adjustText}>{t("adjust.shortChip")}</Text>
+              </View>
+              <View style={styles.adjustChip}>
+                <Text style={styles.adjustText}>{t("adjust.missedChip")}</Text>
+              </View>
+              <View style={styles.adjustChip}>
+                <Text style={styles.adjustText}>{t("adjust.equipChip")}</Text>
+              </View>
             </View>
-            <View style={styles.adjustChip}>
-              <Text style={styles.adjustText}>{t("adjust.missedChip")}</Text>
-            </View>
-            <View style={styles.adjustChip}>
-              <Text style={styles.adjustText}>{t("adjust.equipChip")}</Text>
-            </View>
-          </View>
+          ) : null}
         </View>
       </View>
     </View>

@@ -33,6 +33,12 @@ test("Hoy wires readiness into the pick card and drops the standalone chip row",
   assert.match(hero, /testID="today-pick-card"/);
 
   assert.match(pill, /today\.openReadiness/);
-  assert.match(pill, /rgba\(18,19,26,0\.78\)/);
+  assert.match(pill, /ZYNC\.obsidian/);
+  assert.doesNotMatch(pill, /rgba\(18,19,26,0\.78\)/);
+  assert.match(pill, /rgba\(255,255,255,0\.08\)/);
+  assert.match(pill, /valueOnOrange/);
   assert.match(pill, /testID/);
+
+  assert.match(hero, /backgroundColor: "transparent"/);
+  assert.match(hero, /borderColor: "rgba\(18,19,26,0\.38\)"/);
 });

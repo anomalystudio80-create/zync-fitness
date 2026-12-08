@@ -20,6 +20,8 @@ export type ReadinessPillProps = {
 /**
  * Compact readiness chip: heart + score + LISTA/READY.
  * Opens the readiness sheet; a11y label matches the former Today Chip.
+ * On the orange card the pill is solid obsidian with white score/label;
+ * the heart keeps the verdict accent. Surface variant matches on dark cards.
  */
 export function ReadinessPill({
   score,
@@ -44,10 +46,10 @@ export function ReadinessPill({
       <View style={[styles.icon, { backgroundColor: `${tint}33` }]}>
         <MaterialCommunityIcons name="heart-pulse" size={14} color={tint} />
       </View>
-      <Text style={[styles.value, { color: tint }]} maxFontSizeMultiplier={1.15}>
+      <Text style={[styles.value, onOrange ? styles.valueOnOrange : styles.valueSurface]} maxFontSizeMultiplier={1.15}>
         {label}
       </Text>
-      <Label style={[styles.hint, onOrange ? styles.hintOnOrange : null]}>{hint}</Label>
+      <Label style={[styles.hint, onOrange ? styles.hintOnOrange : styles.hintSurface]}>{hint}</Label>
     </Pressable>
   );
 }
@@ -58,7 +60,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingVertical: 5,
     paddingLeft: 6,
     paddingRight: 10,
@@ -66,12 +68,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   onOrange: {
-    backgroundColor: "rgba(18,19,26,0.78)",
-    borderColor: "rgba(255,255,255,0.22)",
+    backgroundColor: ZYNC.obsidian,
+    borderColor: "rgba(255,255,255,0.08)",
   },
   surface: {
-    backgroundColor: ZYNC.surface,
-    borderColor: "rgba(255,92,0,0.30)",
+    backgroundColor: ZYNC.obsidian,
+    borderColor: "rgba(255,255,255,0.08)",
   },
   icon: {
     width: 22,
@@ -85,12 +87,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     letterSpacing: -0.3,
   },
+  valueOnOrange: {
+    color: ZYNC.ink,
+  },
+  valueSurface: {
+    color: ZYNC.ink,
+  },
   hint: {
     fontSize: 9,
     letterSpacing: 0.9,
-    color: ZYNC.ghost,
   },
   hintOnOrange: {
+    color: ZYNC.ink,
+  },
+  hintSurface: {
     color: "rgba(255,255,255,0.72)",
   },
 });
