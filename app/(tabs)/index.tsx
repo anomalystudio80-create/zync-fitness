@@ -1,8 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useIsFocused } from "expo-router";
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Text } from "@/components/ui/ScaledText";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import { AvatarStage } from "@/components/avatar/AvatarStage";
 import { ProtocolHud } from "@/components/ProtocolHud";
@@ -12,23 +11,23 @@ import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
 import { Confetti, RewardBackdrop } from "@/components/reward/RewardBackdrop";
+import { ReadinessPill } from "@/components/today/ReadinessPill";
 import { StreakBanner, TodayDoneCard, TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
 import { RestTimer } from "@/components/session/RestTimer";
 import { TodayPrimaryCard } from "@/components/session/TodayPrimaryCard";
 import { ReadinessSheet } from "@/components/readiness/ReadinessSheet";
 import { StreakSheet } from "@/components/streak/StreakSheet";
 import { GlowCard } from "@/components/ui/GlowCard";
-import { IconRow, IconTile } from "@/components/ui/IconRow";
+import { IconRow } from "@/components/ui/IconRow";
 import { Pill } from "@/components/ui/Pill";
 import { ModuleSlot } from "@/components/ui/ModuleSlot";
 import { Screen } from "@/components/ui/Screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Body, Label } from "@/components/ui/Typography";
+import { Body } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { usePaywallMoments } from "@/hooks/usePaywallMoments";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
-import { TYPE } from "@/lib/fonts";
 import { muscleLabel } from "@/lib/muscles";
 import { matchingProtocolDay, protocolDayMuscleGroups } from "@/lib/protocolSession";
 import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
@@ -359,6 +358,14 @@ export default function TodayScreen() {
                 streak={streakView.count}
                 note={sessionRecap ? t(sessionRecap.nextStepKey, sessionRecap.nextStepParams) : null}
                 onCoach={() => router.push("/coach")}
+                readiness={
+                  <ReadinessPill
+                    score={readiness}
+                    kind={readinessView.kind}
+                    variant="surface"
+                    onPress={() => setReadinessOpen(true)}
+                  />
+                }
               />
             ) : (
               <TodayPickCard
@@ -376,6 +383,14 @@ export default function TodayScreen() {
                 primaryIcon={isRecoveryPlan ? "spa-outline" : "play"}
                 primaryDisabled={isRecoveryPlan && sessionStarted}
                 onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
+                readiness={
+                  <ReadinessPill
+                    score={readiness}
+                    kind={readinessView.kind}
+                    variant="onOrange"
+                    onPress={() => setReadinessOpen(true)}
+                  />
+                }
               />
             )
           ) : (
@@ -400,18 +415,16 @@ export default function TodayScreen() {
                     : undefined
                 }
               />
+              <View className="mt-4 flex-row flex-wrap gap-2">
+                <ReadinessPill
+                  score={readiness}
+                  kind={readinessView.kind}
+                  variant="surface"
+                  onPress={() => setReadinessOpen(true)}
+                />
+              </View>
             </View>
           )}
-
-          <View className="mt-4 flex-row flex-wrap gap-2">
-            <Chip
-              icon="heart-pulse"
-              tint={ZYNC.orange}
-              label={readiness === null ? "—" : `${readiness}`}
-              hint={t("today.ready")}
-              onPress={() => setReadinessOpen(true)}
-            />
-          </View>
         </View>
 
         {!loggedToday && !showLogger ? (
@@ -636,71 +649,14 @@ function AdjustChip({
   return <Pill label={label} icon={icon} tone="ghost" onPress={onPress} accessibilityLabel={label} />;
 }
 
-function Chip({
-  icon,
-  tint,
-  label,
-  hint,
-  onPress,
-}: {
-  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
-  tint: string;
-  label: string;
-  hint: string;
-  onPress?: () => void;
-}) {
-  const body = (
-    <>
-      <IconTile icon={icon} tint={tint} size={28} />
-      <Text style={styles.chipValue}>{label}</Text>
-      <Label style={styles.chipHint}>{hint}</Label>
-    </>
-  );
-
-  if (!onPress) return <View style={styles.chip}>{body}</View>;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t("today.openReadiness", { label, hint })}
-      onPress={onPress}
-      style={styles.chip}
-    >
-      {body}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   targetHint: {
     marginTop: 8,
     fontSize: 11,
     color: ZYNC.ghost,
   },
-  chip: {
-    minHeight: 52,
-    paddingVertical: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.30)",
-    backgroundColor: ZYNC.surface,
-    paddingLeft: 10,
-    paddingRight: 14,
-  },
   rowCard: {
     paddingVertical: 2,
     paddingHorizontal: 14,
-  },
-  chipValue: {
-    ...TYPE.clash,
-    fontSize: 17,
-    color: ZYNC.ink,
-  },
-  chipHint: {
-    fontSize: 10,
-    letterSpacing: 1,
   },
 });

@@ -294,6 +294,8 @@ type PickProps = {
   onPrimary: () => void;
   primaryDisabled?: boolean;
   loading?: boolean;
+  /** Readiness pill in the top-right of the orange card. */
+  readiness?: ReactNode;
   children?: ReactNode;
 };
 
@@ -308,10 +310,11 @@ export function TodayPickCard({
   onPrimary,
   primaryDisabled,
   loading,
+  readiness,
   children,
 }: PickProps) {
   return (
-    <View style={styles.pickShadow}>
+    <View style={styles.pickShadow} testID="today-pick-card">
       <LinearGradient colors={REWARD.pick} locations={[0, 0.48, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.pick}>
         <LinearGradient
           colors={["rgba(255,176,32,0.9)", "rgba(255,176,32,0)"]}
@@ -326,8 +329,15 @@ export function TodayPickCard({
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
-        <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
-        <Text style={styles.pickName}>{name}</Text>
+        <View style={styles.pickHeader}>
+          <View style={styles.pickTitles}>
+            <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
+            <Text style={styles.pickName} numberOfLines={3}>
+              {name}
+            </Text>
+          </View>
+          {readiness ? <View style={styles.pickReadiness}>{readiness}</View> : null}
+        </View>
         <Text style={styles.pickMeta}>{meta}</Text>
         {children}
         <View style={{ height: 28 }} />
@@ -363,15 +373,17 @@ export function TodayDoneCard({
   streak,
   onCoach,
   note,
+  readiness,
 }: {
   name: string;
   meta: string;
   streak: number;
   onCoach: () => void;
   note?: string | null;
+  readiness?: ReactNode;
 }) {
   return (
-    <View style={styles.doneShadow}>
+    <View style={styles.doneShadow} testID="today-done-card">
       <LinearGradient colors={["#2A2118", ZYNC.surface, UI.sunken]} locations={[0, 0.6, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={[styles.pick, styles.doneCard]}>
         <LinearGradient
           colors={["rgba(255,176,32,0.35)", "rgba(255,176,32,0)"]}
@@ -380,8 +392,15 @@ export function TodayDoneCard({
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
-        <Text style={[styles.pickKicker, { color: ZYNC.orange }]}>{t("todayHero.doneKicker")}</Text>
-        <Text style={[styles.pickName, { color: ZYNC.ink }]}>{name}</Text>
+        <View style={styles.pickHeader}>
+          <View style={styles.pickTitles}>
+            <Text style={[styles.pickKicker, { color: ZYNC.orange }]}>{t("todayHero.doneKicker")}</Text>
+            <Text style={[styles.pickName, { color: ZYNC.ink }]} numberOfLines={3}>
+              {name}
+            </Text>
+          </View>
+          {readiness ? <View style={styles.pickReadiness}>{readiness}</View> : null}
+        </View>
         <Text style={[styles.pickMeta, { color: ZYNC.ghost }]}>{meta}</Text>
         {note ? <Text style={styles.doneNote}>{note}</Text> : null}
         <View style={{ height: 22 }} />
@@ -546,6 +565,9 @@ const styles = StyleSheet.create({
   },
   pick: { borderRadius: UI.radius.hero, overflow: "hidden", paddingTop: 22, paddingHorizontal: 22, paddingBottom: 20 },
   doneCard: { borderWidth: 1, borderColor: "rgba(255,92,0,0.28)" },
+  pickHeader: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  pickTitles: { flex: 1, minWidth: 0, paddingRight: 2 },
+  pickReadiness: { marginTop: 0, flexShrink: 0 },
   pickKicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: "rgba(18,19,26,0.7)" },
   pickName: { ...TYPE.clash, marginTop: 8, fontSize: 30, lineHeight: 33, letterSpacing: -0.9, color: ZYNC.obsidian },
   pickMeta: { ...TYPE.satoshiBold, marginTop: 10, fontSize: 14, color: "rgba(18,19,26,0.72)" },

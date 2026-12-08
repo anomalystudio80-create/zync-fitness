@@ -41,6 +41,7 @@ function RootNavigator() {
     >
       {/* Unauthenticated body-map screenshot / QA surface (Spanish sample data). */}
       <Stack.Screen name="body-map-preview" />
+      <Stack.Screen name="today-hero-preview" />
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
