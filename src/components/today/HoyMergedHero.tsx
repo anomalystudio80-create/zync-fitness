@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
 
 import { HeroMascot } from "@/components/routines/HeroMascot";
 import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
@@ -133,21 +133,38 @@ export function HoyMergedHero({
 
   return (
     <View
-      style={[
-        styles.wrap,
-        blend
-          ? {
-              shadowColor: FREE_HOY.glow.color,
-              shadowOpacity: FREE_HOY.glow.opacity,
-              shadowRadius: FREE_HOY.glow.radius,
-              shadowOffset: { width: 0, height: FREE_HOY.glow.offsetY },
-              elevation: 16,
-            }
-          : { shadowColor: theme.a, shadowOpacity: 0.3 },
-      ]}
+      style={styles.wrap}
       testID="hoy-merged-hero"
       accessibilityHint={explore ? `explore-${explore}` : free ? "free-v3" : undefined}
     >
+      {/*
+        Glow must sit on the same rounded surface as the card. A separate
+        blurred fill paints a square AABB behind the radius on web; an opaque
+        rounded shell + box-shadow follows the corner curve instead.
+      */}
+      <View
+        style={[
+          styles.cardShell,
+          blend ? styles.cardShellBlend : styles.cardShellSplit,
+          blend
+            ? Platform.OS === "web"
+              ? // Web only: pure CSS shadows. Also setting shadowColor makes RN
+                // web append `rgb(orange) 0 0 0 0` — a hard square ring behind the radius.
+                ({
+                  backgroundColor: FREE_HOY.orange,
+                  boxShadow:
+                    "0 18px 44px rgba(255,92,0,0.4), 0 0 32px rgba(255,176,32,0.2)",
+                } as object)
+              : {
+                  backgroundColor: FREE_HOY.orange,
+                  shadowColor: FREE_HOY.glow.color,
+                  shadowOpacity: FREE_HOY.glow.opacity,
+                  shadowRadius: FREE_HOY.glow.radius,
+                  shadowOffset: { width: 0, height: FREE_HOY.glow.offsetY },
+                }
+            : { shadowColor: theme.a },
+        ]}
+      >
       <LinearGradient
         colors={[...cardColors]}
         locations={blend ? [...FREE_HOY.cardLocations] : [0, 0.36, 0.7, 1]}
@@ -332,6 +349,7 @@ export function HoyMergedHero({
           </Pressable>
         </View>
       </LinearGradient>
+      </View>
     </View>
   );
 }
@@ -452,9 +470,20 @@ const styles = StyleSheet.create({
   wrap: {
     marginTop: 8,
     overflow: "visible",
+  },
+  cardShell: {
+    borderRadius: UI.radius.hero,
+  },
+  cardShellSplit: {
+    backgroundColor: "transparent",
     shadowOpacity: 0.3,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 12 },
+  },
+  cardShellBlend: {
+    borderRadius: UI.radius.hero,
+    // Filled so web box-shadow follows the radius (transparent shells go square).
+    overflow: "visible",
   },
   card: {
     borderRadius: UI.radius.hero,

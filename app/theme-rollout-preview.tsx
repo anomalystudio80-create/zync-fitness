@@ -179,21 +179,17 @@ function HoyPreview({
           exploreVariant={explore ?? undefined}
         />
         <HoyStatsRow kcal={week.kcal} activeLabel={activeLabel} emphasize={neutral} />
-        {!neutral ? (
-          <>
-            <TodayReadinessRow
-              score={93}
-              kind="clear"
-              headline={t("readinessLib.clear")}
-              onPress={() => undefined}
-            />
-            <View style={styles.quickRow}>
-              <Pill label={t("adjust.shortChip")} icon="timer-sand" tone="ghost" onPress={() => undefined} />
-              <Pill label={t("adjust.missedChip")} icon="calendar-refresh-outline" tone="ghost" onPress={() => undefined} />
-              <Pill label={t("adjust.equipChip")} icon="swap-horizontal" tone="ghost" onPress={() => undefined} />
-            </View>
-          </>
-        ) : null}
+        <TodayReadinessRow
+          score={93}
+          kind="clear"
+          headline={t("readinessLib.clear")}
+          onPress={() => undefined}
+        />
+        <View style={styles.quickRow}>
+          <Pill label={t("adjust.shortChip")} icon="timer-sand" tone="ghost" onPress={() => undefined} />
+          <Pill label={t("adjust.missedChip")} icon="calendar-refresh-outline" tone="ghost" onPress={() => undefined} />
+          <Pill label={t("adjust.equipChip")} icon="swap-horizontal" tone="ghost" onPress={() => undefined} />
+        </View>
       </View>
     </View>
   );

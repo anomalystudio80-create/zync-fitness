@@ -26,6 +26,10 @@ test("free no-split HoyMergedHero ships V3 blend: yellow border, dark Empezar, n
   assert.match(hero, /cardYellowBorder/);
   assert.match(hero, /startBlend/);
   assert.match(hero, /hoy-free-mascot-reserve/);
+  assert.match(hero, /cardShellBlend/);
+  assert.match(hero, /boxShadow/);
+  assert.doesNotMatch(hero, /elevation:\s*16/);
+  assert.doesNotMatch(hero, /glowHalo/);
   assert.match(hero, /!free \? \([\s\S]*HeroMascot/);
   assert.match(hero, /!free \? \([\s\S]*SplitGhostWord/);
   assert.match(chrome, /export const FREE_HOY/);
