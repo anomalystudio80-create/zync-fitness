@@ -328,10 +328,10 @@ function StaticCarousel({
   // Less overlap → full peek titles stay in the visible strip.
   const overlap = Math.round(sideW * 0.22);
   const previewW = Math.round(cardW - (compact ? 36 : 40));
-  const previewH = Math.round(previewW * (compact ? 0.7 : 1.18));
+  const previewH = Math.round(previewW * (compact ? 0.58 : 1.18));
 
   return (
-    <View style={[styles.carousel, compact && { marginTop: 8, minHeight: 220 }]} testID="static-split-carousel">
+    <View style={[styles.carousel, compact && { marginTop: 6, minHeight: 190 }]} testID="static-split-carousel">
       <Animated.View style={[{ width: sideW, marginRight: -overlap }, leftStyle]}>
         <MiniCard kind={left} peek="left" compactPreview={compact} />
       </Animated.View>

@@ -84,7 +84,7 @@ export default function RoutinesPreviewScreen() {
   const showPaywall = screen === "paywall" || screen === "flow";
   const midSwipe = screen === "split-swipe";
   const previewW = Math.round(cardW - (compact ? 36 : 40));
-  const previewH = Math.round(previewW * (compact ? 0.7 : 1.18));
+  const previewH = Math.round(previewW * (compact ? 0.58 : 1.18));
   const sideW = Math.round(width * 0.48);
   const overlap = Math.round(sideW * 0.22);
 
@@ -107,7 +107,7 @@ export default function RoutinesPreviewScreen() {
             >
               <Heading style={styles.payTitle}>{t("paywall.customRoutineHeroTitle")}</Heading>
               <Body style={styles.paySub}>{t("paywall.customRoutineHeroSub")}</Body>
-              <View style={[styles.staticRow, compact && { marginTop: 8, minHeight: 220 }]}>
+              <View style={[styles.staticRow, compact && { marginTop: 6, minHeight: 190 }]}>
                 <View
                   style={[
                     styles.sideCard,

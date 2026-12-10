@@ -616,7 +616,7 @@ const en = {
     customRoutineCardSub: "Full Body, PPL, Arnold, Bro, PHUL and more",
     customRoutineBullet1: "Ready-made splits and a full day/exercise editor",
     customRoutineBullet2: "Today follows your active routine, with the map and fatigue in sync",
-    customRoutineBullet3: "Coach suggests changes; never rewrites without confirmation",
+    customRoutineBullet3: "Coach suggests; you decide",
     customRoutineTrial: "Includes {{count}} {{unit}} free",
     customRoutineCtaTrial: "Start your free week",
     customRoutinePriceYear: "{{price}} / year",

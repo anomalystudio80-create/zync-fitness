@@ -620,7 +620,7 @@ const es: DeepString<Translation> = {
     customRoutineCardSub: "Full Body, PPL, Arnold, Bro, PHUL y más",
     customRoutineBullet1: "Splits listos y editor completo de días y ejercicios",
     customRoutineBullet2: "Hoy sigue tu rutina activa, con el mapa y la fatiga al día",
-    customRoutineBullet3: "El Coach sugiere cambios; nunca reescribe sin confirmación",
+    customRoutineBullet3: "El Coach sugiere; tú decides",
     customRoutineTrial: "Incluye {{count}} {{unit}} gratis",
     customRoutineCtaTrial: "Empieza tu semana gratis",
     customRoutinePriceYear: "{{price}} / año",
