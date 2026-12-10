@@ -21,6 +21,7 @@ import {
 } from "@/components/avatar/minimal/callout";
 import { LEGEND_SWATCHES } from "@/components/avatar/minimal/stateColor";
 import { Text } from "@/components/ui/ScaledText";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
   bodyHeightFor,
@@ -348,15 +349,17 @@ export function AvatarStage({
   );
 }
 
-/** Soft vignette so the pre-rendered figure sits on deep obsidian. */
+/** Soft vignette so the pre-rendered figure sits on deep obsidian (split-tinted wash). */
 const Backdrop = memo(function Backdrop({ width, height }: { width: number; height: number }) {
+  const theme = useSplitTheme();
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width={width} height={height}>
         <Defs>
           <RadialGradient id="zyncMinimalVignette" cx="50%" cy="48%" rx="48%" ry="55%">
-            <Stop offset="0" stopColor="#1A1C24" stopOpacity={0.55} />
-            <Stop offset="0.65" stopColor={ZYNC.obsidian} stopOpacity={0.2} />
+            <Stop offset="0" stopColor={theme.deep} stopOpacity={0.7} />
+            <Stop offset="0.45" stopColor={theme.a} stopOpacity={0.18} />
+            <Stop offset="0.75" stopColor={ZYNC.obsidian} stopOpacity={0.12} />
             <Stop offset="1" stopColor={ZYNC.obsidian} stopOpacity={0} />
           </RadialGradient>
         </Defs>

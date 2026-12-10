@@ -70,7 +70,7 @@ export default function CoachScreen() {
   ) : null;
 
   return (
-    <Screen edges={{ bottom: false }} glow>
+    <Screen edges={{ bottom: false }} glow="data">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}

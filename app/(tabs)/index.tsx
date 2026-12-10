@@ -12,7 +12,7 @@ import { AdjustSheet } from "@/components/session/AdjustSheet";
 import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
-import { Confetti, RewardBackdrop } from "@/components/reward/RewardBackdrop";
+import { Confetti } from "@/components/reward/RewardBackdrop";
 import { ReadinessPill } from "@/components/today/ReadinessPill";
 import { StreakBanner, TodayDoneCard, TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
 import { RestTimer } from "@/components/session/RestTimer";
@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Body } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { usePaywallMoments } from "@/hooks/usePaywallMoments";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { muscleLabel } from "@/lib/muscles";
@@ -54,6 +55,7 @@ type AdjustKind = "shorten" | "missed" | "equipment";
 
 export default function TodayScreen() {
   useI18n();
+  const theme = useSplitTheme();
   const { session, profile } = useAuth();
   const { bio, protocol, protocolStatus, protocolError, saveBioProfile } = useUserProfile();
   const {
@@ -323,12 +325,9 @@ export default function TodayScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }} glow={loggedToday ? false : "subtle"}>
+    <Screen edges={{ bottom: false }} glow={loggedToday ? "celebrate" : "stage"}>
       {loggedToday ? (
-        <>
-          <RewardBackdrop heightFraction={0.5} animateIn={celebrating} breathe={celebrating} intensity={celebrating ? 1 : 0.72} orangeBloom />
-          <Confetti play={celebrating} topInset={insets.top} />
-        </>
+        <Confetti play={celebrating} topInset={insets.top} colors={[theme.a, theme.b, theme.hi, ZYNC.ink]} />
       ) : null}
       <View className="relative flex-1 overflow-visible">
       <ScrollView
@@ -565,7 +564,7 @@ export default function TodayScreen() {
           <GlowCard contentStyle={styles.rowCard}>
             <IconRow
               icon="human"
-              tint={ZYNC.ember}
+              tint={theme.hi}
               title={t("today.bodyMap")}
               onPress={() => setShowMap((open) => !open)}
               right={

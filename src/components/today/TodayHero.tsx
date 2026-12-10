@@ -1,7 +1,15 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -16,8 +24,9 @@ import Animated, {
 
 import { Text } from "@/components/ui/ScaledText";
 import { ProgressRing } from "@/components/ui/ProgressRing";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
-import { REWARD, UI, ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { ringProgress, splitMinutes, type WeekSummary } from "@/lib/weekProgress";
 import { t } from "@/i18n";
 
@@ -76,6 +85,7 @@ function StreakPill({
   celebrate: boolean;
   onPress: () => void;
 }) {
+  const theme = useSplitTheme();
   const reduceMotion = useReducedMotion();
   const flame = useSharedValue(celebrate && !reduceMotion ? 0.72 : 1);
   const pop = useSharedValue(celebrate && !reduceMotion ? 0 : 1);
@@ -115,11 +125,11 @@ function StreakPill({
       accessibilityRole="button"
       accessibilityLabel={t("streak.a11yOpen", { count, hint: active ? t("streak.badgeIn") : t("streak.badgeDue") })}
       onPress={onPress}
-      style={[styles.streak, glow && styles.streakGlow]}
+      style={[styles.streak, glow && [styles.streakGlow, { shadowColor: theme.a }]]}
     >
       <Animated.View style={[styles.flameWrap, flameStyle]}>
-        {glow ? <View style={styles.flameAura} /> : null}
-        <MaterialCommunityIcons name="fire" size={glow ? 24 : 18} color={active || glow ? ZYNC.orange : ZYNC.ghost} />
+        {glow ? <View style={[styles.flameAura, { backgroundColor: `${theme.a}33` }]} /> : null}
+        <MaterialCommunityIcons name="fire" size={glow ? 24 : 18} color={active || glow ? theme.hi : ZYNC.ghost} />
       </Animated.View>
       <View>
         {celebrate ? (
@@ -144,6 +154,7 @@ function StreakPill({
 
 /** "¡Racha de N días! 🔥 Vuelve mañana para N+1" */
 export function StreakBanner({ count, celebrate }: { count: number; celebrate: boolean }) {
+  const theme = useSplitTheme();
   const reduceMotion = useReducedMotion();
   const p = useSharedValue(celebrate && !reduceMotion ? 0 : 1);
   useEffect(() => {
@@ -159,7 +170,7 @@ export function StreakBanner({ count, celebrate }: { count: number; celebrate: b
   return (
     <Animated.View style={[styles.banner, style]} accessibilityRole="text">
       <Text style={styles.bannerStrong}>{t("todayHero.streakDays", { count })}</Text>
-      <MaterialCommunityIcons name="fire" size={16} color={ZYNC.orange} />
+      <MaterialCommunityIcons name="fire" size={16} color={theme.hi} />
       <Text style={styles.bannerSub}>{t("todayHero.comeBack", { next: count + 1 })}</Text>
     </Animated.View>
   );
@@ -175,6 +186,7 @@ export function WeekCard({
   celebrate: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const theme = useSplitTheme();
   const reduceMotion = useReducedMotion();
   const animate = celebrate && !reduceMotion;
   const doneToday = summary.completedToday;
@@ -205,6 +217,8 @@ export function WeekCard({
             from={celebrate ? ringProgress(summary.doneBeforeToday, summary.target) : undefined}
             delayMs={celebrate ? T.ring : 0}
             durationMs={celebrate ? 1130 : 600}
+            colors={[theme.a, theme.b]}
+            glowColor={theme.a}
           >
             <Text style={styles.frac} maxFontSizeMultiplier={1.15}>
               {shownDone}
@@ -215,7 +229,7 @@ export function WeekCard({
             </Text>
           </ProgressRing>
           {doneToday && summary.done > summary.doneBeforeToday ? (
-            <Animated.View style={[styles.ringPlus, ringPopStyle]}>
+            <Animated.View style={[styles.ringPlus, { backgroundColor: theme.a }, ringPopStyle]}>
               <Text style={styles.plusText} maxFontSizeMultiplier={1.1}>
                 +1
               </Text>
@@ -253,6 +267,7 @@ export function WeekCard({
 }
 
 function DayDot({ label, done, isToday, animate }: { label: string; done: boolean; isToday: boolean; animate: boolean }) {
+  const theme = useSplitTheme();
   const p = useSharedValue(animate ? 0 : 1);
   useEffect(() => {
     if (!animate) {
@@ -267,17 +282,26 @@ function DayDot({ label, done, isToday, animate }: { label: string; done: boolea
 
   return (
     <View style={styles.day} accessible accessibilityLabel={`${label}${done ? `, ${t("todayHero.dayDone")}` : ""}`}>
-      <View style={[styles.dot, isToday && !done && styles.dotToday, done && styles.dotDone, done && isToday && styles.dotTodayDone]}>
+      <View
+        style={[
+          styles.dot,
+          isToday && !done && { borderWidth: 2, borderColor: theme.a, backgroundColor: `${theme.a}1F` },
+          done && { borderColor: theme.a, backgroundColor: theme.a, shadowColor: theme.a },
+          done && isToday && styles.dotTodayDone,
+        ]}
+      >
         {done ? (
           <>
-            {animate ? <Animated.View style={[StyleSheet.absoluteFill, styles.dotFill, fill]} /> : null}
+            {animate ? (
+              <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.a }, fill]} />
+            ) : null}
             <Animated.View style={check}>
-              <MaterialCommunityIcons name="check" size={18} color={ZYNC.ink} />
+              <MaterialCommunityIcons name="check" size={18} color={theme.on} />
             </Animated.View>
           </>
         ) : null}
       </View>
-      <Text style={[styles.dow, isToday && styles.dowOn]} maxFontSizeMultiplier={1.1}>
+      <Text style={[styles.dow, isToday && { color: theme.hi }]} maxFontSizeMultiplier={1.1}>
         {label}
       </Text>
     </View>
@@ -299,7 +323,7 @@ type PickProps = {
   children?: ReactNode;
 };
 
-/** Orange gradient "Entreno de hoy" card. */
+/** Split-themed "Entreno de hoy" card with mascot peek. */
 export function TodayPickCard({
   name,
   meta,
@@ -313,11 +337,18 @@ export function TodayPickCard({
   readiness,
   children,
 }: PickProps) {
+  const theme = useSplitTheme();
   return (
-    <View style={styles.pickShadow} testID="today-pick-card">
-      <LinearGradient colors={REWARD.pick} locations={[0, 0.48, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.pick}>
+    <View style={[styles.pickShadow, { shadowColor: theme.a }]} testID="today-pick-card">
+      <LinearGradient
+        colors={[theme.a, theme.b, theme.deep]}
+        locations={[0, 0.48, 1]}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.pick}
+      >
         <LinearGradient
-          colors={["rgba(255,176,32,0.9)", "rgba(255,176,32,0)"]}
+          colors={[`${theme.b}E6`, `${theme.b}00`]}
           start={{ x: 1, y: 0 }}
           end={{ x: 0.45, y: 0.55 }}
           style={StyleSheet.absoluteFill}
@@ -329,16 +360,17 @@ export function TodayPickCard({
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
+        <Image source={theme.mascot} style={styles.pickMascot} resizeMode="contain" />
         <View style={styles.pickHeader}>
           <View style={styles.pickTitles}>
-            <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
-            <Text style={styles.pickName} numberOfLines={3}>
+            <Text style={[styles.pickKicker, { color: theme.on }]}>{t("todayHero.todayWorkout")}</Text>
+            <Text style={[styles.pickName, { color: theme.on }]} numberOfLines={3}>
               {name}
             </Text>
           </View>
           {readiness ? <View style={styles.pickReadiness}>{readiness}</View> : null}
         </View>
-        <Text style={styles.pickMeta}>{meta}</Text>
+        <Text style={[styles.pickMeta, { color: theme.on }]}>{meta}</Text>
         {children}
         <View style={{ height: 28 }} />
         <Pressable accessibilityRole="button" onPress={onCoach} style={styles.pickCoach}>
@@ -382,19 +414,27 @@ export function TodayDoneCard({
   note?: string | null;
   readiness?: ReactNode;
 }) {
+  const theme = useSplitTheme();
   return (
-    <View style={styles.doneShadow} testID="today-done-card">
-      <LinearGradient colors={["#2A2118", ZYNC.surface, UI.sunken]} locations={[0, 0.6, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={[styles.pick, styles.doneCard]}>
+    <View style={[styles.doneShadow, { shadowColor: theme.a }]} testID="today-done-card">
+      <LinearGradient
+        colors={[theme.deep, ZYNC.surface, UI.sunken]}
+        locations={[0, 0.6, 1]}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={[styles.pick, styles.doneCard]}
+      >
         <LinearGradient
-          colors={["rgba(255,176,32,0.35)", "rgba(255,176,32,0)"]}
+          colors={[`${theme.a}59`, `${theme.a}00`]}
           start={{ x: 1, y: 0 }}
           end={{ x: 0.45, y: 0.55 }}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
+        <Image source={theme.mascot} style={[styles.pickMascot, { opacity: 0.55 }]} resizeMode="contain" />
         <View style={styles.pickHeader}>
           <View style={styles.pickTitles}>
-            <Text style={[styles.pickKicker, { color: ZYNC.orange }]}>{t("todayHero.doneKicker")}</Text>
+            <Text style={[styles.pickKicker, { color: theme.hi }]}>{t("todayHero.doneKicker")}</Text>
             <Text style={[styles.pickName, { color: ZYNC.ink }]} numberOfLines={3}>
               {name}
             </Text>
@@ -402,7 +442,7 @@ export function TodayDoneCard({
           {readiness ? <View style={styles.pickReadiness}>{readiness}</View> : null}
         </View>
         <Text style={[styles.pickMeta, { color: ZYNC.ghost }]}>{meta}</Text>
-        {note ? <Text style={styles.doneNote}>{note}</Text> : null}
+        {note ? <Text style={[styles.doneNote, { color: theme.hi }]}>{note}</Text> : null}
         <View style={{ height: 22 }} />
         <Pressable accessibilityRole="button" onPress={onCoach} style={[styles.pickCoach, styles.doneCoach]}>
           <MaterialCommunityIcons name="message-text-outline" size={17} color={ZYNC.ink} />
@@ -564,7 +604,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 16 },
   },
   pick: { borderRadius: UI.radius.hero, overflow: "hidden", paddingTop: 22, paddingHorizontal: 22, paddingBottom: 20 },
-  doneCard: { borderWidth: 1, borderColor: "rgba(255,92,0,0.28)" },
+  pickMascot: {
+    position: "absolute",
+    right: -8,
+    bottom: 96,
+    width: 128,
+    height: 160,
+    opacity: 0.92,
+  },
+  doneCard: { borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
   pickHeader: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   pickTitles: { flex: 1, minWidth: 0, paddingRight: 2 },
   pickReadiness: { marginTop: 0, flexShrink: 0 },

@@ -3,6 +3,7 @@ import { useId } from "react";
 import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { ZYNC } from "@/lib/theme";
 
 type HeroGlowProps = {
@@ -63,16 +64,17 @@ const styles = StyleSheet.create({
   wrap: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
 });
 
-/** Everyday light from the mockups: radial-gradient(ellipse 90% 42% at 50% -8%, orange 0.16). */
+/** Everyday light: split-accent bloom (brand orange when no active split). */
 function WarmGlow({ height, width, id, style }: { height: number; width: number; id: string; style?: StyleProp<ViewStyle> }) {
+  const theme = useSplitTheme();
   return (
     <View pointerEvents="none" style={[styles.wrap, { height }, style]}>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
           <RadialGradient id={`w${id}`} cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor={ZYNC.orange} stopOpacity={0.17} />
-            <Stop offset="0.6" stopColor={ZYNC.orange} stopOpacity={0.05} />
-            <Stop offset="1" stopColor={ZYNC.orange} stopOpacity="0" />
+            <Stop offset="0" stopColor={theme.a} stopOpacity={0.2} />
+            <Stop offset="0.55" stopColor={theme.b} stopOpacity={0.08} />
+            <Stop offset="1" stopColor={theme.a} stopOpacity="0" />
           </RadialGradient>
         </Defs>
         <Ellipse cx={width * 0.5} cy={-height * 0.06} rx={width * 0.95} ry={height * 0.62} fill={`url(#w${id})`} />
