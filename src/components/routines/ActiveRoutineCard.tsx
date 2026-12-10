@@ -273,9 +273,9 @@ const styles = StyleSheet.create({
     color: ZYNC.ink,
   },
   nameLong: {
-    fontSize: 22,
-    lineHeight: 24,
-    letterSpacing: -0.6,
+    fontSize: 20,
+    lineHeight: 22,
+    letterSpacing: -0.5,
   },
   nameSecondary: {
     ...TYPE.clash,
