@@ -9,6 +9,7 @@ import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Text } from "@/components/ui/ScaledText";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
+import { FREE_HOY, MERGED } from "@/lib/mergedChrome";
 import { buildActiveWeekDays, type ActiveWeekDay } from "@/lib/routines";
 import { WEEK_DAY_LETTERS } from "@/lib/routines/splitVisual";
 import {
@@ -20,8 +21,11 @@ import { UI, ZYNC } from "@/lib/theme";
 import type { WeekSummary } from "@/lib/weekProgress";
 import { t } from "@/i18n";
 
-/** Preview-only free Hoy explorations. Never applied unless explicitly passed. */
-export type HoyExploreVariant = "v1" | "v2" | "v3" | "v4";
+/**
+ * Dev-only alternate free Hoy directions (V1/V2/V4). Shipped free path is V3.
+ * Ignored in production builds.
+ */
+export type HoyExploreVariant = "v1" | "v2" | "v4";
 
 type Props = {
   name: string;
@@ -39,30 +43,20 @@ type Props = {
   loading?: boolean;
   children?: ReactNode;
   /**
-   * Preview-only visual directions for free / no-split Hoy.
-   * Omit (default) for the shipped neutral card. Pedro picks before any go live.
+   * __DEV__ only. Compare discarded free Hoy directions against shipped V3.
+   * Production always ignores this prop.
    */
   exploreVariant?: HoyExploreVariant;
 };
 
-const BLEND = {
-  orange: "#FF5C00",
-  amber: "#FFB020",
-  yellow: "#FFD56A",
-  ink: "#12131A",
-  softInk: "rgba(18,19,26,0.78)",
-  glass: "rgba(255,255,255,0.22)",
-  glassBorder: "rgba(255,255,255,0.38)",
-  coachBorder: "rgba(18,19,26,0.35)",
-} as const;
-
 /**
  * Hoy merged hero — Rutinas-card language: Entreno de hoy pill, large mascot,
- * weekday strip + week count, Habla + Empezar. Replaces WeekCard + TodayPickCard.
+ * weekday strip + week count, Habla + Empezar.
  *
- * Free / no-split (`theme.id === "brand"`): neutral obsidian card — no mascot,
- * no ghost word, no split wash. Brand orange only on Empezar.
- * Pass `exploreVariant` only from preview routes.
+ * Free / no-split (`theme.id === "brand"`): Pedro V3 — warm orange gradient,
+ * yellow hairline, larger workout name, week pill on top, dark Empezar,
+ * reserved mascot gutter. No mascot / ghost / split wash.
+ * Split themes keep the themed mascot card unchanged.
  */
 export function HoyMergedHero({
   name,
@@ -80,27 +74,25 @@ export function HoyMergedHero({
   exploreVariant,
 }: Props) {
   const theme = useSplitTheme();
-  const neutral = theme.id === "brand";
-  // Explore directions only paint on the free no-split path.
-  const explore = neutral && exploreVariant ? exploreVariant : null;
+  const free = theme.id === "brand";
+  // Dev-only forks of the free card. Production free path is always V3.
+  const explore =
+    free && typeof __DEV__ !== "undefined" && __DEV__ && exploreVariant ? exploreVariant : null;
+  const blend = free; // shipped free = V3 blend
   const baseFit = hoyMergedMascotLayout(theme.id);
   const [cardW, setCardW] = useState(0);
   const [actionsTop, setActionsTop] = useState<number | null>(null);
-  // Feet / props stay above Habla; CTAs paint above the mascot in z-order.
   const mascotFit = fitMascotAboveActions(baseFit, actionsTop, 12);
-  // Split accent for themed heroes; muted chrome for free no-split.
-  const accent = explore ? BLEND.ink : neutral ? ZYNC.ghost : theme.a;
-  const checkOn = explore ? ZYNC.ink : neutral ? ZYNC.ink : chromeOn(theme);
-  // V1–V3 reserve right-side mascot gutter even without a mascot.
-  const titlePad = explore
+
+  const accent = blend ? FREE_HOY.ink : theme.a;
+  const checkOn = blend ? ZYNC.ink : chromeOn(theme);
+  const titlePad = blend
     ? cardW > 0
       ? Math.round(cardW * 0.34)
       : 118
-    : neutral
-      ? 8
-      : cardW > 0
-        ? Math.round(cardW * 0.34)
-        : Math.max(110, mascotFit.textInset - 48);
+    : cardW > 0
+      ? Math.round(cardW * 0.34)
+      : Math.max(110, mascotFit.textInset - 48);
   const primaryLong = name.length >= 12;
   const weekLabel = `${week.done}/${week.target} ${t("progress.thisWeek")}`;
   const weekProgress = week.target > 0 ? week.done / week.target : 0;
@@ -108,8 +100,6 @@ export function HoyMergedHero({
   const strip = useMemo(() => {
     if (weekDays) return weekDays;
     const kind = theme.id === "brand" ? null : theme.id;
-    // Prefer the live weekly target (routine.days.length) so Full Body 2-day
-    // paints two dots, not the template's three.
     const trainingDays = week.target > 0 ? week.target : undefined;
     const mapped = buildActiveWeekDays(kind, {
       trainingDays,
@@ -126,57 +116,64 @@ export function HoyMergedHero({
     return mapped;
   }, [theme.id, week.days, week.target, weekDays]);
 
-  const cardColors = explore
-    ? ([BLEND.orange, "#FF7A18", BLEND.amber, "#E8890A"] as const)
-    : neutral
-      ? ([ZYNC.surface, "#171821", ZYNC.obsidian, "#06070C"] as const)
-      : ([theme.a, theme.b, theme.deep, "#06070C"] as const);
+  const cardColors = blend
+    ? FREE_HOY.cardColors
+    : ([theme.a, theme.b, theme.deep, "#06070C"] as const);
 
-  const startBg = explore ? BLEND.ink : ZYNC.orange;
-  const startFg = explore ? ZYNC.ink : ZYNC.ink;
-  const nameSize = explore === "v3" ? (primaryLong ? 30 : 38) : explore ? (primaryLong ? 26 : 32) : undefined;
+  const nameSize = blend
+    ? primaryLong
+      ? FREE_HOY.nameSizeLong
+      : FREE_HOY.nameSize
+    : undefined;
+
+  // Dev forks: V1 = blend without yellow border; V2 = + glass; V4 = ring instead of dots.
+  const showYellowBorder = blend && explore !== "v1";
+  const showGlass = blend && explore === "v2";
+  const showWeekRing = blend && explore === "v4";
 
   return (
     <View
       style={[
         styles.wrap,
-        explore
-          ? styles.wrapBlend
-          : { shadowColor: neutral ? "#000" : theme.a, shadowOpacity: neutral ? 0.35 : 0.3 },
+        blend
+          ? {
+              shadowColor: FREE_HOY.glow.color,
+              shadowOpacity: FREE_HOY.glow.opacity,
+              shadowRadius: FREE_HOY.glow.radius,
+              shadowOffset: { width: 0, height: FREE_HOY.glow.offsetY },
+              elevation: 16,
+            }
+          : { shadowColor: theme.a, shadowOpacity: 0.3 },
       ]}
       testID="hoy-merged-hero"
-      // Preview captures also key off explore-* on the outer HoyPreview.
-      accessibilityHint={explore ? `explore-${explore}` : undefined}
+      accessibilityHint={explore ? `explore-${explore}` : free ? "free-v3" : undefined}
     >
       <LinearGradient
         colors={[...cardColors]}
-        locations={explore ? [0, 0.28, 0.62, 1] : [0, 0.36, 0.7, 1]}
+        locations={blend ? [...FREE_HOY.cardLocations] : [0, 0.36, 0.7, 1]}
         start={{ x: 0.12, y: 0 }}
         end={{ x: 0.9, y: 1 }}
         style={[
           styles.card,
-          neutral && !explore && styles.cardNeutral,
-          explore && styles.cardBlend,
-          explore === "v3" && styles.cardYellowBorder,
+          blend && styles.cardBlend,
+          showYellowBorder && styles.cardYellowBorder,
         ]}
         onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
       >
         <LinearGradient
           colors={
-            explore
-              ? ["rgba(255,255,255,0.34)", "rgba(255,255,255,0.05)", "rgba(255,176,32,0)"]
-              : neutral
-                ? ["rgba(255,255,255,0.06)", "rgba(255,255,255,0)"]
-                : ["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]
+            blend
+              ? [...FREE_HOY.highlight]
+              : ["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]
           }
-          locations={explore ? [0, 0.35, 0.7] : [0, 0.42]}
+          locations={blend ? [0, 0.35, 0.7] : [0, 0.42]}
           start={{ x: 0.9, y: 0 }}
           end={{ x: 0.25, y: 0.65 }}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
 
-        {explore === "v2" ? (
+        {showGlass ? (
           <View style={styles.glassSheet} pointerEvents="none">
             <LinearGradient
               colors={[
@@ -191,7 +188,7 @@ export function HoyMergedHero({
           </View>
         ) : null}
 
-        {!neutral ? (
+        {!free ? (
           <>
             <LinearGradient
               colors={["rgba(6,7,12,0.55)", "rgba(6,7,12,0.18)", "rgba(6,7,12,0)", "rgba(6,7,12,0.82)"]}
@@ -208,47 +205,31 @@ export function HoyMergedHero({
             <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.2} style={styles.ghost} />
             <HeroMascot theme={theme} fit={mascotFit} />
           </>
-        ) : explore ? (
-          // Keep right gutter clear for a future mascot — no asset, no ghost.
-          <View style={styles.mascotReserve} pointerEvents="none" testID="hoy-explore-mascot-reserve" />
         ) : (
-          <LinearGradient
-            colors={["transparent", "rgba(6,7,12,0.55)"]}
-            locations={[0.55, 1]}
-            style={styles.deep}
-            pointerEvents="none"
-          />
+          <View style={styles.mascotReserve} pointerEvents="none" testID="hoy-free-mascot-reserve" />
         )}
 
         <View style={[styles.titles, { paddingRight: titlePad }]}>
-          {explore ? (
-            <View style={[styles.weekPill, styles.weekPillBlendTop]}>
-              <Text style={[styles.weekPillText, styles.weekPillTextBlend]}>{weekLabel}</Text>
-            </View>
+          {blend ? (
+            <>
+              <View style={[styles.weekPill, styles.weekPillBlendTop]}>
+                <Text style={[styles.weekPillText, styles.weekPillTextBlend]}>{weekLabel}</Text>
+              </View>
+              <Text style={[styles.pillText, styles.pillTextBlend, { marginTop: 10 }]}>
+                {t("todayHero.todayWorkout")}
+              </Text>
+            </>
           ) : (
             <View style={styles.pill}>
-              <View
-                style={[
-                  styles.pillDot,
-                  {
-                    backgroundColor: neutral ? ZYNC.orange : accent,
-                    shadowColor: neutral ? ZYNC.orange : accent,
-                  },
-                ]}
-              />
+              <View style={[styles.pillDot, { backgroundColor: accent, shadowColor: accent }]} />
               <Text style={styles.pillText}>{t("todayHero.todayWorkout")}</Text>
             </View>
-          )}
-          {!explore ? null : (
-            <Text style={[styles.pillText, styles.pillTextBlend, { marginTop: 10 }]}>
-              {t("todayHero.todayWorkout")}
-            </Text>
           )}
           <Text
             style={[
               styles.name,
               primaryLong && styles.nameLong,
-              explore && styles.nameBlend,
+              blend && styles.nameBlend,
               nameSize != null && { fontSize: nameSize, lineHeight: nameSize + 2 },
             ]}
             numberOfLines={2}
@@ -259,12 +240,11 @@ export function HoyMergedHero({
             {name}
           </Text>
           {subtitle ? (
-            <Text style={[styles.meta, explore && styles.metaBlend]} numberOfLines={2}>
+            <Text style={[styles.meta, blend && styles.metaBlend]} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
-          {/* Default: week count under titles. Explore V1–V3 move it to the top. */}
-          {!explore ? (
+          {!blend ? (
             <View style={styles.weekPill}>
               <Text style={styles.weekPillText}>{weekLabel}</Text>
             </View>
@@ -273,7 +253,7 @@ export function HoyMergedHero({
 
         {children}
 
-        {explore === "v4" ? (
+        {showWeekRing ? (
           <View style={styles.weekRingRow} testID="hoy-merged-week">
             <ProgressRing
               size={72}
@@ -281,7 +261,7 @@ export function HoyMergedHero({
               progress={weekProgress}
               from={weekProgress}
               glow
-              colors={[BLEND.ink, BLEND.ink]}
+              colors={[FREE_HOY.ink, FREE_HOY.ink]}
               trackColor="rgba(18,19,26,0.18)"
               glowColor="rgba(18,19,26,0.25)"
             >
@@ -300,13 +280,13 @@ export function HoyMergedHero({
                 <WeekDot
                   key={WEEK_DAY_LETTERS[index]}
                   label={t(`todayHero.dow.${index}`)}
-                  accent={explore ? BLEND.ink : day.done && neutral ? ZYNC.orange : accent}
+                  accent={blend ? FREE_HOY.ink : accent}
                   checkOn={checkOn}
                   planned={day.planned}
                   done={day.done}
                   isToday={day.isToday}
-                  large={Boolean(explore)}
-                  blend={Boolean(explore)}
+                  large={blend}
+                  blend={blend}
                 />
               ))}
             </View>
@@ -321,14 +301,14 @@ export function HoyMergedHero({
           <Pressable
             accessibilityRole="button"
             onPress={onCoach}
-            style={[styles.coach, explore && styles.coachBlend]}
+            style={[styles.coach, blend && styles.coachBlend]}
           >
             <MaterialCommunityIcons
               name="message-text-outline"
               size={16}
-              color={explore ? BLEND.ink : ZYNC.ink}
+              color={blend ? FREE_HOY.ink : ZYNC.ink}
             />
-            <Text style={[styles.coachText, explore && styles.coachTextBlend]}>{coachLabel}</Text>
+            <Text style={[styles.coachText, blend && styles.coachTextBlend]}>{coachLabel}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -337,16 +317,16 @@ export function HoyMergedHero({
             onPress={onPrimary}
             style={({ pressed }) => [
               styles.start,
-              { backgroundColor: startBg },
+              blend && styles.startBlend,
               (pressed || primaryDisabled) && { opacity: 0.85 },
             ]}
           >
             {loading ? (
-              <ActivityIndicator color={startFg} />
+              <ActivityIndicator color={ZYNC.ink} />
             ) : (
               <>
-                <MaterialCommunityIcons name={primaryIcon} size={18} color={startFg} />
-                <Text style={[styles.startText, { color: startFg }]}>{primaryLabel}</Text>
+                <MaterialCommunityIcons name={primaryIcon} size={18} color={ZYNC.ink} />
+                <Text style={styles.startText}>{primaryLabel}</Text>
               </>
             )}
           </Pressable>
@@ -360,23 +340,23 @@ export function HoyMergedHero({
 export function HoyStatsRow({
   kcal,
   activeLabel,
-  explore = false,
+  emphasize = false,
 }: {
   kcal: number;
   activeLabel: string;
-  /** Bigger numbers for blend explore previews. */
-  explore?: boolean;
+  /** Larger Clash figures (free V3 Hoy). */
+  emphasize?: boolean;
 }) {
   return (
     <View style={styles.statsRow} testID="hoy-merged-stats">
-      <View style={styles.statChip}>
-        <Text style={[styles.statValue, explore && styles.statValueExplore]}>
+      <View style={[styles.statChip, { borderColor: MERGED.border, backgroundColor: MERGED.panel }]}>
+        <Text style={[styles.statValue, emphasize && styles.statValueEmphasize]}>
           {kcal.toLocaleString()}
         </Text>
         <Text style={styles.statLabel}>{t("todayHero.kcalWeek")}</Text>
       </View>
-      <View style={styles.statChip}>
-        <Text style={[styles.statValue, explore && styles.statValueExplore]}>{activeLabel}</Text>
+      <View style={[styles.statChip, { borderColor: MERGED.border, backgroundColor: MERGED.panel }]}>
+        <Text style={[styles.statValue, emphasize && styles.statValueEmphasize]}>{activeLabel}</Text>
         <Text style={styles.statLabel}>{t("todayHero.active")}</Text>
       </View>
     </View>
@@ -402,7 +382,7 @@ function WeekDot({
   large?: boolean;
   blend?: boolean;
 }) {
-  const size = large ? 24 : 20;
+  const size = large ? MERGED.dotLarge : MERGED.dot;
   const inner = (
     <View
       style={[
@@ -446,7 +426,7 @@ function WeekDot({
           style={[
             styles.dotTodayRing,
             large && { width: 28, height: 28, borderRadius: 14 },
-            blend && { borderColor: BLEND.ink },
+            blend && { borderColor: FREE_HOY.ink },
           ]}
         >
           {inner}
@@ -457,8 +437,8 @@ function WeekDot({
       <Text
         style={[
           styles.dow,
-          isToday && { color: blend ? BLEND.ink : ZYNC.ink },
-          blend && !isToday && { color: BLEND.softInk },
+          isToday && { color: blend ? FREE_HOY.ink : ZYNC.ink },
+          blend && !isToday && { color: FREE_HOY.softInk },
         ]}
         maxFontSizeMultiplier={1.1}
       >
@@ -476,13 +456,6 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 12 },
   },
-  wrapBlend: {
-    shadowColor: BLEND.orange,
-    shadowOpacity: 0.55,
-    shadowRadius: 28,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 16,
-  },
   card: {
     borderRadius: UI.radius.hero,
     overflow: "hidden",
@@ -491,18 +464,13 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     minHeight: 300,
   },
-  cardNeutral: {
-    minHeight: 280,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-  },
   cardBlend: {
     minHeight: 300,
     borderWidth: 0,
   },
   cardYellowBorder: {
-    borderWidth: 2.5,
-    borderColor: BLEND.yellow,
+    borderWidth: FREE_HOY.borderWidth,
+    borderColor: FREE_HOY.yellow,
   },
   glassSheet: {
     ...StyleSheet.absoluteFill,
@@ -530,9 +498,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: "rgba(6,7,12,0.45)",
+    backgroundColor: MERGED.pill,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
+    borderColor: MERGED.pillBorder,
   },
   pillDot: {
     width: 7,
@@ -544,7 +512,7 @@ const styles = StyleSheet.create({
   },
   pillText: { ...TYPE.satoshiBold, fontSize: 12, color: ZYNC.ink },
   pillTextBlend: {
-    color: BLEND.ink,
+    color: FREE_HOY.ink,
     letterSpacing: 0.6,
     textTransform: "uppercase",
     fontSize: 11,
@@ -560,7 +528,7 @@ const styles = StyleSheet.create({
   nameLong: { fontSize: 24, lineHeight: 26, letterSpacing: -0.6 },
   nameBlend: {
     marginTop: 8,
-    color: BLEND.ink,
+    color: FREE_HOY.ink,
     letterSpacing: -0.7,
   },
   meta: {
@@ -568,10 +536,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 13,
     lineHeight: 18,
-    color: "rgba(255,255,255,0.7)",
+    color: MERGED.meta,
   },
   metaBlend: {
-    color: BLEND.softInk,
+    color: FREE_HOY.softInk,
   },
   weekPill: {
     alignSelf: "flex-start",
@@ -581,12 +549,12 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: "rgba(6,7,12,0.4)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: MERGED.pillBorder,
   },
   weekPillBlendTop: {
     marginTop: 0,
-    backgroundColor: "rgba(18,19,26,0.18)",
-    borderColor: "rgba(18,19,26,0.22)",
+    backgroundColor: FREE_HOY.weekPill,
+    borderColor: FREE_HOY.weekPillBorder,
   },
   weekPillText: {
     ...TYPE.satoshiBold,
@@ -594,7 +562,7 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.82)",
   },
   weekPillTextBlend: {
-    color: BLEND.ink,
+    color: FREE_HOY.ink,
   },
   weekRow: {
     marginTop: 16,
@@ -611,7 +579,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 18,
     letterSpacing: -0.4,
-    color: BLEND.ink,
+    color: FREE_HOY.ink,
   },
   weekRingLabel: {
     ...TYPE.satoshiBold,
@@ -619,14 +587,14 @@ const styles = StyleSheet.create({
     fontSize: 7,
     letterSpacing: 0.6,
     textTransform: "uppercase",
-    color: BLEND.softInk,
+    color: FREE_HOY.softInk,
   },
   week: { flexDirection: "row", alignItems: "flex-end", gap: 7 },
   day: { alignItems: "center", width: 22 },
   dot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: MERGED.dot,
+    height: MERGED.dot,
+    borderRadius: MERGED.dot / 2,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
@@ -647,25 +615,24 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: "rgba(255,255,255,0.72)",
   },
-  // Above the mascot (z3) so Habla / Empezar never sit under feet or props.
   actions: { marginTop: 14, gap: 10, zIndex: 8 },
   coach: {
     height: 46,
     borderRadius: 23,
     borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.32)",
-    backgroundColor: "rgba(255,255,255,0.08)",
+    borderColor: MERGED.glassBorder,
+    backgroundColor: MERGED.glassFill,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
   coachBlend: {
-    borderColor: BLEND.coachBorder,
-    backgroundColor: "rgba(255,255,255,0.28)",
+    borderColor: FREE_HOY.coachBorder,
+    backgroundColor: FREE_HOY.coachFill,
   },
   coachText: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
-  coachTextBlend: { color: BLEND.ink },
+  coachTextBlend: { color: FREE_HOY.ink },
   start: {
     height: 54,
     borderRadius: 27,
@@ -674,6 +641,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+  },
+  startBlend: {
+    backgroundColor: FREE_HOY.ink,
   },
   startText: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
   statsRow: {
@@ -685,12 +655,10 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    backgroundColor: "rgba(28,30,38,0.88)",
     paddingVertical: 12,
     paddingHorizontal: 14,
   },
   statValue: { ...TYPE.clash, fontSize: 22, letterSpacing: -0.4, color: ZYNC.ink },
-  statValueExplore: { fontSize: 26, lineHeight: 28, letterSpacing: -0.6 },
+  statValueEmphasize: { fontSize: 26, lineHeight: 28, letterSpacing: -0.6 },
   statLabel: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost },
 });

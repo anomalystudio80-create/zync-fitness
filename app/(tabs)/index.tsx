@@ -431,7 +431,11 @@ export default function TodayScreen() {
                   primaryDisabled={isRecoveryPlan && sessionStarted}
                   onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
                 />
-                <HoyStatsRow kcal={week.kcal} activeLabel={weekActiveLabel} />
+                <HoyStatsRow
+                  kcal={week.kcal}
+                  activeLabel={weekActiveLabel}
+                  emphasize={theme.id === "brand"}
+                />
               </>
             )
           ) : (

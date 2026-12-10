@@ -178,8 +178,8 @@ function HoyPreview({
           onPrimary={() => undefined}
           exploreVariant={explore ?? undefined}
         />
-        <HoyStatsRow kcal={week.kcal} activeLabel={activeLabel} explore={Boolean(explore)} />
-        {!explore ? (
+        <HoyStatsRow kcal={week.kcal} activeLabel={activeLabel} emphasize={neutral} />
+        {!neutral ? (
           <>
             <TodayReadinessRow
               score={93}
@@ -405,7 +405,8 @@ function RutinasPreview({ kind, title }: { kind: SplitThemeId; title: string }) 
 }
 
 function parseExplore(value: string): HoyExploreVariant | null {
-  if (value === "v1" || value === "v2" || value === "v3" || value === "v4") return value;
+  // V3 shipped as the free default — only discarded directions stay previewable.
+  if (value === "v1" || value === "v2" || value === "v4") return value;
   return null;
 }
 

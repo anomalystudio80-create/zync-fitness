@@ -14,6 +14,18 @@ test("ThemePanel is the shared merged-card surface for GlowCard and SurfaceCard"
   assert.match(glow, /ThemePanel/);
   assert.match(surface, /ThemePanel/);
   assert.match(chrome, /export const MERGED/);
+  assert.match(chrome, /export const FREE_HOY/);
+  assert.match(chrome, /yellow/);
+});
+
+test("Free no-split Hoy ships V3 blend tokens (yellow border, dark Empezar)", () => {
+  const hero = read("src/components/today/HoyMergedHero.tsx");
+  assert.match(hero, /FREE_HOY/);
+  assert.match(hero, /cardYellowBorder/);
+  assert.match(hero, /startBlend/);
+  assert.match(hero, /hoy-free-mascot-reserve/);
+  assert.match(hero, /__DEV__/);
+  assert.doesNotMatch(hero, /HoyExploreVariant = "v1" \| "v2" \| "v3" \| "v4"/);
 });
 
 test("WeekCard and ProtocolHud use ThemePanel chrome", () => {

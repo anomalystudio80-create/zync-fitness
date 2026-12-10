@@ -803,11 +803,12 @@ const es: DeepString<Translation> = {
     done: "Listo",
   },
   fallback: {
-    pushTitle: "Empuje · fuerza",
+    // Workout / protocol day names stay English (Pedro).
+    pushTitle: "Push",
     pushFocus: "Pecho, hombros, tríceps",
-    pullTitle: "Jalón · fuerza",
+    pullTitle: "Pull",
     pullFocus: "Espalda, dorsales, bíceps",
-    lowerTitle: "Tren inferior",
+    lowerTitle: "Lower body",
     lowerFocus: "Cuádriceps, glúteos, isquios",
     recoveryFemale: "Prioriza el sueño y descansa un poco más entre días pesados de pierna.",
     recoveryDefault: "Sueño, proteína y 48 horas antes de repetir la misma zona.",

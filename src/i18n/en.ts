@@ -799,9 +799,9 @@ const en = {
     done: "Done",
   },
   fallback: {
-    pushTitle: "Push strength",
+    pushTitle: "Push",
     pushFocus: "Chest, shoulders, triceps",
-    pullTitle: "Pull strength",
+    pullTitle: "Pull",
     pullFocus: "Back, lats, biceps",
     lowerTitle: "Lower body",
     lowerFocus: "Quads, glutes, hamstrings",

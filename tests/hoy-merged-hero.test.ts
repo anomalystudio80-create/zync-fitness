@@ -18,10 +18,16 @@ test("Hoy merged hero clears Habla via onLayout fit and keeps week label in the 
   assert.match(today, /loggedToday \? \([\s\S]*WeekCard/);
 });
 
-test("free no-split HoyMergedHero is neutral: no mascot, no ghost, brand CTA only", () => {
+test("free no-split HoyMergedHero ships V3 blend: yellow border, dark Empezar, no mascot/ghost", () => {
   const hero = read("src/components/today/HoyMergedHero.tsx");
-  assert.match(hero, /neutral = theme\.id === "brand"/);
-  assert.match(hero, /cardNeutral/);
-  assert.match(hero, /!neutral \? \([\s\S]*HeroMascot/);
-  assert.match(hero, /!neutral \? \([\s\S]*SplitGhostWord/);
+  const chrome = read("src/lib/mergedChrome.ts");
+  assert.match(hero, /const free = theme\.id === "brand"/);
+  assert.match(hero, /FREE_HOY/);
+  assert.match(hero, /cardYellowBorder/);
+  assert.match(hero, /startBlend/);
+  assert.match(hero, /hoy-free-mascot-reserve/);
+  assert.match(hero, /!free \? \([\s\S]*HeroMascot/);
+  assert.match(hero, /!free \? \([\s\S]*SplitGhostWord/);
+  assert.match(chrome, /export const FREE_HOY/);
+  assert.match(chrome, /yellow:\s*"#FFD56A"/);
 });
