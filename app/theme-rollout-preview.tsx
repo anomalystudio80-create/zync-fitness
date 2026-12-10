@@ -22,7 +22,13 @@ import { ForceSplitTheme, useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { setLanguage, t } from "@/i18n";
 import type { FlexCardData } from "@/lib/flexCard";
 import { TYPE } from "@/lib/fonts";
-import { isSplitKind, type CustomRoutine, type SplitKind } from "@/lib/routines";
+import {
+  buildActiveWeekDays,
+  isSplitKind,
+  SPLIT_OPTIONS,
+  type CustomRoutine,
+  type SplitKind,
+} from "@/lib/routines";
 import type { SplitThemeId } from "@/lib/splitTheme";
 import { makeTheme } from "@/lib/splitTheme";
 import { ZYNC } from "@/lib/theme";
@@ -170,34 +176,61 @@ function RestDockPreview() {
   );
 }
 
-function previewRoutine(kind: SplitThemeId, title: string): CustomRoutine {
+function previewRoutineName(kind: SplitThemeId): string {
+  // Mock-v2 titles: "PHUL de Pedro", "PPL de Pedro", "Arnold de Pedro"…
+  if (kind === "ppl_3" || kind === "ppl_6") return "PPL de Pedro";
+  if (kind === "upper_lower") return "Upper/Lower de Pedro";
+  if (kind === "full_body") return "Full Body de Pedro";
   const ghost = makeTheme(kind).ghost;
+  return `${ghost} de Pedro`;
+}
+
+function previewRoutine(kind: SplitThemeId, title: string): CustomRoutine {
+  const splitKind = kind === "brand" ? "custom" : kind;
+  const dayCount =
+    kind !== "brand" ? (SPLIT_OPTIONS.find((row) => row.kind === kind)?.defaultDays ?? 4) : 4;
   return {
     id: `preview-${kind}`,
-    name: `${ghost} de Pedro`,
-    splitKind: kind === "brand" ? "custom" : kind,
+    name: previewRoutineName(kind),
+    splitKind,
     source: kind === "brand" ? "custom" : "template",
-    days: [
-      { id: "d1", day: 1, name: title, focus: title, exercises: [] },
-      { id: "d2", day: 2, name: "Día 2", focus: "", exercises: [] },
-      { id: "d3", day: 3, name: "Día 3", focus: "", exercises: [] },
-      { id: "d4", day: 4, name: "Día 4", focus: "", exercises: [] },
-    ],
+    days: Array.from({ length: dayCount }, (_, index) => ({
+      id: `d${index + 1}`,
+      day: index + 1,
+      name: index === 0 ? title : `Día ${index + 1}`,
+      focus: index === 0 ? title : "",
+      exercises: [],
+    })),
     createdAt: "2026-12-10T12:00:00Z",
     updatedAt: "2026-12-10T12:00:00Z",
   };
+}
+
+/** Demo strip matching mock-v2: a couple completed, today ring, planned dashes. */
+function previewWeekDays(kind: SplitThemeId) {
+  const split = kind === "brand" ? null : (kind as SplitKind);
+  const planned = [...(SPLIT_OPTIONS.find((row) => row.kind === split)?.weekDays ?? [0, 2, 4])];
+  const todayIndex = planned[Math.min(2, planned.length - 1)] ?? 2;
+  const doneIndexes = planned.filter((d) => d < todayIndex).slice(0, 2);
+  return buildActiveWeekDays(split, { todayIndex, doneIndexes });
 }
 
 function RutinasPreview({ kind, title }: { kind: SplitThemeId; title: string }) {
   const theme = useSplitTheme();
   const insets = useSafeAreaInsets();
   const routine = useMemo(() => previewRoutine(kind, title), [kind, title]);
+  const weekDays = useMemo(() => previewWeekDays(kind), [kind]);
   return (
     <View style={[styles.root, { paddingTop: insets.top + 8 }]} testID="theme-rollout-rutinas">
       <ScreenBackground color={theme.a} secondary={theme.b} variant="stage" style={StyleSheet.absoluteFill} />
       <View style={{ paddingHorizontal: 20 }}>
         <PageHeader title={t("routines.listTitle")} />
-        <ActiveRoutineCard routine={routine} onPress={() => undefined} onOpenEditor={() => undefined} />
+        <ActiveRoutineCard
+          routine={routine}
+          weekDays={weekDays}
+          onPress={() => undefined}
+          onOpenEditor={() => undefined}
+        />
         <View style={styles.rutinasActions}>
           <View style={[styles.rutinasChip, { borderColor: `${theme.a}73`, backgroundColor: `${theme.a}1F` }]}>
             <Text style={[styles.rutinasChipText, { color: theme.hi }]}>{t("routines.pickSplit")}</Text>

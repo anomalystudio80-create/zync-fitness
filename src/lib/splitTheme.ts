@@ -130,6 +130,35 @@ export const HOY_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
 };
 
 /**
+ * Mis rutinas active card — large right-half figure (mock-v2). Crops at the
+ * card edge; feet clear the weekday/Editar row via fitMascotAboveActions.
+ */
+const RUTINAS_MASCOT_DEFAULT: HoyMascotLayout = {
+  width: 188,
+  height: 228,
+  right: -18,
+  top: 2,
+  textInset: 168,
+};
+
+export const RUTINAS_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
+  brand: RUTINAS_MASCOT_DEFAULT,
+  // ~half card width, nearly full height; right-cropped; behind footer z-order.
+  full_body: { width: 192, height: 232, right: -20, top: 0, textInset: 170 },
+  upper_lower: { width: 186, height: 226, right: -16, top: 2, textInset: 172, cropLeft: 0.05 },
+  ppl_3: { width: 182, height: 222, right: -14, top: 4, textInset: 174, cropLeft: 0.08 },
+  ppl_6: { width: 182, height: 222, right: -14, top: 4, textInset: 174, cropLeft: 0.08 },
+  arnold: { width: 190, height: 230, right: -18, top: -2, textInset: 170 },
+  bro: { width: 186, height: 226, right: -18, top: 2, textInset: 166 },
+  phul: { width: 176, height: 220, right: -10, top: 4, textInset: 178, cropLeft: 0.22 },
+};
+
+export function rutinasMascotLayout(id: SplitThemeId | null | undefined): HoyMascotLayout {
+  if (!id) return RUTINAS_MASCOT_DEFAULT;
+  return RUTINAS_MASCOT_LAYOUT[id] ?? RUTINAS_MASCOT_DEFAULT;
+}
+
+/**
  * Shrink / tuck a mascot frame so its bottom stays `gap` px above the first
  * action row. `actionsTop` is the row's Y inside the card (from onLayout).
  */

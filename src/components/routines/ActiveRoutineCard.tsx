@@ -1,101 +1,196 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { HeroMascot } from "@/components/routines/HeroMascot";
 import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
-import { isSplitKind, type CustomRoutine } from "@/lib/routines";
-import { fitMascotAboveActions, hoyMascotLayout, makeTheme } from "@/lib/splitTheme";
+import {
+  activeRoutineSubtitle,
+  buildActiveWeekDays,
+  isSplitKind,
+  type ActiveWeekDay,
+  type CustomRoutine,
+} from "@/lib/routines";
+import { WEEK_DAY_LETTERS } from "@/lib/routines/splitVisual";
+import { chromeOn, makeTheme, rutinasMascotLayout } from "@/lib/splitTheme";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
+export type { ActiveWeekDay };
+export { activeRoutineSubtitle, buildActiveWeekDays };
+
 type Props = {
   routine: CustomRoutine;
+  /** Whole card opens the routine (mock-v2 has no separate Ver rutina CTA). */
   onPress: () => void;
   onOpenEditor?: () => void;
+  /**
+   * Mon…Sun strip. When omitted, planned days come from the split template
+   * and today is the local weekday (nothing marked done).
+   */
+  weekDays?: readonly ActiveWeekDay[];
 };
 
 /**
- * Split-themed active-routine hero on Mis rutinas — same ghost word + mascot
- * language as the carousel and Hoy pick card.
+ * Mock-v2 active-routine hero on Mis rutinas: Activa pill, large right mascot,
+ * ghost word, weekday strip + Editar. Whole card is the "Ver rutina" tap.
  */
-export function ActiveRoutineCard({ routine, onPress, onOpenEditor }: Props) {
+export function ActiveRoutineCard({ routine, onPress, onOpenEditor, weekDays }: Props) {
   const kind = isSplitKind(routine.splitKind) ? routine.splitKind : null;
   const theme = makeTheme(kind);
-  const baseFit = hoyMascotLayout(theme.id);
+  // Large right-half figure — sits behind the footer via z-order (mock-v2),
+  // not shrunk above the dots like the Hoy Habla CTA clearance.
+  const mascotFit = rutinasMascotLayout(theme.id);
   const [cardW, setCardW] = useState(0);
-  const [actionsTop, setActionsTop] = useState<number | null>(null);
-  const mascotFit = fitMascotAboveActions(baseFit, actionsTop);
+  const strip = useMemo(
+    () => weekDays ?? buildActiveWeekDays(kind),
+    [kind, weekDays],
+  );
+  const subtitle = activeRoutineSubtitle(kind, routine.days.length);
+  const accent = theme.a;
+  const checkOn = chromeOn(theme);
 
   return (
     <View style={[styles.wrap, { shadowColor: theme.a }]} testID="active-routine-card">
-      <LinearGradient
-        colors={[theme.a, theme.b, theme.deep]}
-        locations={[0, 0.48, 1]}
-        start={{ x: 0.1, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={styles.card}
-        onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={routine.name}
+        onPress={onPress}
+        style={({ pressed }) => [pressed && { opacity: 0.96 }]}
       >
         <LinearGradient
-          colors={["rgba(255,255,255,0.16)", "rgba(255,255,255,0)"]}
-          locations={[0, 0.4]}
-          start={{ x: 0.85, y: 0 }}
-          end={{ x: 0.2, y: 0.7 }}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-        <LinearGradient
-          colors={["rgba(6,7,12,0.94)", "rgba(6,7,12,0.7)", "rgba(6,7,12,0.22)", "rgba(6,7,12,0)"]}
-          locations={[0, 0.35, 0.7, 1]}
-          start={{ x: 0, y: 0.55 }}
-          end={{ x: 1, y: 0.3 }}
-          style={styles.scrim}
-          pointerEvents="none"
-        />
-        <LinearGradient
-          colors={["transparent", "rgba(6,7,12,0.25)", "rgba(6,7,12,0.55)", "rgba(6,7,12,0.9)"]}
-          locations={[0, 0.35, 0.68, 1]}
-          style={styles.deep}
-          pointerEvents="none"
-        />
-        <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.18} style={styles.ghost} />
-        <HeroMascot theme={theme} fit={mascotFit} />
-        <View style={[styles.titles, { paddingRight: mascotFit.textInset }]}>
-          <Text style={styles.kicker}>{t("routines.active")}</Text>
-          <Text style={styles.name} numberOfLines={2}>
-            {routine.name}
-          </Text>
-          <Text style={styles.meta}>
-            {t("routines.days", { count: routine.days.length })}
-            {kind ? ` · ${theme.ghost}` : ""}
-          </Text>
-        </View>
-        <View
-          style={styles.actions}
-          onLayout={(event) => setActionsTop(event.nativeEvent.layout.y)}
-          testID="active-routine-actions"
+          colors={[theme.a, theme.b, theme.deep, "#06070C"]}
+          locations={[0, 0.38, 0.72, 1]}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={styles.card}
+          onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
         >
-          {onOpenEditor ? (
-            <Pressable accessibilityRole="button" onPress={onOpenEditor} style={styles.secondary}>
-              <MaterialCommunityIcons name="pencil-outline" size={16} color={ZYNC.ink} />
-              <Text style={styles.secondaryText}>{t("routines.edit")}</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={routine.name}
-            onPress={onPress}
-            style={styles.primary}
-          >
-            <Text style={styles.primaryText}>{t("routines.openRoutine")}</Text>
-            <MaterialCommunityIcons name="chevron-right" size={18} color={ZYNC.ink} />
-          </Pressable>
-        </View>
-      </LinearGradient>
+          <LinearGradient
+            colors={["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]}
+            locations={[0, 0.42]}
+            start={{ x: 0.9, y: 0 }}
+            end={{ x: 0.25, y: 0.65 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <LinearGradient
+            colors={["rgba(6,7,12,0.55)", "rgba(6,7,12,0.18)", "rgba(6,7,12,0)", "rgba(6,7,12,0.82)"]}
+            locations={[0, 0.28, 0.55, 1]}
+            style={styles.scrim}
+            pointerEvents="none"
+          />
+          <LinearGradient
+            colors={["transparent", "rgba(6,7,12,0.35)", "rgba(6,7,12,0.88)"]}
+            locations={[0, 0.45, 1]}
+            style={styles.deep}
+            pointerEvents="none"
+          />
+          <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.2} style={styles.ghost} />
+          {/* Behind titles + footer — large right half, cropped by card overflow. */}
+          <HeroMascot theme={theme} fit={mascotFit} />
+
+          <View style={[styles.titles, { paddingRight: Math.max(120, mascotFit.textInset - 20) }]}>
+            <View style={styles.activePill}>
+              <View style={[styles.activeDot, { backgroundColor: accent, shadowColor: accent }]} />
+              <Text style={styles.activeText}>{t("routines.active")}</Text>
+            </View>
+            <Text style={styles.name} numberOfLines={2}>
+              {routine.name}
+            </Text>
+            <Text style={styles.meta} numberOfLines={2}>
+              {subtitle}
+            </Text>
+          </View>
+
+          <View style={styles.footer} testID="active-routine-actions">
+            <View style={styles.week} accessibilityRole="summary">
+              {strip.map((day, index) => (
+                <WeekDot
+                  key={WEEK_DAY_LETTERS[index]}
+                  label={t(`todayHero.dow.${index}`)}
+                  accent={accent}
+                  checkOn={checkOn}
+                  planned={day.planned}
+                  done={day.done}
+                  isToday={day.isToday}
+                />
+              ))}
+            </View>
+            {onOpenEditor ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("routines.edit")}
+                onPress={onOpenEditor}
+                hitSlop={8}
+                style={styles.edit}
+                testID="active-routine-edit"
+              >
+                <MaterialCommunityIcons name="pencil-outline" size={15} color={ZYNC.ink} />
+                <Text style={styles.editText}>{t("routines.edit")}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </LinearGradient>
+      </Pressable>
+    </View>
+  );
+}
+
+function WeekDot({
+  label,
+  accent,
+  checkOn,
+  planned,
+  done,
+  isToday,
+}: {
+  label: string;
+  accent: string;
+  checkOn: string;
+  planned: boolean;
+  done: boolean;
+  isToday: boolean;
+}) {
+  const inner = (
+    <View
+      style={[
+        styles.dot,
+        done && {
+          backgroundColor: accent,
+          borderColor: accent,
+          shadowColor: accent,
+          shadowOpacity: 0.55,
+          shadowRadius: 7,
+          shadowOffset: { width: 0, height: 0 },
+        },
+        !done &&
+          planned && {
+            backgroundColor: "transparent",
+            borderColor: accent,
+            borderStyle: "dashed",
+            borderWidth: 1.5,
+          },
+        !done &&
+          !planned && {
+            backgroundColor: "rgba(255,255,255,0.1)",
+            borderColor: "transparent",
+          },
+      ]}
+    >
+      {done ? <MaterialCommunityIcons name="check" size={12} color={checkOn} /> : null}
+    </View>
+  );
+
+  return (
+    <View style={styles.day} accessible accessibilityLabel={`${label}${done ? ", ✓" : ""}`}>
+      {isToday && !done ? <View style={styles.dotTodayRing}>{inner}</View> : inner}
+      <Text style={[styles.dow, isToday && { color: ZYNC.ink }]} maxFontSizeMultiplier={1.1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -104,66 +199,108 @@ const styles = StyleSheet.create({
   wrap: {
     marginTop: 8,
     overflow: "visible",
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.3,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 12 },
   },
   card: {
     borderRadius: UI.radius.hero,
     overflow: "hidden",
-    paddingTop: 20,
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    minHeight: 228,
+    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    minHeight: 236,
   },
-  // Full-width fade — a fixed % width hard-cuts a vertical edge behind the mascot.
   scrim: { ...StyleSheet.absoluteFill },
-  deep: { position: "absolute", left: 0, right: 0, bottom: 0, height: "60%" },
-  ghost: { top: "10%", left: "10%" },
-  titles: { flex: 1, minWidth: 0, zIndex: 5 },
-  kicker: {
+  deep: { position: "absolute", left: 0, right: 0, bottom: 0, height: "58%" },
+  ghost: { top: "6%", left: "18%" },
+  titles: { flex: 1, minWidth: 0, zIndex: 5, paddingRight: 140 },
+  activePill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: "rgba(6,7,12,0.45)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+  },
+  activeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    shadowOpacity: 0.8,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  activeText: {
     ...TYPE.satoshiBold,
-    fontSize: 11,
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
-    color: "rgba(255,255,255,0.78)",
+    fontSize: 12,
+    color: ZYNC.ink,
   },
   name: {
     ...TYPE.clash,
-    marginTop: 8,
-    fontSize: 28,
-    lineHeight: 31,
-    letterSpacing: -0.8,
+    marginTop: 12,
+    fontSize: 30,
+    lineHeight: 32,
+    letterSpacing: -0.9,
     color: ZYNC.ink,
   },
   meta: {
-    ...TYPE.satoshiBold,
-    marginTop: 10,
+    ...TYPE.satoshi,
+    marginTop: 8,
     fontSize: 13,
-    color: "rgba(255,255,255,0.78)",
+    lineHeight: 18,
+    color: "rgba(255,255,255,0.7)",
   },
-  // Above the mascot (z3) so Editar / Ver never sit under feet or props.
-  actions: { marginTop: 22, gap: 10, zIndex: 8 },
-  secondary: {
-    height: 44,
-    borderRadius: 22,
+  // Above the mascot so dots / Editar never sit under feet or props.
+  footer: {
+    marginTop: 22,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: 10,
+    zIndex: 8,
+  },
+  week: { flexDirection: "row", alignItems: "flex-end", gap: 7, flexShrink: 1 },
+  day: { alignItems: "center", width: 22 },
+  dot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.32)",
-    backgroundColor: "rgba(255,255,255,0.08)",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
+    borderColor: "transparent",
   },
-  secondaryText: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
-  primary: {
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: ZYNC.obsidian,
-    flexDirection: "row",
+  dotTodayRing: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+  },
+  dow: {
+    ...TYPE.satoshiBold,
+    marginTop: 4,
+    fontSize: 10,
+    color: "rgba(255,255,255,0.72)",
+  },
+  edit: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.28)",
+    backgroundColor: "rgba(10,11,16,0.42)",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
+    flexShrink: 0,
   },
-  primaryText: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
+  editText: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ink },
 });
