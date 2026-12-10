@@ -60,6 +60,12 @@ import type { ChatController, ChatMessage } from "@/types/chat";
 import type { CoachMessage, UserProfile, WorkoutWithExercises } from "@/types/database";
 import type { ProtocolDay } from "@/services/aiCoach";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
+import {
+  activeRoutineDay,
+  matchingRoutineDay,
+  routineDayMuscleGroups,
+  type CustomRoutine,
+} from "@/lib/routines";
 import { t } from "@/i18n";
 import { router } from "expo-router";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
@@ -84,6 +90,7 @@ export function useCheckInChat(
   boardReady = false,
   todayWorkout: WorkoutWithExercises | null = null,
   selectedProtocolDay = 1,
+  activeCustomRoutine: CustomRoutine | null = null,
 ): ChatController {
   const { protocol } = useUserProfile();
   const coachStyle = useCoachStyle();
@@ -166,6 +173,7 @@ export function useCheckInChat(
           night,
           selectedProtocolDay,
           coachStyle.tone,
+          customPlanDay(activeCustomRoutine, todayWorkout, selectedProtocolDay, recent),
         );
         const request: TrainerRequest = {
           context,
@@ -216,7 +224,16 @@ export function useCheckInChat(
         setIsThinking(false);
       }
     },
-    [coachStyle.tone, profile, protocol, selectedProtocolDay, snapshot, targetMuscles],
+    [
+      activeCustomRoutine,
+      coachStyle.tone,
+      profile,
+      protocol,
+      selectedProtocolDay,
+      snapshot,
+      targetMuscles,
+      todayWorkout,
+    ],
   );
 
   useEffect(() => {
@@ -230,12 +247,20 @@ export function useCheckInChat(
         t("chat.qr.rest"),
       ]);
       setMessages([
-        queuedOpener(snapshot, targetMuscles, todayWorkout, protocol, selectedProtocolDay),
+        queuedOpener(
+          snapshot,
+          targetMuscles,
+          todayWorkout,
+          protocol,
+          selectedProtocolDay,
+          activeCustomRoutine,
+        ),
       ]);
       return;
     }
     void run(null);
   }, [
+    activeCustomRoutine,
     boardReady,
     profile,
     protocol,
@@ -504,6 +529,7 @@ function queuedOpener(
   workout: WorkoutWithExercises | null,
   protocol: { split: ProtocolDay[] } | null,
   selectedDay: number,
+  customRoutine: CustomRoutine | null = null,
 ): ChatMessage {
   const hot = snapshot.heated
     .slice(0, 2)
@@ -514,8 +540,20 @@ function queuedOpener(
   const heat = hot.length
     ? t("chat.stillRed", { names: joinAnd(hot), count: hot.length })
     : t("chat.recovered");
-  const day = protocol?.split.find((entry) => entry.day === selectedDay) ?? null;
-  const title = day ? `${t("common.day", { n: day.day })} ${day.title}` : null;
+  const customDay =
+    customRoutine && workout
+      ? matchingRoutineDay(workout, customRoutine)
+      : customRoutine
+        ? customRoutine.days.find((entry) => entry.day === selectedDay) ?? null
+        : null;
+  const day = customDay
+    ? null
+    : (protocol?.split.find((entry) => entry.day === selectedDay) ?? null);
+  const title = customDay
+    ? `${t("common.day", { n: customDay.day })} ${customDay.name}`
+    : day
+      ? `${t("common.day", { n: day.day })} ${day.title}`
+      : null;
   const lifts = (workout?.exercises ?? [])
     .map((exercise) => exercise.exercise_name)
     .filter(Boolean)
@@ -538,6 +576,27 @@ function queuedOpener(
   return notice(
     `${heat}${plan}${pins} ${t("chat.finishOnToday")}`,
   );
+}
+
+function customPlanDay(
+  routine: CustomRoutine | null,
+  workout: WorkoutWithExercises | null,
+  selectedDay: number,
+  recent: WorkoutWithExercises[],
+) {
+  if (!routine) return null;
+  const day =
+    (workout ? matchingRoutineDay(workout, routine) : null) ??
+    routine.days.find((entry) => entry.day === selectedDay) ??
+    activeRoutineDay(routine, recent);
+  return {
+    day: day.day,
+    title: day.name,
+    focusMuscles: routineDayMuscleGroups(day),
+    otherTitles: routine.days
+      .filter((entry) => entry.day !== day.day)
+      .map((entry) => entry.name),
+  };
 }
 
 function joinAnd(names: string[]): string {

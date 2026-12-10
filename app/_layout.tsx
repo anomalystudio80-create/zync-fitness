@@ -3,6 +3,7 @@ import "@/i18n";
 import { StatusBar } from "expo-status-bar";
 
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { RoutinesProvider } from "@/hooks/RoutinesProvider";
 import { UserProfileProvider } from "@/hooks/UserProfileProvider";
 import { SubscriptionProvider } from "@/lib/subscription";
 import { useZyncFonts } from "@/lib/fonts";
@@ -14,8 +15,10 @@ export default function RootLayout() {
     <AuthProvider>
       <SubscriptionProvider>
         <UserProfileProvider>
-          <StatusBar style="light" />
-          <RootNavigator />
+          <RoutinesProvider>
+            <StatusBar style="light" />
+            <RootNavigator />
+          </RoutinesProvider>
         </UserProfileProvider>
       </SubscriptionProvider>
     </AuthProvider>
@@ -50,6 +53,9 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={status === "ready"}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="routines/index" />
+        <Stack.Screen name="routines/split-picker" />
+        <Stack.Screen name="routines/[routineId]" />
         <Stack.Screen name="paywall" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="paywall-offer" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen
@@ -57,6 +63,7 @@ function RootNavigator() {
           options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }}
         />
       </Stack.Protected>
+      <Stack.Screen name="routines-preview" />
       <Stack.Screen name="privacy" />
       <Stack.Screen name="terms" />
     </Stack>

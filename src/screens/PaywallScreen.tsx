@@ -83,6 +83,12 @@ const HERO_KEYS: Record<PaywallMoment | "default", { kicker: string; title: stri
     accent: "paywall.coachLimitAccent",
     subhead: "paywall.coachLimitSubhead",
   },
+  custom_routine: {
+    kicker: "paywall.customRoutineKicker",
+    title: "paywall.customRoutineTitle",
+    accent: "paywall.customRoutineAccent",
+    subhead: "paywall.customRoutineSubhead",
+  },
 };
 
 export function PaywallScreen() {

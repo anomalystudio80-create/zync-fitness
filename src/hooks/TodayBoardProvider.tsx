@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
+import { useRoutines } from "@/hooks/RoutinesProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { useSubscription } from "@/lib/subscription";
 import { useCheckInChat } from "@/hooks/useCheckInChat";
@@ -13,6 +14,13 @@ import {
   matchingProtocolDay,
   retargetProtocolDraft,
 } from "@/lib/protocolSession";
+import {
+  activeRoutineDay,
+  matchingRoutineDay,
+  routineDayMuscleGroups,
+  routineToWorkoutDraft,
+  type CustomRoutine,
+} from "@/lib/routines";
 import { addDays, today } from "@/lib/dates";
 import { recapAfterSession, type SessionRecap } from "@/lib/sessionRecap";
 import type { MissedYesterdayPlan } from "@/lib/sessionAdjustments";
@@ -73,6 +81,8 @@ type TodayBoardValue = {
   sessionRecap: SessionRecap | null;
   applyPendingDraft: (draft: WorkoutDraft) => Promise<void>;
   applyMissedYesterday: (plan: MissedYesterdayPlan) => Promise<void>;
+  /** Premium custom routine driving Today, if any. */
+  activeCustomRoutine: CustomRoutine | null;
 };
 
 const TodayBoardContext = createContext<TodayBoardValue | null>(null);
@@ -85,6 +95,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   const { session, profile, applyStreak, refreshProfile } = useAuth();
   const { isPremium } = useSubscription();
   const { bio, protocol } = useUserProfile();
+  const { activeRoutine, access: routineGate, ready: routinesReady } = useRoutines();
+  const activeCustomRoutine = routineGate.canDriveToday ? activeRoutine : null;
   const [snapshot, setSnapshot] = useState<FatigueSnapshot | null>(null);
   const [todaySession, setTodaySession] = useState<WorkoutWithExercises | null>(
     null,
@@ -142,23 +154,35 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   }, [refreshBoard]);
 
   useEffect(() => {
-    if (
-      !session ||
-      !boardReady ||
-      !protocol ||
-      queueing.current ||
-      pickingDay.current ||
-      todaySession
-    ) {
+    if (!session || !boardReady || !routinesReady || queueing.current || pickingDay.current || todaySession) {
       return;
     }
 
-    const day = activeProtocolDay(protocol, recentWorkouts);
     const avoid =
       snapshot?.states
         .filter((state) => state.fatigue_level > FATIGUE.AI_AVOID)
         .map((state) => state.muscle_group) ?? [];
 
+    if (activeCustomRoutine && activeCustomRoutine.days.length > 0) {
+      const day = activeRoutineDay(activeCustomRoutine, recentWorkouts);
+      queueing.current = true;
+      void createWorkout(session.userId, routineToWorkoutDraft(day))
+        .then((workout) => {
+          setTodaySession(workout);
+          setSelectedProtocolDay(day.day);
+        })
+        .catch(() => {
+          // Offline or a failed insert: the board retries on the next refresh.
+        })
+        .finally(() => {
+          queueing.current = false;
+        });
+      return;
+    }
+
+    if (!protocol) return;
+
+    const day = activeProtocolDay(protocol, recentWorkouts);
     queueing.current = true;
     void createWorkout(
       session.userId,
@@ -174,17 +198,37 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         queueing.current = false;
       });
-  }, [boardReady, protocol, recentWorkouts, session, snapshot, targetMuscles, todaySession]);
+  }, [
+    activeCustomRoutine,
+    boardReady,
+    protocol,
+    recentWorkouts,
+    routinesReady,
+    session,
+    snapshot,
+    targetMuscles,
+    todaySession,
+  ]);
 
   useEffect(() => {
-    if (!protocol || pickingDay.current) return;
+    if (pickingDay.current) return;
+    if (activeCustomRoutine) {
+      if (!todaySession) {
+        setSelectedProtocolDay(activeRoutineDay(activeCustomRoutine, recentWorkouts).day);
+        return;
+      }
+      const match = matchingRoutineDay(todaySession, activeCustomRoutine);
+      if (match) setSelectedProtocolDay(match.day);
+      return;
+    }
+    if (!protocol) return;
     if (!todaySession) {
       setSelectedProtocolDay(activeProtocolDay(protocol, recentWorkouts).day);
       return;
     }
     const match = matchingProtocolDay(todaySession, protocol);
     if (match) setSelectedProtocolDay(match.day);
-  }, [protocol, recentWorkouts, todaySession]);
+  }, [activeCustomRoutine, protocol, recentWorkouts, todaySession]);
 
   const setSleep = useCallback(
     (night: SleepNight) => {
@@ -206,8 +250,14 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     [applyStreak, refreshProfile],
   );
 
-  const protocolDayNumber =
-    protocol && selectedProtocolDay >= 1 && selectedProtocolDay <= 3
+  const protocolDayNumber = activeCustomRoutine
+    ? selectedProtocolDay >= 1 &&
+      selectedProtocolDay <= activeCustomRoutine.days.length
+      ? selectedProtocolDay
+      : activeRoutineDay(activeCustomRoutine, recentWorkouts).day
+    : protocol &&
+        selectedProtocolDay >= 1 &&
+        selectedProtocolDay <= protocol.split.length
       ? selectedProtocolDay
       : protocol
         ? activeProtocolDay(protocol, recentWorkouts).day
@@ -230,6 +280,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     boardReady,
     todaySession,
     protocolDayNumber,
+    activeCustomRoutine,
   );
 
   const patchFatigue = useCallback(
@@ -263,7 +314,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       setTargetMuscles(next);
       if (!session) return;
       void writeTodayTargets(session.userId, next);
-      if (!protocol || todaySession?.status !== "Pending") return;
+      // Custom routines own Today — map pins must not rewrite them into the AI day.
+      if (activeCustomRoutine || !protocol || todaySession?.status !== "Pending") return;
 
       const day =
         protocol.split.find((entry) => entry.day === selectedProtocolDay) ??
@@ -284,6 +336,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
         });
     },
     [
+      activeCustomRoutine,
       protocol,
       recentWorkouts,
       selectedProtocolDay,
@@ -306,6 +359,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
 
   const selectProtocolDay = useCallback(
     (day: ProtocolDay) => {
+      // Active custom routine drives Today; ignore AI protocol day taps.
+      if (activeCustomRoutine) return;
       pickingDay.current = true;
       setSelectedProtocolDay(day.day);
       if (!session || todaySession?.status === "Completed") {
@@ -331,7 +386,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
           pickingDay.current = false;
         });
     },
-    [session, snapshot, targetMuscles, todaySession],
+    [activeCustomRoutine, session, snapshot, targetMuscles, todaySession],
   );
 
   const dismissFlexCard = useCallback(() => {
@@ -487,13 +542,16 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
 
   const sessionRecap = useMemo(() => {
     if (!todaySession || todaySession.status !== "Completed") return null;
+    const nextCustom = activeCustomRoutine
+      ? activeRoutineDay(activeCustomRoutine, recentWorkouts)
+      : null;
     const nextDay = protocol ? activeProtocolDay(protocol, recentWorkouts) : null;
     return recapAfterSession({
       workout: todaySession,
       history: recentWorkouts,
-      nextProtocolTitle: nextDay?.title ?? null,
+      nextProtocolTitle: nextCustom?.name ?? nextDay?.title ?? null,
     });
-  }, [protocol, recentWorkouts, todaySession]);
+  }, [activeCustomRoutine, protocol, recentWorkouts, todaySession]);
 
   const value = useMemo<TodayBoardValue>(
     () => ({
@@ -523,6 +581,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       selectProtocolDay,
       selectedProtocolDay: protocolDayNumber,
       loggedToday,
+      activeCustomRoutine,
       sleep,
       setSleep,
       yesterdayWorkout,
@@ -531,6 +590,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       applyMissedYesterday,
     }),
     [
+      activeCustomRoutine,
       caption,
       chat,
       finishToday,

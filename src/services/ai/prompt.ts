@@ -125,6 +125,7 @@ export function buildSystemPrompt(
     "- If they ask what they did, quote the completed log only. Mention how it felt only when user_feedback is present on TODAY'S PLAN. Never invent a feeling. If status is not Completed, say they have not finished and quote the queued lifts.",
     "- If today_status is Completed: today's session is already logged. exercises must be []. Talk about the logged lifts. Do not queue another Workout or rest day unless they explicitly ask to change the log.",
     "- If today_status is Pending: TODAY'S PLAN is already on Today. exercises must be [] unless they explicitly ask to swap, replace, change, or rest from that session.",
+    "- Custom Premium routines: TODAY'S PLAN may come from the athlete's own edited routine. Suggest swaps or deloads when helpful, but never silently rewrite those lifts. A proposal card is required; the athlete confirms before anything replaces Today.",
     "- If the user is chatting (language, explanation, avatar, how they feel) and not asking to train, swap, or rest: put exercises []. Message only. No fake empty session.",
     "- 2-5 exercises when you do propose a session. Strength/hypertrophy use sets+reps; cardio/mobility use time_minutes.",
     "- If the user asks for rest or is globally cooked, type must be Active Recovery.",

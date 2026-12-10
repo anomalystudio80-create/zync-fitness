@@ -30,6 +30,7 @@ import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { muscleLabel } from "@/lib/muscles";
 import { matchingProtocolDay, protocolDayMuscleGroups } from "@/lib/protocolSession";
+import { matchingRoutineDay, routineDayMuscleGroups } from "@/lib/routines";
 import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
 import { estimateWorkoutDuration } from "@/lib/sessionDuration";
 import { describeStreak } from "@/lib/streaks";
@@ -83,6 +84,7 @@ export default function TodayScreen() {
     sessionRecap,
     applyPendingDraft,
     applyMissedYesterday,
+    activeCustomRoutine,
   } = useTodayBoard();
 
   const todayFocused = useIsFocused();
@@ -142,9 +144,11 @@ export default function TodayScreen() {
   );
   const easedPlan = pending ? easePendingWorkout(pending) : null;
   const protocolDay = protocol?.split.find((entry) => entry.day === selectedProtocolDay);
+  const customDay = activeCustomRoutine?.days.find((entry) => entry.day === selectedProtocolDay);
   const mapTargets = [
     ...new Set([
-      ...(protocolDay ? protocolDayMuscleGroups(protocolDay) : []),
+      ...(customDay ? routineDayMuscleGroups(customDay) : []),
+      ...(protocolDay && !activeCustomRoutine ? protocolDayMuscleGroups(protocolDay) : []),
       ...targetMuscles,
     ]),
   ];
@@ -207,10 +211,17 @@ export default function TodayScreen() {
         history: recentWorkouts,
         todaySession,
         today: todayDate,
-        weeklyTarget: protocol?.split.length ?? null,
+        weeklyTarget: activeCustomRoutine?.days.length ?? protocol?.split.length ?? null,
         weightKg,
       }),
-    [protocol?.split.length, recentWorkouts, todayDate, todaySession, weightKg],
+    [
+      activeCustomRoutine?.days.length,
+      protocol?.split.length,
+      recentWorkouts,
+      todayDate,
+      todaySession,
+      weightKg,
+    ],
   );
   const streakView = describeStreak(profile);
   const firstName = profile?.display_name?.trim().split(/\s+/)[0] ?? "";
@@ -218,6 +229,10 @@ export default function TodayScreen() {
   const workoutName = (workout: WorkoutWithExercises | null): string => {
     if (!workout) return t("today.noPlan");
     if (workout.type === "Active Recovery") return t("proposal.recovery");
+    if (activeCustomRoutine) {
+      const customMatch = matchingRoutineDay(workout, activeCustomRoutine);
+      if (customMatch) return customMatch.name;
+    }
     const matched = protocol ? matchingProtocolDay(workout, protocol) : null;
     return matched?.title ?? protocolDay?.title ?? workout.exercises[0]?.exercise_name ?? t("progress.plannedWorkout");
   };
@@ -473,7 +488,7 @@ export default function TodayScreen() {
           </GlowCard>
         </View>
 
-        {protocol ? (
+        {protocol && !activeCustomRoutine ? (
           <View className="mt-3 px-5">
             <GlowCard contentStyle={styles.rowCard}>
               <IconRow
@@ -504,6 +519,18 @@ export default function TodayScreen() {
                 />
               </View>
             ) : null}
+          </View>
+        ) : null}
+        {activeCustomRoutine ? (
+          <View className="mt-3 px-5">
+            <GlowCard contentStyle={styles.rowCard}>
+              <IconRow
+                icon="dumbbell"
+                title={activeCustomRoutine.name}
+                subtitle={t("routines.active")}
+                onPress={() => router.push(`/routines/${activeCustomRoutine.id}`)}
+              />
+            </GlowCard>
           </View>
         ) : null}
 
