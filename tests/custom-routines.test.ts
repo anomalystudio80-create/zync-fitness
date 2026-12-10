@@ -43,6 +43,14 @@ test("split options cover Pedro's Premium templates", () => {
   assert.equal(clampTrainingDays("ppl_6", 6), 6);
 });
 
+test("every SPLIT_OPTIONS row has level, sessionMinutes, and weekDays matching defaultDays", () => {
+  for (const row of SPLIT_OPTIONS) {
+    assert.ok(row.level, `${row.kind} level`);
+    assert.ok(row.sessionMinutes > 0, `${row.kind} sessionMinutes`);
+    assert.equal(row.weekDays.length, row.defaultDays, `${row.kind} weekDays`);
+  }
+});
+
 test("Arnold day 1 balances push and pull lifts with Spanish labels", async () => {
   await i18n.changeLanguage("es");
   const routine = generateRoutineFromSplit({

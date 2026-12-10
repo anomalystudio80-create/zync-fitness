@@ -1,5 +1,5 @@
 /**
- * Capture custom-routine paywall previews (localized pricing).
+ * Capture custom-routine carousel + paywall previews (localized pricing).
  * Usage: node scripts/capture-routines-carousel.mjs
  */
 import { chromium } from "playwright";
@@ -10,21 +10,59 @@ const BASE = process.env.ROUTINES_PREVIEW_URL ?? "http://localhost:8081";
 const OUT = process.env.ROUTINES_ARTIFACT_DIR ?? "/opt/cursor/artifacts";
 mkdirSync(OUT, { recursive: true });
 
+const STANDARD = { width: 390, height: 844 };
+const SE = { width: 375, height: 667 };
+
 const shots = [
   {
-    name: "paywall-arnold",
-    path: "/routines-preview?screen=paywall&kind=arnold&offer=US",
-    viewport: { width: 390, height: 844 },
+    name: "carousel-full_body",
+    path: "/routines-preview?screen=split&kind=full_body",
+    viewport: STANDARD,
   },
   {
-    name: "paywall-cop",
+    name: "carousel-upper_lower",
+    path: "/routines-preview?screen=split&kind=upper_lower",
+    viewport: STANDARD,
+  },
+  {
+    name: "carousel-ppl_6",
+    path: "/routines-preview?screen=split&kind=ppl_6",
+    viewport: STANDARD,
+  },
+  {
+    name: "carousel-arnold",
+    path: "/routines-preview?screen=split&kind=arnold",
+    viewport: STANDARD,
+  },
+  {
+    name: "carousel-bro",
+    path: "/routines-preview?screen=split&kind=bro",
+    viewport: STANDARD,
+  },
+  {
+    name: "carousel-phul",
+    path: "/routines-preview?screen=split&kind=phul",
+    viewport: STANDARD,
+  },
+  {
+    name: "carousel-mid-swipe",
+    path: "/routines-preview?screen=split-swipe",
+    viewport: STANDARD,
+  },
+  {
+    name: "paywall-cop-arnold",
     path: "/routines-preview?screen=paywall&kind=arnold&offer=CO",
-    viewport: { width: 390, height: 844 },
+    viewport: STANDARD,
+  },
+  {
+    name: "paywall-cop-ppl",
+    path: "/routines-preview?screen=paywall&kind=ppl_6&offer=CO",
+    viewport: STANDARD,
   },
   {
     name: "paywall-cop-se",
     path: "/routines-preview?screen=paywall&kind=arnold&offer=CO",
-    viewport: { width: 375, height: 667 },
+    viewport: SE,
   },
 ];
 
