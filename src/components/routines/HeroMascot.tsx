@@ -1,7 +1,8 @@
-import { LinearGradient } from "expo-linear-gradient";
+import { useId } from "react";
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Svg, { Defs, Ellipse, FeGaussianBlur, Filter, RadialGradient, Stop } from "react-native-svg";
 
-import { hexAlpha, type HoyMascotLayout, type SplitTheme } from "@/lib/splitTheme";
+import { type HoyMascotLayout, type SplitTheme } from "@/lib/splitTheme";
 
 type Props = {
   theme: SplitTheme;
@@ -9,22 +10,29 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
+/** Extra SVG canvas so Gaussian blur can fade before hitting a hard viewport edge. */
+const BLOOM_PAD = 48;
+
 /**
- * Hoy / Rutinas hero mascot: mid-right frame with rim light + floor glow behind
- * the cutout, and a bottom veil that sits under the feet (never a full-rect
- * wash over transparent pixels — that read as a pasted box).
+ * Hoy / Rutinas hero mascot. Rim + floor are soft SVG radial ellipses on an
+ * oversized canvas (blur must not be scissored into a rectangle by the viewBox).
  */
 export function HeroMascot({ theme, fit, style }: Props) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const crop = Math.min(0.45, Math.max(0, fit.cropLeft ?? 0));
   const drawW = Math.round(fit.height * (560 / 747));
+  const w = fit.width;
+  const h = fit.height;
+  const svgW = w + BLOOM_PAD * 2;
+  const svgH = h + BLOOM_PAD * 2;
   return (
     <View
       pointerEvents="none"
       style={[
         styles.wrap,
         {
-          width: fit.width,
-          height: fit.height,
+          width: w,
+          height: h,
           right: fit.right,
           top: fit.top,
         },
@@ -32,42 +40,55 @@ export function HeroMascot({ theme, fit, style }: Props) {
       ]}
       testID="hero-mascot"
     >
-      {/* Soft ambient rim behind the figure (split-colored). */}
-      <LinearGradient
-        colors={[hexAlpha(theme.b, 0.48), hexAlpha(theme.a, 0.2), "transparent"]}
-        locations={[0, 0.4, 1]}
-        start={{ x: 0.8, y: 0 }}
-        end={{ x: 0.1, y: 1 }}
-        style={styles.rim}
-      />
-      {/* Contact / floor glow under the feet. */}
-      <View
-        style={[
-          styles.floor,
-          {
-            backgroundColor: hexAlpha(theme.a, 0.4),
-            shadowColor: theme.b,
-          },
-        ]}
-      />
+      <Svg
+        width={svgW}
+        height={svgH}
+        style={{ position: "absolute", top: -BLOOM_PAD, left: -BLOOM_PAD }}
+        pointerEvents="none"
+      >
+        <Defs>
+          <Filter id={`soft${uid}`} x="-50%" y="-50%" width="200%" height="200%">
+            <FeGaussianBlur stdDeviation="18" />
+          </Filter>
+          <RadialGradient id={`rim${uid}`} cx="50%" cy="45%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor={theme.b} stopOpacity={0.32} />
+            <Stop offset="0.55" stopColor={theme.a} stopOpacity={0.12} />
+            <Stop offset="1" stopColor={theme.a} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id={`floor${uid}`} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor={theme.a} stopOpacity={0.3} />
+            <Stop offset="0.6" stopColor={theme.b} stopOpacity={0.1} />
+            <Stop offset="1" stopColor={theme.a} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse
+          cx={BLOOM_PAD + w * 0.5}
+          cy={BLOOM_PAD + h * 0.4}
+          rx={w * 0.34}
+          ry={h * 0.32}
+          fill={`url(#rim${uid})`}
+          filter={`url(#soft${uid})`}
+        />
+        <Ellipse
+          cx={BLOOM_PAD + w * 0.5}
+          cy={BLOOM_PAD + h * 0.9}
+          rx={w * 0.28}
+          ry={h * 0.09}
+          fill={`url(#floor${uid})`}
+          filter={`url(#soft${uid})`}
+        />
+      </Svg>
       <Image
         source={theme.mascot}
         style={{
           position: "absolute",
           top: 0,
-          right: 0,
+          right: Math.max(4, Math.round(w * 0.06)),
           width: drawW,
           height: fit.height,
           transform: crop > 0 ? [{ translateX: Math.round(drawW * crop) }] : undefined,
         }}
         resizeMode="contain"
-      />
-      {/* Bottom veil only — softens feet into the deep panel without boxing the cutout. */}
-      <LinearGradient
-        colors={["transparent", hexAlpha(theme.deep, 0.55), hexAlpha(theme.deep, 0.92)]}
-        locations={[0, 0.55, 1]}
-        style={styles.fade}
-        pointerEvents="none"
       />
     </View>
   );
@@ -78,33 +99,5 @@ const styles = StyleSheet.create({
     position: "absolute",
     zIndex: 3,
     overflow: "visible",
-  },
-  rim: {
-    position: "absolute",
-    top: "18%",
-    right: "4%",
-    width: "70%",
-    height: "62%",
-    borderRadius: 999,
-    opacity: 0.8,
-  },
-  floor: {
-    position: "absolute",
-    left: "10%",
-    right: "6%",
-    bottom: 0,
-    height: 20,
-    borderRadius: 999,
-    opacity: 0.88,
-    shadowOpacity: 0.6,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 0 },
-  },
-  fade: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "36%",
   },
 });

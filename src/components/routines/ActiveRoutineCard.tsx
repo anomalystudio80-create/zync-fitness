@@ -8,11 +8,9 @@ import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
 import { isSplitKind, type CustomRoutine } from "@/lib/routines";
-import { HERO_MASCOT_BREAKOUT, hoyMascotLayout, makeTheme } from "@/lib/splitTheme";
+import { hoyMascotLayout, makeTheme } from "@/lib/splitTheme";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
-
-const BREAKOUT = HERO_MASCOT_BREAKOUT;
 
 type Props = {
   routine: CustomRoutine;
@@ -32,68 +30,66 @@ export function ActiveRoutineCard({ routine, onPress, onOpenEditor }: Props) {
 
   return (
     <View style={[styles.wrap, { shadowColor: theme.a }]} testID="active-routine-card">
-      <View style={styles.cardSlot}>
+      <LinearGradient
+        colors={[theme.a, theme.b, theme.deep]}
+        locations={[0, 0.48, 1]}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.card}
+        onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
+      >
         <LinearGradient
-          colors={[theme.a, theme.b, theme.deep]}
-          locations={[0, 0.48, 1]}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
-          style={styles.card}
-          onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
-        >
-          <LinearGradient
-            colors={["rgba(255,255,255,0.16)", "rgba(255,255,255,0)"]}
-            locations={[0, 0.4]}
-            start={{ x: 0.85, y: 0 }}
-            end={{ x: 0.2, y: 0.7 }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-          <LinearGradient
-            colors={["rgba(6,7,12,0.94)", "rgba(6,7,12,0.7)", "rgba(6,7,12,0.22)", "rgba(6,7,12,0)"]}
-            locations={[0, 0.35, 0.7, 1]}
-            start={{ x: 0, y: 0.55 }}
-            end={{ x: 1, y: 0.3 }}
-            style={styles.scrim}
-            pointerEvents="none"
-          />
-          <LinearGradient
-            colors={["transparent", "rgba(6,7,12,0.55)", "rgba(6,7,12,0.9)"]}
-            locations={[0, 0.4, 1]}
-            style={styles.deep}
-            pointerEvents="none"
-          />
-          <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.18} style={styles.ghost} />
-          <View style={[styles.titles, { paddingRight: mascotFit.textInset }]}>
-            <Text style={styles.kicker}>{t("routines.active")}</Text>
-            <Text style={styles.name} numberOfLines={2}>
-              {routine.name}
-            </Text>
-            <Text style={styles.meta}>
-              {t("routines.days", { count: routine.days.length })}
-              {kind ? ` · ${theme.ghost}` : ""}
-            </Text>
-          </View>
-          <View style={styles.actions}>
-            {onOpenEditor ? (
-              <Pressable accessibilityRole="button" onPress={onOpenEditor} style={styles.secondary}>
-                <MaterialCommunityIcons name="pencil-outline" size={16} color={ZYNC.ink} />
-                <Text style={styles.secondaryText}>{t("routines.edit")}</Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={routine.name}
-              onPress={onPress}
-              style={styles.primary}
-            >
-              <Text style={styles.primaryText}>{t("routines.openRoutine")}</Text>
-              <MaterialCommunityIcons name="chevron-right" size={18} color={ZYNC.ink} />
+          colors={["rgba(255,255,255,0.16)", "rgba(255,255,255,0)"]}
+          locations={[0, 0.4]}
+          start={{ x: 0.85, y: 0 }}
+          end={{ x: 0.2, y: 0.7 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={["rgba(6,7,12,0.94)", "rgba(6,7,12,0.7)", "rgba(6,7,12,0.22)", "rgba(6,7,12,0)"]}
+          locations={[0, 0.35, 0.7, 1]}
+          start={{ x: 0, y: 0.55 }}
+          end={{ x: 1, y: 0.3 }}
+          style={styles.scrim}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={["transparent", "rgba(6,7,12,0.25)", "rgba(6,7,12,0.55)", "rgba(6,7,12,0.9)"]}
+          locations={[0, 0.35, 0.68, 1]}
+          style={styles.deep}
+          pointerEvents="none"
+        />
+        <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.18} style={styles.ghost} />
+        <HeroMascot theme={theme} fit={mascotFit} />
+        <View style={[styles.titles, { paddingRight: mascotFit.textInset }]}>
+          <Text style={styles.kicker}>{t("routines.active")}</Text>
+          <Text style={styles.name} numberOfLines={2}>
+            {routine.name}
+          </Text>
+          <Text style={styles.meta}>
+            {t("routines.days", { count: routine.days.length })}
+            {kind ? ` · ${theme.ghost}` : ""}
+          </Text>
+        </View>
+        <View style={styles.actions}>
+          {onOpenEditor ? (
+            <Pressable accessibilityRole="button" onPress={onOpenEditor} style={styles.secondary}>
+              <MaterialCommunityIcons name="pencil-outline" size={16} color={ZYNC.ink} />
+              <Text style={styles.secondaryText}>{t("routines.edit")}</Text>
             </Pressable>
-          </View>
-        </LinearGradient>
-      </View>
-      <HeroMascot theme={theme} fit={mascotFit} />
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={routine.name}
+            onPress={onPress}
+            style={styles.primary}
+          >
+            <Text style={styles.primaryText}>{t("routines.openRoutine")}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={ZYNC.ink} />
+          </Pressable>
+        </View>
+      </LinearGradient>
     </View>
   );
 }
@@ -106,7 +102,6 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 12 },
   },
-  cardSlot: { marginTop: BREAKOUT },
   card: {
     borderRadius: UI.radius.hero,
     overflow: "hidden",
@@ -115,7 +110,8 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     minHeight: 228,
   },
-  scrim: { ...StyleSheet.absoluteFill, width: "82%" },
+  // Full-width fade — a fixed % width hard-cuts a vertical edge behind the mascot.
+  scrim: { ...StyleSheet.absoluteFill },
   deep: { position: "absolute", left: 0, right: 0, bottom: 0, height: "60%" },
   ghost: { top: "10%", left: "10%" },
   titles: { flex: 1, minWidth: 0, zIndex: 5 },

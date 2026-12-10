@@ -80,17 +80,16 @@ export function themeForSplitKind(kind: SplitKind | "custom" | null | undefined)
 }
 
 /**
- * Space above the card so the mascot can peek a little past the top edge.
- * Keep tiny — figure lives mid-right inside the hero, not floating in the corner.
+ * Legacy peek allowance — heroes now keep the full figure inside the card
+ * (`overflow: "hidden"`). Kept at 0 so callers that still reference it don't
+ * reserve empty space above the card.
  */
-export const HERO_MASCOT_BREAKOUT = 10;
+export const HERO_MASCOT_BREAKOUT = 0;
 
 /**
  * Hoy / Rutinas hero mascot frame per pose. Wide props (PHUL barbell, PPL bar)
- * shift right / scale down, optionally crop the left of the asset, and leave
- * a larger text inset so title + chips never sit under opaque mascot pixels.
- * `top` is relative to the card wrap (breakout + card). Values ≥ breakout put
- * the figure fully inside; a few px under breakout = small top peek.
+ * scale down and tuck in (`right ≥ 4`) so equipment never leaves the card.
+ * `top` is relative to the card (mascot lives inside the clipped gradient).
  */
 export type HoyMascotLayout = {
   width: number;
@@ -107,25 +106,24 @@ export type HoyMascotLayout = {
 };
 
 const HOY_MASCOT_DEFAULT: HoyMascotLayout = {
-  width: 128,
-  height: 140,
-  right: -2,
-  top: 52,
-  textInset: 120,
+  width: 118,
+  height: 130,
+  right: 14,
+  top: 44,
+  textInset: 118,
 };
 
 export const HOY_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
   brand: HOY_MASCOT_DEFAULT,
-  // Mid-right: tops land ~42–52px into the card (breakout 10 → no disconnected peek).
-  full_body: { width: 128, height: 142, right: -2, top: 50, textInset: 122 },
-  upper_lower: { width: 120, height: 134, right: -8, top: 54, textInset: 130, cropLeft: 0.06 },
-  // Sled pose sits high in the asset — push the frame down further.
-  ppl_3: { width: 116, height: 128, right: -14, top: 58, textInset: 136, cropLeft: 0.1 },
-  ppl_6: { width: 116, height: 128, right: -14, top: 58, textInset: 136, cropLeft: 0.1 },
-  arnold: { width: 124, height: 138, right: -6, top: 52, textInset: 132 },
-  bro: { width: 122, height: 136, right: 0, top: 50, textInset: 116 },
-  // Full-width barbell: crop left plates (~22%), keep figure + right plate, wide title inset.
-  phul: { width: 134, height: 144, right: -12, top: 54, textInset: 162, cropLeft: 0.22 },
+  // Mid-right, fully inside the card — right inset leaves room for props + soft blooms.
+  full_body: { width: 118, height: 132, right: 14, top: 42, textInset: 120 },
+  upper_lower: { width: 110, height: 124, right: 16, top: 46, textInset: 128, cropLeft: 0.08 },
+  ppl_3: { width: 106, height: 118, right: 18, top: 50, textInset: 132, cropLeft: 0.14 },
+  ppl_6: { width: 106, height: 118, right: 18, top: 50, textInset: 132, cropLeft: 0.14 },
+  arnold: { width: 114, height: 128, right: 16, top: 44, textInset: 128 },
+  bro: { width: 112, height: 126, right: 14, top: 42, textInset: 114 },
+  // Smaller frame + stronger left crop so the right plate clears the card edge.
+  phul: { width: 100, height: 116, right: 34, top: 50, textInset: 150, cropLeft: 0.4 },
 };
 
 /** Deeper muted fill for week dots / chrome — neon accents read as disconnected. */
@@ -146,6 +144,20 @@ export function chromeRing(theme: SplitTheme): [string, string] {
 export function chromeOn(theme: SplitTheme): string {
   const fill = chromeFill(theme);
   return contrastRatio("#FFFFFF", fill) >= 3.2 ? "#FFFFFF" : theme.on;
+}
+
+/** Day-of-week label on the dark week card — must stay readable (not muted fill). */
+export function chromeLabel(theme: SplitTheme): string {
+  const surface = "#1C1E26";
+  // Bias light so pink/teal accents stay legible on the week card.
+  let label = mixHex(theme.a, "#FFFFFF", 0.58);
+  if (contrastRatio(label, surface) < 4.5) {
+    label = mixHex(theme.a, "#FFFFFF", 0.72);
+  }
+  if (contrastRatio(label, surface) < 4.5) {
+    label = "#FFFFFF";
+  }
+  return label;
 }
 
 export function hoyMascotLayout(id: SplitThemeId | null | undefined): HoyMascotLayout {

@@ -31,8 +31,8 @@ import { TYPE } from "@/lib/fonts";
 import { readinessAccent, type ReadinessKind } from "@/lib/readiness";
 import { hexAlpha } from "@/lib/routines/splitVisual";
 import {
-  HERO_MASCOT_BREAKOUT,
   chromeFill,
+  chromeLabel,
   chromeOn,
   chromeRing,
   hoyMascotLayout,
@@ -40,8 +40,6 @@ import {
 import { UI, ZYNC } from "@/lib/theme";
 import { ringProgress, splitMinutes, type WeekSummary } from "@/lib/weekProgress";
 import { t } from "@/i18n";
-
-const PICK_BREAKOUT = HERO_MASCOT_BREAKOUT;
 
 /* Timings from streak-celebration.mp4 (seconds → ms). */
 const T = { ring: 220, dot: 550, flame: 700, pop: 850, banner: 950 } as const;
@@ -285,6 +283,7 @@ function DayDot({ label, done, isToday, animate }: { label: string; done: boolea
   const theme = useSplitTheme();
   const muted = chromeFill(theme);
   const on = chromeOn(theme);
+  const labelTint = chromeLabel(theme);
   const p = useSharedValue(animate ? 0 : 1);
   useEffect(() => {
     if (!animate) {
@@ -318,7 +317,7 @@ function DayDot({ label, done, isToday, animate }: { label: string; done: boolea
           </>
         ) : null}
       </View>
-      <Text style={[styles.dow, isToday && { color: muted }]} maxFontSizeMultiplier={1.1}>
+      <Text style={[styles.dow, isToday && { color: labelTint }]} maxFontSizeMultiplier={1.1}>
         {label}
       </Text>
     </View>
@@ -360,89 +359,83 @@ export function TodayPickCard({
   const [cardW, setCardW] = useState(0);
   return (
     <View style={[styles.pickWrap, { shadowColor: theme.a }]} testID="today-pick-card">
-      <View style={styles.pickCardSlot}>
+      <LinearGradient
+        colors={[theme.a, theme.b, theme.deep]}
+        locations={[0, 0.48, 1]}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.pick}
+        onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
+      >
         <LinearGradient
-          colors={[theme.a, theme.b, theme.deep]}
-          locations={[0, 0.48, 1]}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
-          style={styles.pick}
-          onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
-        >
-          <LinearGradient
-            colors={["rgba(255,255,255,0.18)", "rgba(255,255,255,0)"]}
-            locations={[0, 0.4]}
-            start={{ x: 0.85, y: 0 }}
-            end={{ x: 0.2, y: 0.7 }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-          {/* Deep-panel fade: left + bottom scrim so white text stays readable on lime/orange. */}
-          <LinearGradient
-            colors={["rgba(6,7,12,0.96)", "rgba(6,7,12,0.78)", "rgba(6,7,12,0.28)", "rgba(6,7,12,0)"]}
-            locations={[0, 0.35, 0.7, 1]}
-            start={{ x: 0, y: 0.55 }}
-            end={{ x: 1, y: 0.3 }}
-            style={styles.pickScrim}
-            pointerEvents="none"
-          />
-          <LinearGradient
-            colors={["transparent", "rgba(6,7,12,0.62)", "rgba(6,7,12,0.92)"]}
-            locations={[0, 0.4, 1]}
-            style={styles.pickDeep}
-            pointerEvents="none"
-          />
-          {/* Ghost behind mascot, under title (z1 < titles z5). Clipped by pick overflow. */}
-          <SplitGhostWord
-            word={theme.ghost}
-            width={cardW}
-            opacity={0.18}
-            style={styles.pickGhost}
-          />
-          <View style={[styles.pickTitles, { paddingRight: mascotFit.textInset }]}>
-            <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
-            <Text style={styles.pickName} numberOfLines={3}>
-              {name}
-            </Text>
-            {chips && chips.length > 0 ? (
-              <View style={styles.pickChips}>
-                {chips.map((label) => (
-                  <View key={label} style={styles.pickChip}>
-                    <Text style={styles.pickChipText}>{label}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : meta ? (
-              <Text style={styles.pickMeta}>{meta}</Text>
-            ) : null}
-          </View>
-          {children}
-          <View style={{ height: 22 }} />
-          <View style={styles.pickActions}>
-            <Pressable accessibilityRole="button" onPress={onCoach} style={styles.pickCoach}>
-              <MaterialCommunityIcons name="message-text-outline" size={16} color={ZYNC.ink} />
-              <Text style={styles.pickCoachText}>{coachLabel}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: Boolean(primaryDisabled || loading) }}
-              disabled={primaryDisabled || loading}
-              onPress={onPrimary}
-              style={({ pressed }) => [styles.pickCta, (pressed || primaryDisabled) && { opacity: 0.85 }]}
-            >
-              {loading ? (
-                <ActivityIndicator color={ZYNC.ink} />
-              ) : (
-                <>
-                  <MaterialCommunityIcons name={primaryIcon} size={18} color={ZYNC.ink} />
-                  <Text style={styles.pickCtaText}>{primaryLabel}</Text>
-                </>
-              )}
-            </Pressable>
-          </View>
-        </LinearGradient>
-      </View>
-      <HeroMascot theme={theme} fit={mascotFit} />
+          colors={["rgba(255,255,255,0.18)", "rgba(255,255,255,0)"]}
+          locations={[0, 0.4]}
+          start={{ x: 0.85, y: 0 }}
+          end={{ x: 0.2, y: 0.7 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        {/* Deep-panel fade: left + bottom scrim so white text stays readable on lime/orange. */}
+        <LinearGradient
+          colors={["rgba(6,7,12,0.96)", "rgba(6,7,12,0.78)", "rgba(6,7,12,0.28)", "rgba(6,7,12,0)"]}
+          locations={[0, 0.35, 0.7, 1]}
+          start={{ x: 0, y: 0.55 }}
+          end={{ x: 1, y: 0.3 }}
+          style={styles.pickScrim}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={["transparent", "rgba(6,7,12,0.28)", "rgba(6,7,12,0.62)", "rgba(6,7,12,0.9)"]}
+          locations={[0, 0.35, 0.68, 1]}
+          style={styles.pickDeep}
+          pointerEvents="none"
+        />
+        {/* Ghost behind mascot, under title (z1 < titles z5). Clipped by pick overflow. */}
+        <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.18} style={styles.pickGhost} />
+        {/* Inside the clipped card so props never leave the right edge. */}
+        <HeroMascot theme={theme} fit={mascotFit} />
+        <View style={[styles.pickTitles, { paddingRight: mascotFit.textInset }]}>
+          <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
+          <Text style={styles.pickName} numberOfLines={3}>
+            {name}
+          </Text>
+          {chips && chips.length > 0 ? (
+            <View style={styles.pickChips}>
+              {chips.map((label) => (
+                <View key={label} style={styles.pickChip}>
+                  <Text style={styles.pickChipText}>{label}</Text>
+                </View>
+              ))}
+            </View>
+          ) : meta ? (
+            <Text style={styles.pickMeta}>{meta}</Text>
+          ) : null}
+        </View>
+        {children}
+        <View style={{ height: 22 }} />
+        <View style={styles.pickActions}>
+          <Pressable accessibilityRole="button" onPress={onCoach} style={styles.pickCoach}>
+            <MaterialCommunityIcons name="message-text-outline" size={16} color={ZYNC.ink} />
+            <Text style={styles.pickCoachText}>{coachLabel}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: Boolean(primaryDisabled || loading) }}
+            disabled={primaryDisabled || loading}
+            onPress={onPrimary}
+            style={({ pressed }) => [styles.pickCta, (pressed || primaryDisabled) && { opacity: 0.85 }]}
+          >
+            {loading ? (
+              <ActivityIndicator color={ZYNC.ink} />
+            ) : (
+              <>
+                <MaterialCommunityIcons name={primaryIcon} size={18} color={ZYNC.ink} />
+                <Text style={styles.pickCtaText}>{primaryLabel}</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+      </LinearGradient>
     </View>
   );
 }
@@ -681,9 +674,6 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 14 },
   },
-  pickCardSlot: {
-    marginTop: PICK_BREAKOUT,
-  },
   doneShadow: {
     marginTop: 16,
     borderRadius: UI.radius.hero,
@@ -700,9 +690,9 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
     minHeight: 236,
   },
+  // Full-width fade — a fixed % width hard-cuts a vertical edge behind the mascot.
   pickScrim: {
     ...StyleSheet.absoluteFill,
-    width: "82%",
   },
   pickDeep: {
     position: "absolute",

@@ -29,7 +29,7 @@ test("Hoy puts readiness under the pick card with a themed row", () => {
   assert.match(hero, /export function TodayReadinessRow/);
   assert.match(hero, /testID="today-readiness-row"/);
   assert.match(hero, /pickScrim/);
-  assert.match(hero, /PICK_BREAKOUT/);
+  assert.match(hero, /HeroMascot/);
   assert.match(hero, /numberOfLines=\{3\}/);
   assert.doesNotMatch(hero, /adjustsFontSizeToFit/);
   assert.match(hero, /testID="today-pick-card"/);
