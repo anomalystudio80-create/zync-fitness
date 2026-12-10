@@ -15,11 +15,41 @@ export type PriceAnchor = {
   yearlyPerMonth: string | null;
   /** The monthly plan's price string, shown next to the yearly one. */
   monthlyPrice: string | null;
-  /** Yearly vs 12 × monthly, rounded down; 0 when unknown or not cheaper. */
+  /** Yearly vs 12 × monthly, nearest percent; 0 when unknown or not cheaper. */
   savePct: number;
 };
 
 export type MoneyFormat = (amount: number, currencyCode: string) => string | null;
+
+/** US store list prices — only for screenshots / offline fallbacks, never invent other numbers. */
+export const ZYNC_US_LIST = {
+  monthly: { price: 12.99, priceString: "$12.99" },
+  yearly: { price: 99.99, priceString: "$99.99" },
+} as const;
+
+/** Mock packages matching live US offerings (for previews when RevenueCat is offline). */
+export function previewOfferPackages(): PackageLike[] {
+  return [
+    {
+      identifier: "preview_monthly",
+      packageType: "MONTHLY",
+      product: {
+        price: ZYNC_US_LIST.monthly.price,
+        priceString: ZYNC_US_LIST.monthly.priceString,
+        currencyCode: "USD",
+      },
+    },
+    {
+      identifier: "preview_yearly",
+      packageType: "ANNUAL",
+      product: {
+        price: ZYNC_US_LIST.yearly.price,
+        priceString: ZYNC_US_LIST.yearly.priceString,
+        currencyCode: "USD",
+      },
+    },
+  ];
+}
 
 export function priceAnchor(packages: readonly PackageLike[], format?: MoneyFormat): PriceAnchor {
   const yearly = packages.find((p) => p.packageType === "ANNUAL")?.product ?? null;
@@ -33,7 +63,7 @@ export function priceAnchor(packages: readonly PackageLike[], format?: MoneyForm
   }
   let savePct = 0;
   if (yearly && monthly && yearly.price > 0 && monthly.price > 0) {
-    const pct = Math.floor((1 - yearly.price / (monthly.price * 12)) * 100);
+    const pct = Math.round((1 - yearly.price / (monthly.price * 12)) * 100);
     savePct = pct > 0 ? pct : 0;
   }
   return {

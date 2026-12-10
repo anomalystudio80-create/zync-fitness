@@ -48,7 +48,7 @@ import { renewLine, type TFn } from "@/screens/PaywallScreen";
 export function CustomRoutinePaywallScreen() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ moment?: string; kind?: string }>();
   const moment = isPaywallMoment(params.moment) ? params.moment : CUSTOM_ROUTINE_MOMENT;
   const focusKind: SplitKind = isSplitKind(params.kind) ? params.kind : "full_body";
@@ -64,6 +64,8 @@ export function CustomRoutinePaywallScreen() {
 
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
+  const [dockH, setDockH] = useState(210);
+  const compact = height < 700;
 
   useEffect(() => {
     if (!selected && packages.length > 0) setSelected(defaultPackageId(packages));
@@ -85,8 +87,8 @@ export function CustomRoutinePaywallScreen() {
   const savePct = anchor.savePct;
 
   const neighbors = useMemo(() => neighborKinds(focusKind), [focusKind]);
-  // Bigger hero — ~70% width so the side peeks stay intentional clips.
-  const cardW = Math.min(318, Math.round(width * 0.74));
+  // Bigger hero — side peeks stay intentional; shrink on SE-height screens.
+  const cardW = Math.min(compact ? 268 : 318, Math.round(width * (compact ? 0.68 : 0.74)));
 
   const close = () => router.back();
 
@@ -133,13 +135,17 @@ export function CustomRoutinePaywallScreen() {
         showsVerticalScrollIndicator={false}
         style={styles.scroll}
         contentContainerStyle={{
-          paddingTop: insets.top + 52,
-          paddingBottom: 16,
-          flexGrow: 1,
+          paddingTop: insets.top + (compact ? 40 : 52),
+          paddingBottom: dockH + 20,
+          flexGrow: compact ? 0 : 1,
         }}
       >
-        <Heading style={styles.title}>{t("paywall.customRoutineHeroTitle")}</Heading>
-        <Body style={styles.sub}>{t("paywall.customRoutineHeroSub")}</Body>
+        <Heading style={[styles.title, compact && { fontSize: 26 }]}>
+          {t("paywall.customRoutineHeroTitle")}
+        </Heading>
+        <Body style={[styles.sub, compact && { fontSize: 14, lineHeight: 20 }]}>
+          {t("paywall.customRoutineHeroSub")}
+        </Body>
 
         <StaticCarousel
           center={focusKind}
@@ -147,9 +153,10 @@ export function CustomRoutinePaywallScreen() {
           right={neighbors.right}
           cardW={cardW}
           screenW={width}
+          compact={compact}
         />
 
-        <View style={styles.bullets}>
+        <View style={[styles.bullets, compact && { marginTop: 10, gap: 6 }]} testID="paywall-bullets">
           {(
             [
               "paywall.customRoutineBullet1",
@@ -159,20 +166,22 @@ export function CustomRoutinePaywallScreen() {
           ).map((key) => (
             <View key={key} style={styles.bulletRow}>
               <MaterialCommunityIcons name="check-circle" size={18} color={ZYNC.orange} />
-              <Body style={styles.bulletText}>{t(key)}</Body>
+              <Body style={[styles.bulletText, compact && { fontSize: 13, lineHeight: 18 }]}>
+                {t(key)}
+              </Body>
             </View>
           ))}
         </View>
+        {/* Clearance so the last bullet never sits under the dock fade. */}
+        <View style={{ height: compact ? 24 : 36 }} />
       </ScrollView>
 
       {/* Pedro box 1 — plan + CTA + restore anchored to the bottom */}
-      <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12) }]} testID="paywall-dock">
-        <LinearGradient
-          colors={["rgba(18,19,26,0)", "rgba(18,19,26,0.94)", ZYNC.obsidian]}
-          locations={[0, 0.28, 1]}
-          style={styles.dockFade}
-          pointerEvents="none"
-        />
+      <View
+        style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12) }]}
+        testID="paywall-dock"
+        onLayout={(event) => setDockH(Math.ceil(event.nativeEvent.layout.height))}
+      >
         <View style={styles.plans}>
           {isLoading ? (
             <ActivityIndicator color={ZYNC.orange} style={{ marginVertical: 12 }} />
@@ -184,6 +193,7 @@ export function CustomRoutinePaywallScreen() {
             packages.map((pkg) => {
               const yearly = pkg.packageType === "ANNUAL";
               const selectedPkg = pkg.identifier === selected;
+              const priceLabel = pkg.product.priceString?.trim();
               return (
                 <Pressable
                   key={pkg.identifier}
@@ -205,11 +215,13 @@ export function CustomRoutinePaywallScreen() {
                       </Body>
                     ) : null}
                   </View>
-                  <Text style={styles.price}>
-                    {yearly
-                      ? t("paywall.customRoutinePriceYear", { price: pkg.product.priceString })
-                      : t("paywall.customRoutinePriceMonth", { price: pkg.product.priceString })}
-                  </Text>
+                  {priceLabel ? (
+                    <Text style={styles.price}>
+                      {yearly
+                        ? t("paywall.customRoutinePriceYear", { price: priceLabel })
+                        : t("paywall.customRoutinePriceMonth", { price: priceLabel })}
+                    </Text>
+                  ) : null}
                 </Pressable>
               );
             })
@@ -268,12 +280,14 @@ function StaticCarousel({
   right,
   cardW,
   screenW,
+  compact = false,
 }: {
   center: SplitKind;
   left: SplitKind;
   right: SplitKind;
   cardW: number;
   screenW: number;
+  compact?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const float = useSharedValue(0);
@@ -298,8 +312,6 @@ function StaticCarousel({
   const leftStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: interpolateFloat(float.value, 4, -2) },
-      { perspective: 900 },
-      { rotateY: "14deg" },
       { scale: 0.9 },
     ],
     opacity: 0.55,
@@ -307,28 +319,27 @@ function StaticCarousel({
   const rightStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: interpolateFloat(float.value, 3, -3) },
-      { perspective: 900 },
-      { rotateY: "-14deg" },
       { scale: 0.9 },
     ],
     opacity: 0.55,
   }));
 
-  const sideW = Math.round(screenW * 0.44);
-  const overlap = Math.round(sideW * 0.4);
-  const previewW = Math.round(cardW - 40);
-  const previewH = Math.round(previewW * 1.22);
+  const sideW = Math.round(screenW * 0.48);
+  // Less overlap → full peek titles stay in the visible strip.
+  const overlap = Math.round(sideW * 0.22);
+  const previewW = Math.round(cardW - (compact ? 36 : 40));
+  const previewH = Math.round(previewW * (compact ? 0.7 : 1.18));
 
   return (
-    <View style={styles.carousel} testID="static-split-carousel">
+    <View style={[styles.carousel, compact && { marginTop: 8, minHeight: 220 }]} testID="static-split-carousel">
       <Animated.View style={[{ width: sideW, marginRight: -overlap }, leftStyle]}>
-        <MiniCard kind={left} compact />
+        <MiniCard kind={left} peek="left" compactPreview={compact} />
       </Animated.View>
       <Animated.View style={[{ width: cardW, zIndex: 2 }, centerStyle]}>
-        <MiniCard kind={center} hero previewW={previewW} previewH={previewH} />
+        <MiniCard kind={center} hero previewW={previewW} previewH={previewH} compactPreview={compact} />
       </Animated.View>
       <Animated.View style={[{ width: sideW, marginLeft: -overlap }, rightStyle]}>
-        <MiniCard kind={right} compact />
+        <MiniCard kind={right} peek="right" compactPreview={compact} />
       </Animated.View>
     </View>
   );
@@ -337,20 +348,31 @@ function StaticCarousel({
 function MiniCard({
   kind,
   hero,
-  compact,
+  peek,
   previewW,
   previewH,
+  compactPreview,
 }: {
   kind: SplitKind;
   hero?: boolean;
-  compact?: boolean;
+  peek?: "left" | "right";
   previewW?: number;
   previewH?: number;
+  compactPreview?: boolean;
 }) {
   const { t } = useI18n();
   const option = SPLIT_OPTIONS.find((row) => row.kind === kind)!;
+  const side = Boolean(peek);
   return (
-    <View style={[styles.mini, hero && styles.miniHero, compact && styles.miniCompact]}>
+    <View
+      style={[
+        styles.mini,
+        hero && styles.miniHero,
+        side && styles.miniCompact,
+        peek === "left" && styles.miniPeekLeft,
+        peek === "right" && styles.miniPeekRight,
+      ]}
+    >
       {hero ? (
         <LinearGradient
           colors={["rgba(255,92,0,0.22)", "rgba(28,30,38,0.96)", "#12131A"]}
@@ -364,22 +386,69 @@ function MiniCard({
       {hero ? <View style={styles.heroGlow} pointerEvents="none" /> : null}
       {hero ? <View style={styles.innerShadow} pointerEvents="none" /> : null}
 
-      {/* No numberOfLines on side titles — parent overflow clips them as partial peeks. */}
-      <Text style={[styles.miniTitle, compact && styles.miniTitleSide]}>
-        {t(`routines.splits.${kind}`)}
-      </Text>
-      <Body style={styles.miniSub} numberOfLines={hero ? 2 : 1}>
-        {hero
-          ? t("paywall.customRoutineCardSub")
-          : t("routines.daysPerWeekShort", { count: option.defaultDays })}
-      </Body>
+      {side ? (
+        <View
+          style={[
+            styles.peekTitleWrap,
+            peek === "left" ? styles.peekTitleWrapLeft : styles.peekTitleWrapRight,
+          ]}
+        >
+          <Text
+            style={[
+              styles.miniTitle,
+              styles.miniTitleSide,
+              peek === "left" ? { textAlign: "right" } : { textAlign: "left" },
+            ]}
+            numberOfLines={2}
+          >
+            {t(`routines.splits.${kind}`)}
+          </Text>
+          <Body
+            style={[
+              styles.miniSub,
+              { marginBottom: 6 },
+              peek === "left" ? { textAlign: "right" } : { textAlign: "left" },
+            ]}
+            numberOfLines={1}
+          >
+            {t("routines.daysPerWeekShort", { count: option.defaultDays })}
+          </Body>
+        </View>
+      ) : (
+        <>
+          <Text style={styles.miniTitle} numberOfLines={1}>
+            {t(`routines.splits.${kind}`)}
+          </Text>
+          <Body style={styles.miniSub} numberOfLines={2}>
+            {t(`routines.splits.${kind}Hint`)}
+          </Body>
+        </>
+      )}
       <SplitMusclePreview
         kind={kind}
         active={Boolean(hero)}
-        width={hero ? previewW ?? 160 : 86}
-        height={hero ? previewH ?? 196 : 110}
+        width={hero ? previewW ?? 160 : compactPreview ? 64 : 78}
+        height={hero ? previewH ?? 196 : compactPreview ? 82 : 100}
       />
       {hero ? <View style={styles.rimLight} pointerEvents="none" /> : null}
+      {peek === "left" ? (
+        <LinearGradient
+          colors={["rgba(18,19,26,0.85)", "rgba(18,19,26,0)"]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.edgeFade}
+          pointerEvents="none"
+        />
+      ) : null}
+      {peek === "right" ? (
+        <LinearGradient
+          colors={["rgba(18,19,26,0)", "rgba(18,19,26,0.85)"]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.edgeFade}
+          pointerEvents="none"
+        />
+      ) : null}
     </View>
   );
 }
@@ -479,7 +548,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,92,0,0.35)",
   },
   miniTitle: { ...TYPE.clash, fontSize: 18, color: ZYNC.ink, textAlign: "center", zIndex: 1 },
-  miniTitleSide: { fontSize: 15 },
+  miniTitleSide: { fontSize: 14, lineHeight: 18, textAlign: "center" },
   miniSub: {
     marginTop: 4,
     marginBottom: 10,
@@ -487,6 +556,19 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
     textAlign: "center",
     zIndex: 1,
+  },
+  peekTitleWrap: {
+    zIndex: 2,
+    width: "78%",
+    marginBottom: 4,
+  },
+  peekTitleWrapLeft: { alignSelf: "flex-end", alignItems: "flex-end" },
+  peekTitleWrapRight: { alignSelf: "flex-start", alignItems: "flex-start" },
+  miniPeekLeft: { alignItems: "flex-end", paddingLeft: 18 },
+  miniPeekRight: { alignItems: "flex-start", paddingRight: 18 },
+  edgeFade: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 22,
   },
   bullets: { marginTop: 18, paddingHorizontal: 24, gap: 8, paddingBottom: 4 },
   bulletRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
@@ -503,8 +585,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    top: -40,
-    height: 40,
+    top: -24,
+    height: 24,
   },
   plans: { gap: 8 },
   plan: {

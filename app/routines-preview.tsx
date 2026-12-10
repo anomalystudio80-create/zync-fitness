@@ -25,6 +25,7 @@ import { PageHeader } from "@/components/ui/SectionHeading";
 import { Body, Heading } from "@/components/ui/Typography";
 import { setLanguage, t } from "@/i18n";
 import { TYPE } from "@/lib/fonts";
+import { intlMoney, priceAnchor, previewOfferPackages, ZYNC_US_LIST } from "@/lib/paywallPricing";
 import { SPLIT_OPTIONS, type SplitKind } from "@/lib/routines";
 import { UI, ZYNC } from "@/lib/theme";
 
@@ -35,7 +36,7 @@ function param(value: string | string[] | undefined, fallback: string): string {
 
 export default function RoutinesPreviewScreen() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ screen?: string; kind?: string }>();
   const screen = param(params.screen, "split");
   const kindParam = param(params.kind, "") as SplitKind | "";
@@ -49,6 +50,8 @@ export default function RoutinesPreviewScreen() {
           : "full_body";
   const [ready, setReady] = useState(false);
   const [kind, setKind] = useState<SplitKind>(initialKind);
+  const [dockH, setDockH] = useState(190);
+  const compact = height < 700;
 
   useEffect(() => {
     void setLanguage("es").finally(() => setReady(true));
@@ -58,7 +61,7 @@ export default function RoutinesPreviewScreen() {
     setKind(initialKind);
   }, [initialKind]);
 
-  const cardW = Math.min(318, Math.round(width * 0.74));
+  const cardW = Math.min(compact ? 268 : 318, Math.round(width * (compact ? 0.68 : 0.74)));
   const neighbors = useMemo(() => {
     const kinds = SPLIT_OPTIONS.map((row) => row.kind);
     const index = Math.max(0, kinds.indexOf(kind));
@@ -67,6 +70,8 @@ export default function RoutinesPreviewScreen() {
       right: kinds[(index + 1) % kinds.length]!,
     };
   }, [kind]);
+  const previewPkgs = useMemo(() => previewOfferPackages(), []);
+  const previewAnchor = useMemo(() => priceAnchor(previewPkgs, intlMoney), [previewPkgs]);
 
   if (!ready) return <View style={[styles.root, { paddingTop: insets.top }]} />;
 
@@ -78,10 +83,10 @@ export default function RoutinesPreviewScreen() {
     screen === "flow";
   const showPaywall = screen === "paywall" || screen === "flow";
   const midSwipe = screen === "split-swipe";
-  const previewW = Math.round(cardW - 40);
-  const previewH = Math.round(previewW * 1.22);
-  const sideW = Math.round(width * 0.44);
-  const overlap = Math.round(sideW * 0.4);
+  const previewW = Math.round(cardW - (compact ? 36 : 40));
+  const previewH = Math.round(previewW * (compact ? 0.7 : 1.18));
+  const sideW = Math.round(width * 0.48);
+  const overlap = Math.round(sideW * 0.22);
 
   return (
     <View style={styles.root} testID="routines-preview">
@@ -98,19 +103,31 @@ export default function RoutinesPreviewScreen() {
               bounces={false}
               showsVerticalScrollIndicator={false}
               style={{ flex: 1 }}
-              contentContainerStyle={{ paddingBottom: 20 }}
+              contentContainerStyle={{ paddingBottom: dockH + 20, flexGrow: compact ? 0 : 1 }}
             >
               <Heading style={styles.payTitle}>{t("paywall.customRoutineHeroTitle")}</Heading>
               <Body style={styles.paySub}>{t("paywall.customRoutineHeroSub")}</Body>
-              <View style={styles.staticRow}>
+              <View style={[styles.staticRow, compact && { marginTop: 8, minHeight: 220 }]}>
                 <View
                   style={[
                     styles.sideCard,
-                    { width: sideW, marginRight: -overlap, transform: [{ scale: 0.9 }, { rotateY: "14deg" }] },
+                    styles.sideCardLeft,
+                    { width: sideW, marginRight: -overlap, transform: [{ scale: 0.9 }] },
                   ]}
                 >
-                  <Text style={styles.sideTitle}>{t(`routines.splits.${neighbors.left}`)}</Text>
-                  <SplitMusclePreview kind={neighbors.left} active={false} width={86} height={110} />
+                  <View style={styles.peekTitleWrapLeft}>
+                    <Text style={[styles.sideTitle, { textAlign: "right" }]} numberOfLines={2}>
+                      {t(`routines.splits.${neighbors.left}`)}
+                    </Text>
+                  </View>
+                  <SplitMusclePreview kind={neighbors.left} active={false} width={compact ? 72 : 86} height={compact ? 92 : 110} />
+                  <LinearGradient
+                    colors={["rgba(18,19,26,0.85)", "rgba(18,19,26,0)"]}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.edgeFade}
+                    pointerEvents="none"
+                  />
                 </View>
                 <View style={[styles.heroCard, { width: cardW }]}>
                   <LinearGradient
@@ -119,43 +136,56 @@ export default function RoutinesPreviewScreen() {
                   />
                   <View style={styles.heroGlow} pointerEvents="none" />
                   <Text style={styles.heroTitle}>{t(`routines.splits.${kind}`)}</Text>
-                  <Body style={styles.heroSub}>{t("paywall.customRoutineCardSub")}</Body>
+                  <Body style={styles.heroSub}>{t(`routines.splits.${kind}Hint`)}</Body>
                   <SplitMusclePreview kind={kind} active width={previewW} height={previewH} />
                   <View style={styles.rimLight} pointerEvents="none" />
                 </View>
                 <View
                   style={[
                     styles.sideCard,
-                    { width: sideW, marginLeft: -overlap, transform: [{ scale: 0.9 }, { rotateY: "-14deg" }] },
+                    styles.sideCardRight,
+                    { width: sideW, marginLeft: -overlap, transform: [{ scale: 0.9 }] },
                   ]}
                 >
-                  <Text style={styles.sideTitle}>{t(`routines.splits.${neighbors.right}`)}</Text>
-                  <SplitMusclePreview kind={neighbors.right} active={false} width={86} height={110} />
+                  <View style={styles.peekTitleWrapRight}>
+                    <Text style={[styles.sideTitle, { textAlign: "left" }]} numberOfLines={2}>
+                      {t(`routines.splits.${neighbors.right}`)}
+                    </Text>
+                  </View>
+                  <SplitMusclePreview kind={neighbors.right} active={false} width={compact ? 72 : 86} height={compact ? 92 : 110} />
+                  <LinearGradient
+                    colors={["rgba(18,19,26,0)", "rgba(18,19,26,0.85)"]}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.edgeFade}
+                    pointerEvents="none"
+                  />
                 </View>
               </View>
-              <View style={{ marginTop: 18, gap: 8, paddingHorizontal: 4 }}>
+              <View style={{ marginTop: compact ? 10 : 18, gap: compact ? 6 : 8, paddingHorizontal: 4 }} testID="paywall-bullets">
                 <Body style={styles.bullet}>• {t("paywall.customRoutineBullet1")}</Body>
                 <Body style={styles.bullet}>• {t("paywall.customRoutineBullet2")}</Body>
                 <Body style={styles.bullet}>• {t("paywall.customRoutineBullet3")}</Body>
               </View>
+              <View style={{ height: compact ? 24 : 36 }} />
             </ScrollView>
 
             <View
               style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12) }]}
               testID="paywall-dock"
+              onLayout={(event) => setDockH(Math.ceil(event.nativeEvent.layout.height))}
             >
-              <LinearGradient
-                colors={["rgba(18,19,26,0)", "rgba(18,19,26,0.94)", ZYNC.obsidian]}
-                style={styles.dockFade}
-                pointerEvents="none"
-              />
               <View style={styles.planCard}>
                 <View>
                   <Text style={styles.planTitle}>{t("paywall.yearly")}</Text>
-                  <Body style={{ marginTop: 4, color: ZYNC.ghost }}>{t("paywall.save", { pct: 40 })}</Body>
+                  {previewAnchor.savePct > 0 ? (
+                    <Body style={{ marginTop: 4, color: ZYNC.ghost }}>
+                      {t("paywall.save", { pct: previewAnchor.savePct })}
+                    </Body>
+                  ) : null}
                 </View>
                 <Text style={styles.planTitle}>
-                  {t("paywall.customRoutinePriceYear", { price: "$59.99" })}
+                  {t("paywall.customRoutinePriceYear", { price: ZYNC_US_LIST.yearly.priceString })}
                 </Text>
               </View>
               <GradientButton
@@ -302,7 +332,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "rgba(255,92,0,0.35)",
   },
-  sideTitle: { ...TYPE.clash, fontSize: 15, color: ZYNC.ink, marginBottom: 8, textAlign: "center" },
+  sideTitle: { ...TYPE.clash, fontSize: 14, color: ZYNC.ink, marginBottom: 8, textAlign: "center", lineHeight: 18 },
+  peekTitleWrapLeft: { width: "78%", alignSelf: "flex-end", alignItems: "flex-end", marginBottom: 4, zIndex: 2 },
+  peekTitleWrapRight: { width: "78%", alignSelf: "flex-start", alignItems: "flex-start", marginBottom: 4, zIndex: 2 },
+  sideCardLeft: { alignItems: "flex-end", paddingLeft: 18 },
+  sideCardRight: { alignItems: "flex-start", paddingRight: 18 },
+  edgeFade: { ...StyleSheet.absoluteFill, borderRadius: 22 },
   heroTitle: { ...TYPE.clash, fontSize: 20, color: ZYNC.ink, textAlign: "center", zIndex: 1 },
   heroSub: {
     marginTop: 4,
@@ -319,7 +354,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(255,255,255,0.06)",
   },
-  dockFade: { position: "absolute", left: 0, right: 0, top: -40, height: 40 },
+  dockFade: { position: "absolute", left: 0, right: 0, top: -24, height: 24 },
   planCard: {
     borderRadius: UI.radius.row,
     borderWidth: 1,
