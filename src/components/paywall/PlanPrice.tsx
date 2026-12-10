@@ -43,7 +43,8 @@ export function PlanPrice({ price, per, style, priceStyle, perStyle }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     flexGrow: 0,
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: "50%",
     alignItems: "flex-end",
     justifyContent: "center",
     paddingTop: 1,

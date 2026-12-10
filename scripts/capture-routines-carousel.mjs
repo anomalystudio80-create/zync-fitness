@@ -96,8 +96,8 @@ for (const shot of shots) {
       const idx = Math.max(0, order.indexOf(kind));
       const scroller = document.querySelector('[data-testid="split-carousel-scroll"]');
       if (!scroller) return;
-      // Card layout width is 276 on 390pt; gap 12 — use layout width not scaled bounds.
-      const step = 276 + 12;
+      // Card layout width is 276 on 390pt; gap 24 — use layout width not scaled bounds.
+      const step = 276 + 24;
       scroller.scrollLeft = idx * step;
       scroller.dispatchEvent(new Event("scroll"));
     }, kindMatch[1]);
@@ -105,8 +105,10 @@ for (const shot of shots) {
   if (shot.path.includes("split-swipe")) {
     await page.waitForTimeout(500);
     await page.evaluate(() => {
+      const step = 276 + 24;
       const scroller = document.querySelector('[data-testid="split-carousel-scroll"]');
-      if (scroller) scroller.scrollLeft = (276 + 12) * 2 + (276 + 12) * 0.45;
+      // Mid-swipe between Upper/Lower (idx 1) and PPL (idx 2) — distinct colors/mascots.
+      if (scroller) scroller.scrollLeft = step * 1 + step * 0.45;
     });
   }
   await page.waitForTimeout(1800);

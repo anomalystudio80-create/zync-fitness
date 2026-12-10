@@ -49,6 +49,11 @@ type Props = {
   scrollX?: SharedValue<number>;
   cardIndex?: number;
   step?: number;
+  /**
+   * Optional fixed scroll progress (card-relative) for mid-swipe screenshots when
+   * Reanimated scrollX isn't driven by web scrollLeft.
+   */
+  swipeProgress?: number;
   style?: StyleProp<ViewStyle>;
   dimmed?: boolean;
 };
@@ -66,6 +71,7 @@ export function SplitCard({
   scrollX,
   cardIndex = 0,
   step = 1,
+  swipeProgress,
   style,
   dimmed = false,
 }: Props) {
@@ -102,8 +108,10 @@ export function SplitCard({
     );
   }, [bob, compact, focused, halo, reduceMotion]);
 
+  const forcedP = swipeProgress;
+
   const mascotParallax = useAnimatedStyle(() => {
-    const p = scrollX ? scrollX.value / step - cardIndex : 0;
+    const p = forcedP !== undefined ? forcedP : scrollX ? scrollX.value / step - cardIndex : 0;
     const tx = reduceMotion ? 0 : interpolate(p, [-1, 0, 1], [-26, 0, 26], Extrapolation.CLAMP);
     const scale = interpolate(p, [-1, 0, 1], [0.92, 1, 0.92], Extrapolation.CLAMP);
     return {
@@ -112,17 +120,33 @@ export function SplitCard({
   });
 
   const ghostParallax = useAnimatedStyle(() => {
-    const p = scrollX ? scrollX.value / step - cardIndex : 0;
+    const p = forcedP !== undefined ? forcedP : scrollX ? scrollX.value / step - cardIndex : 0;
     const tx = reduceMotion ? 0 : interpolate(p, [-1, 0, 1], [-60, 0, 60], Extrapolation.CLAMP);
-    return { transform: [{ translateX: tx }] };
+    // Fade ghost off-center so mid-swipe never stacks twin words.
+    const opacity = interpolate(Math.abs(p), [0, 0.3, 0.55], [1, 0.35, 0], Extrapolation.CLAMP);
+    return { opacity, transform: [{ translateX: tx }] };
   });
 
   const metaFade = useAnimatedStyle(() => {
-    // Focused card keeps meta readable; fade only while actively swiping away.
-    if (!scrollX) return { opacity: 1 };
-    const p = Math.abs(scrollX.value / step - cardIndex);
+    // Only the near-center card shows chips/tagline — prevents mid-swipe text pileups.
+    if (forcedP === undefined && !scrollX) return { opacity: focused ? 1 : 0 };
+    const p = Math.abs(
+      forcedP !== undefined ? forcedP : scrollX ? scrollX.value / step - cardIndex : 0,
+    );
     return {
-      opacity: interpolate(p, [0, 0.55], [1, 0], Extrapolation.CLAMP),
+      opacity: interpolate(p, [0, 0.18, 0.35], [1, 0.2, 0], Extrapolation.CLAMP),
+    };
+  });
+
+  const titleFade = useAnimatedStyle(() => {
+    if (compact) return { opacity: 1 };
+    if (forcedP === undefined && !scrollX) return { opacity: 1 };
+    const p = Math.abs(
+      forcedP !== undefined ? forcedP : scrollX ? scrollX.value / step - cardIndex : 0,
+    );
+    // Mid-swipe: hide titles once a card leaves center — no stacked / twin labels.
+    return {
+      opacity: interpolate(p, [0, 0.22, 0.4], [1, 0.15, 0], Extrapolation.CLAMP),
     };
   });
 
@@ -140,7 +164,9 @@ export function SplitCard({
   const mascotW = Math.round(width * 0.95);
 
   const radius = compact ? 28 : 34;
-  const breakout = compact ? Math.round(cardH * 0.12) : Math.round(cardH * 0.2);
+  // Paywall compact cards need a real breakout like the carousel / paywall-ppl mock.
+  const breakout = compact ? Math.round(cardH * 0.38) : Math.round(cardH * 0.2);
+  const ghostSize = Math.min(width * 0.4, (width * 1.7) / Math.max(visual.ghostWord.length, 1));
 
   return (
     <View
@@ -194,14 +220,16 @@ export function SplitCard({
           <View style={[styles.deepGlow, { backgroundColor: hexAlpha(visual.b, 0.28) }]} />
 
           <Animated.View style={[styles.ghostWrap, ghostParallax]} pointerEvents="none">
+            {/*
+              Clip at the card edge — never ellipsize ("ARN...").
+              Avoid numberOfLines on web (RN-web maps it to text-overflow:ellipsis).
+              Native uses ellipsizeMode="clip" (iOS) / overflow hidden parent (Android).
+            */}
             <Text
-              style={[
-                styles.ghost,
-                {
-                  fontSize: Math.min(width * 0.34, (width * 1.55) / Math.max(visual.ghostWord.length, 1)),
-                },
-              ]}
-              numberOfLines={1}
+              style={[styles.ghost, { fontSize: ghostSize, width: width * 1.55, marginLeft: -width * 0.275 }]}
+              {...(Platform.OS === "web"
+                ? {}
+                : { numberOfLines: 1 as const, ellipsizeMode: "clip" as const })}
             >
               {visual.ghostWord}
             </Text>
@@ -211,16 +239,18 @@ export function SplitCard({
         </View>
 
         <View style={[styles.textBlock, compact && styles.textBlockCompact]} pointerEvents="none">
-          <Text
-            style={[styles.name, compact && styles.nameCompact, title.length > 11 && { fontSize: compact ? 20 : 29 }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-          >
-            {title}
-          </Text>
-          {/* Side cards: name only. Focused full card: tagline + chips + week + focus. */}
-          {!compact && focused ? (
+          <Animated.View style={titleFade}>
+            <Text
+              style={[styles.name, compact && styles.nameCompact, title.length > 11 && { fontSize: compact ? 20 : 29 }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {title}
+            </Text>
+          </Animated.View>
+          {/* Full cards: meta only near center so mid-swipe never stacks copy. */}
+          {!compact ? (
             <Animated.View style={metaFade}>
               <Text style={styles.tagline} numberOfLines={1}>
                 {tagline}
@@ -251,10 +281,10 @@ export function SplitCard({
         style={[
           styles.mascotWrap,
           {
-            top: Math.round(breakout * 0.05),
+            top: Math.round(breakout * (compact ? -0.55 : 0.05)),
             width: mascotW,
             left: (width - mascotW) / 2,
-            height: Math.round(cardH * (compact ? 0.72 : 0.62)),
+            height: Math.round(cardH * (compact ? 0.95 : 0.62)),
           },
           mascotParallax,
         ]}
@@ -403,28 +433,33 @@ const styles = StyleSheet.create({
   },
   deepGlow: {
     position: "absolute",
-    left: "10%",
-    right: "10%",
-    bottom: -20,
-    height: 80,
+    left: "8%",
+    right: "8%",
+    bottom: -28,
+    height: 96,
     borderRadius: 999,
-    opacity: 0.7,
+    opacity: 0.45,
   },
   ghostWrap: {
     position: "absolute",
-    top: "6%",
+    top: "5%",
     left: 0,
     right: 0,
+    overflow: "hidden",
     alignItems: "center",
   },
   ghost: {
     ...TYPE.clash,
     color: "transparent",
     letterSpacing: 2,
+    textAlign: "center",
     ...(Platform.OS === "web"
       ? ({
           WebkitTextStrokeWidth: 1.5,
           WebkitTextStrokeColor: "rgba(255,255,255,0.22)",
+          overflow: "visible",
+          textOverflow: "clip",
+          whiteSpace: "nowrap",
         } as object)
       : {
           textShadowColor: "rgba(255,255,255,0.22)",
@@ -436,11 +471,11 @@ const styles = StyleSheet.create({
   halo: {
     position: "absolute",
     alignSelf: "center",
-    top: "10%",
-    width: "90%",
+    top: "8%",
+    width: "88%",
     aspectRatio: 1,
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.22)",
+    backgroundColor: "rgba(255,255,255,0.12)",
   },
   mascotWrap: {
     position: "absolute",

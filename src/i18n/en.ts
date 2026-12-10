@@ -1140,7 +1140,7 @@ const en = {
       upper_lowerHint: "4 days · upper / lower",
       upper_lowerDesc: "Alternate upper and lower. Balanced volume and recovery.",
       upper_lowerTagline: "Upper and lower, in balance",
-      ppl_3: "Push Pull Core",
+      ppl_3: "PPL",
       ppl_3Hint: "3 days · push, pull, legs",
       ppl_3Desc: "Classic push, pull and legs. Clear, effective and easy to stick with.",
       ppl_3Tagline: "Push, pull, and core",

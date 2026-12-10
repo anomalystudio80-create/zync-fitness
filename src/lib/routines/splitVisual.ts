@@ -50,14 +50,14 @@ export const SPLIT_VISUAL: Record<SplitKind, SplitVisual> = {
     a: "#FF2E93",
     b: "#FF6A1A",
     deep: "#40082A",
-    ghostWord: "PUSH",
+    ghostWord: "PPL",
     mascot: pplMascot,
   },
   ppl_6: {
     a: "#FF2E93",
     b: "#FF6A1A",
     deep: "#40082A",
-    ghostWord: "PUSH",
+    ghostWord: "CORE",
     mascot: pplMascot,
   },
   arnold: {

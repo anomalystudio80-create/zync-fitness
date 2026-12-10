@@ -76,7 +76,7 @@ export default function RoutinesPreviewScreen() {
     screen === "split-arnold"
       ? "arnold"
       : screen === "split-mid" || screen === "split-swipe"
-        ? "ppl_3"
+        ? "upper_lower"
         : isSplitKind(kindParam)
           ? kindParam
           : screen === "paywall"
@@ -140,8 +140,16 @@ export default function RoutinesPreviewScreen() {
   const carouselNext = splitVisual(backdrop.nextKind);
   const paywallVisual = splitVisual(kind);
 
-  const cardW = Math.min(compact ? 200 : 240, Math.round(width * (compact ? 0.52 : 0.62)));
-  const cardH = compact ? 260 : 350;
+  const short = height < 780;
+  const dockEstimate = compact ? 220 : 240;
+  const chrome =
+    Math.max(insets.top, 12) + 28 + (compact ? 8 : 12) + 56 + 28 + (compact ? 64 : 78) + dockEstimate + 12;
+  const maxHero = Math.max(150, height - chrome);
+  const cardW = Math.min(short ? 168 : 240, Math.round(width * (short ? 0.44 : 0.62)));
+  const cardH = Math.min(
+    compact ? 168 : short ? 250 : 330,
+    Math.round(maxHero * (compact ? 0.7 : 0.78)),
+  );
 
   if (!ready) return <View style={[styles.root, { paddingTop: insets.top }]} />;
 
@@ -202,11 +210,11 @@ export default function RoutinesPreviewScreen() {
                 cardW={cardW}
                 cardH={cardH}
                 screenW={width}
-                compact={compact}
+                compact={short}
               />
 
               <View
-                style={[styles.benefits, compact && { marginTop: 10, gap: 8 }]}
+                style={[styles.benefits, short && { marginTop: 8, gap: 6, marginBottom: 6 }]}
                 testID="paywall-benefits"
               >
                 {(
@@ -221,11 +229,11 @@ export default function RoutinesPreviewScreen() {
                       colors={[paywallVisual.a, paywallVisual.b]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
-                      style={styles.benefitTile}
+                      style={[styles.benefitTile, short && { width: 38, height: 38, borderRadius: 12 }]}
                     >
-                      <MaterialCommunityIcons name={row.icon} size={21} color="#FFFFFF" />
+                      <MaterialCommunityIcons name={row.icon} size={short ? 18 : 21} color="#FFFFFF" />
                     </LinearGradient>
-                    <Text style={styles.benefitLabel} numberOfLines={2}>
+                    <Text style={[styles.benefitLabel, short && { fontSize: 11, lineHeight: 14 }]} numberOfLines={2}>
                       {t(row.key)}
                     </Text>
                   </View>
@@ -343,21 +351,33 @@ function StaticHero({
   const sideW = Math.round(cardW * 0.84);
   const sideH = Math.round(cardH * 0.84);
   const peek = Math.round(screenW * 0.08);
+  const breakoutPad = Math.round(cardH * 0.38);
 
   return (
     <View
-      style={[styles.hero, compact && { marginTop: 6, minHeight: cardH + 24 }]}
+      style={[
+        styles.hero,
+        {
+          marginTop: compact ? 4 : 12,
+          minHeight: cardH + breakoutPad + (compact ? 8 : 20),
+          paddingTop: breakoutPad,
+        },
+      ]}
       testID="static-split-carousel"
     >
-      <View style={[styles.sideSlot, { left: -sideW + peek, width: sideW }]} pointerEvents="none">
-        <SplitCard kind={left} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
-      </View>
+      {!compact ? (
+        <View style={[styles.sideSlot, { left: -sideW + peek, width: sideW }]} pointerEvents="none">
+          <SplitCard kind={left} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
+        </View>
+      ) : null}
       <Animated.View style={[{ zIndex: 2 }, centerStyle]}>
         <SplitCard kind={center} variant="compact" width={cardW} height={cardH} focused />
       </Animated.View>
-      <View style={[styles.sideSlot, { right: -sideW + peek, width: sideW }]} pointerEvents="none">
-        <SplitCard kind={right} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
-      </View>
+      {!compact ? (
+        <View style={[styles.sideSlot, { right: -sideW + peek, width: sideW }]} pointerEvents="none">
+          <SplitCard kind={right} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -410,11 +430,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   hero: {
-    marginTop: 16,
-    minHeight: 360,
+    marginTop: 10,
     alignItems: "center",
     justifyContent: "center",
     overflow: "visible",
+    flexGrow: 0,
+    flexShrink: 1,
   },
   sideSlot: {
     position: "absolute",
@@ -423,11 +444,13 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.84 }],
   },
   benefits: {
-    marginTop: 16,
+    marginTop: 12,
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 10,
     paddingHorizontal: 4,
+    flexShrink: 0,
+    zIndex: 2,
   },
   benefit: { flex: 1, alignItems: "center", gap: 8 },
   benefitTile: {

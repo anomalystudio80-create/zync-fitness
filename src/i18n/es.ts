@@ -1145,7 +1145,7 @@ const es: DeepString<Translation> = {
       upper_lowerHint: "4 días · arriba / abajo",
       upper_lowerDesc: "Alterna tren superior e inferior. Buen balance de volumen y recuperación.",
       upper_lowerTagline: "Arriba y abajo, en equilibrio",
-      ppl_3: "Push Pull Core",
+      ppl_3: "PPL",
       ppl_3Hint: "3 días · empuje, jalón, piernas",
       ppl_3Desc: "Clásico de empuje, jalón y piernas. Claro, efectivo y fácil de seguir.",
       ppl_3Tagline: "Empuje, jalón y core",

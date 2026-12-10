@@ -87,8 +87,17 @@ export function CustomRoutinePaywallScreen() {
   const savePct = anchor.savePct;
   const neighbors = useMemo(() => neighborKinds(focusKind), [focusKind]);
 
-  const cardW = Math.min(compact ? 200 : 240, Math.round(width * (compact ? 0.52 : 0.62)));
-  const cardH = compact ? 260 : 350;
+  // Keep benefits clear of the dock: flexible hero height (SE and short phones).
+  const short = height < 780;
+  const dockEstimate = compact ? 220 : 240;
+  const chrome =
+    insets.top + (compact ? 36 : 48) + 56 + 28 + (compact ? 64 : 78) + dockEstimate + 12;
+  const maxHero = Math.max(150, height - chrome);
+  const cardW = Math.min(short ? 168 : 240, Math.round(width * (short ? 0.44 : 0.62)));
+  const cardH = Math.min(
+    compact ? 168 : short ? 250 : 330,
+    Math.round(maxHero * (compact ? 0.7 : 0.78)),
+  );
 
   const close = () => router.back();
 
@@ -141,10 +150,10 @@ export function CustomRoutinePaywallScreen() {
           },
         ]}
       >
-        <Heading style={[styles.title, compact && { fontSize: 26, lineHeight: 30 }]}>
+        <Heading style={[styles.title, compact && { fontSize: 24, lineHeight: 28 }]}>
           {t("paywall.customRoutineHeroTitle")}
         </Heading>
-        <Body style={[styles.sub, compact && { fontSize: 13, lineHeight: 18 }]} numberOfLines={2}>
+        <Body style={[styles.sub, compact && { fontSize: 12, lineHeight: 16, marginTop: 4 }]} numberOfLines={2}>
           {t("paywall.customRoutineHeroSub")}
         </Body>
 
@@ -155,10 +164,13 @@ export function CustomRoutinePaywallScreen() {
           cardW={cardW}
           cardH={cardH}
           screenW={width}
-          compact={compact}
+          compact={short}
         />
 
-        <View style={[styles.benefits, compact && { marginTop: 10, gap: 8 }]} testID="paywall-benefits">
+        <View
+          style={[styles.benefits, short && { marginTop: 8, gap: 6, marginBottom: 6 }]}
+          testID="paywall-benefits"
+        >
           {(
             [
               { key: "paywall.customRoutineBenefit1", icon: "pencil-outline" as const },
@@ -171,11 +183,11 @@ export function CustomRoutinePaywallScreen() {
                 colors={[visual.a, visual.b]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={styles.benefitTile}
+                style={[styles.benefitTile, short && { width: 38, height: 38, borderRadius: 12 }]}
               >
-                <MaterialCommunityIcons name={row.icon} size={21} color="#FFFFFF" />
+                <MaterialCommunityIcons name={row.icon} size={short ? 18 : 21} color="#FFFFFF" />
               </LinearGradient>
-              <Text style={styles.benefitLabel} numberOfLines={2}>
+              <Text style={[styles.benefitLabel, short && { fontSize: 11, lineHeight: 14 }]} numberOfLines={2}>
                 {t(row.key)}
               </Text>
             </View>
@@ -289,21 +301,34 @@ function StaticHero({
   const sideW = Math.round(cardW * 0.84);
   const sideH = Math.round(cardH * 0.84);
   const peek = Math.round(screenW * 0.08);
+  // Match SplitCard compact breakout so the mascot can clear the card top.
+  const breakoutPad = Math.round(cardH * 0.38);
 
   return (
     <View
-      style={[styles.hero, compact && { marginTop: 6, minHeight: cardH + 24 }]}
+      style={[
+        styles.hero,
+        {
+          marginTop: compact ? 4 : 12,
+          minHeight: cardH + breakoutPad + (compact ? 8 : 20),
+          paddingTop: breakoutPad,
+        },
+      ]}
       testID="static-split-carousel"
     >
-      <View style={[styles.sideSlot, { left: -sideW + peek, width: sideW }]} pointerEvents="none">
-        <SplitCard kind={left} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
-      </View>
+      {!compact ? (
+        <View style={[styles.sideSlot, { left: -sideW + peek, width: sideW }]} pointerEvents="none">
+          <SplitCard kind={left} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
+        </View>
+      ) : null}
       <Animated.View style={[{ zIndex: 2 }, centerStyle]}>
         <SplitCard kind={center} variant="compact" width={cardW} height={cardH} focused />
       </Animated.View>
-      <View style={[styles.sideSlot, { right: -sideW + peek, width: sideW }]} pointerEvents="none">
-        <SplitCard kind={right} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
-      </View>
+      {!compact ? (
+        <View style={[styles.sideSlot, { right: -sideW + peek, width: sideW }]} pointerEvents="none">
+          <SplitCard kind={right} variant="compact" width={sideW} height={sideH} focused={false} dimmed />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -340,11 +365,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   hero: {
-    marginTop: 16,
-    minHeight: 360,
+    marginTop: 10,
     alignItems: "center",
     justifyContent: "center",
     overflow: "visible",
+    flexGrow: 0,
+    flexShrink: 1,
   },
   sideSlot: {
     position: "absolute",
@@ -353,11 +379,13 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.84 }],
   },
   benefits: {
-    marginTop: 16,
+    marginTop: 12,
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 10,
     paddingHorizontal: 4,
+    flexShrink: 0,
+    zIndex: 2,
   },
   benefit: { flex: 1, alignItems: "center", gap: 8 },
   benefitTile: {

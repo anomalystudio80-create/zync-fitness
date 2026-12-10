@@ -25,7 +25,7 @@ import {
 
 import { SplitCard } from "./SplitCard";
 
-const GAP = 12;
+const GAP = 24;
 
 type Props = {
   selected: SplitKind;
@@ -62,7 +62,6 @@ export function SplitCarousel({ selected, onSelect, locked = false, midSwipe = f
     listRef.current?.scrollTo({ x, y: 0, animated });
     scrollX.value = x;
     blend.value = midSwipe ? 0.45 : 0;
-    // RN web often ignores ScrollView.scrollTo / contentOffset — set DOM scrollLeft.
     if (Platform.OS === "web" && typeof document !== "undefined") {
       const el = document.querySelector('[data-testid="split-carousel-scroll"]') as HTMLElement | null;
       if (el) el.scrollLeft = x;
@@ -79,7 +78,6 @@ export function SplitCarousel({ selected, onSelect, locked = false, midSwipe = f
       clearTimeout(t2);
       clearTimeout(t3);
     };
-    // selected/step drive the sync; helpers close over latest refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kinds, midSwipe, selected, step]);
 
@@ -126,7 +124,6 @@ export function SplitCarousel({ selected, onSelect, locked = false, midSwipe = f
         contentOffset={{ x: initialX, y: 0 }}
         contentContainerStyle={{
           paddingHorizontal: side,
-          gap: GAP,
           paddingTop: breakout,
           paddingBottom: 8,
         }}
@@ -145,9 +142,22 @@ export function SplitCarousel({ selected, onSelect, locked = false, midSwipe = f
             cardW={cardW}
             cardH={cardH}
             step={step}
+            gap={GAP}
+            isLast={i === kinds.length - 1}
             scrollX={scrollX}
-            focused={i === index}
+            focused={midSwipe ? false : i === index}
             locked={locked}
+            forceScrollProgress={
+              midSwipe
+                ? i === index
+                  ? 0.45
+                  : i === index + 1
+                    ? -0.55
+                    : i < index
+                      ? -1.2
+                      : 1.2
+                : undefined
+            }
             onPress={() => {
               listRef.current?.scrollTo({ x: i * step, animated: true });
               onSelect(kind);
@@ -179,9 +189,12 @@ function CarouselItem({
   cardW,
   cardH,
   step,
+  gap,
+  isLast,
   scrollX,
   focused,
   locked,
+  forceScrollProgress,
   onPress,
 }: {
   kind: SplitKind;
@@ -189,22 +202,52 @@ function CarouselItem({
   cardW: number;
   cardH: number;
   step: number;
+  gap: number;
+  isLast: boolean;
   scrollX: SharedValue<number>;
   focused: boolean;
   locked: boolean;
+  /** Screenshot helper when web scrollLeft doesn't drive Reanimated scrollX. */
+  forceScrollProgress?: number;
   onPress: () => void;
 }) {
   const anim = useAnimatedStyle(() => {
-    const p = scrollX.value / step - index;
+    // Prefer live scroll; mid-swipe screenshots also pass forceScrollProgress.
+    const p = forceScrollProgress ?? scrollX.value / step - index;
     const scale = interpolate(p, [-1, 0, 1], [0.86, 1, 0.86], Extrapolation.CLAMP);
     const translateY = interpolate(p, [-1, 0, 1], [10, 0, 10], Extrapolation.CLAMP);
+    // Soften neighbors without collapsing layout spacing (scale alone keeps slot width).
+    const opacity = interpolate(p, [-1, 0, 1], [0.55, 1, 0.55], Extrapolation.CLAMP);
     return {
       transform: [{ scale }, { translateY }],
+      opacity,
     };
   });
 
+  // Mid-swipe screenshot path: static style so web captures don't depend on Reanimated scrollX.
+  const forced =
+    forceScrollProgress === undefined
+      ? null
+      : {
+          transform: [
+            {
+              scale: midSwipeLerp(forceScrollProgress, [-1, 0, 1], [0.86, 1, 0.86]),
+            },
+            {
+              translateY: midSwipeLerp(forceScrollProgress, [-1, 0, 1], [10, 0, 10]),
+            },
+          ],
+          opacity: midSwipeLerp(forceScrollProgress, [-1, 0, 1], [0.55, 1, 0.55]),
+        };
+
+  // Mid-swipe / neighbor: keep spacing; only near-center card stays bright.
+  const nearCenter =
+    forceScrollProgress !== undefined
+      ? Math.abs(forceScrollProgress) < 0.42
+      : focused;
+
   return (
-    <Animated.View style={[{ width: cardW }, anim]}>
+    <Animated.View style={[{ width: cardW, marginRight: isLast ? 0 : gap }, forced ?? anim]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: focused }}
@@ -214,16 +257,29 @@ function CarouselItem({
           kind={kind}
           width={cardW}
           height={cardH}
-          focused={focused}
-          scrollX={scrollX}
+          focused={nearCenter}
+          scrollX={forceScrollProgress === undefined ? scrollX : undefined}
           cardIndex={index}
           step={step}
-          dimmed={!focused}
+          dimmed={!nearCenter}
+          swipeProgress={forceScrollProgress}
         />
         {locked ? <View style={styles.lockWash} pointerEvents="none" /> : null}
       </Pressable>
     </Animated.View>
   );
+}
+
+/** Plain JS lerp for mid-swipe screenshot transforms (web-safe). */
+function midSwipeLerp(value: number, input: [number, number, number], output: [number, number, number]) {
+  if (value <= input[0]) return output[0];
+  if (value >= input[2]) return output[2];
+  if (value <= input[1]) {
+    const t = (value - input[0]) / (input[1] - input[0]);
+    return output[0] + (output[1] - output[0]) * t;
+  }
+  const t = (value - input[1]) / (input[2] - input[1]);
+  return output[1] + (output[2] - output[1]) * t;
 }
 
 const styles = StyleSheet.create({
