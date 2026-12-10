@@ -6,6 +6,7 @@ import { setLanguage } from "../src/i18n/index.ts";
 import {
   activeRoutineSubtitle,
   buildActiveWeekDays,
+  formatActiveRoutineTitle,
 } from "../src/lib/routines/activeCard.ts";
 import { RUTINAS_MASCOT_LAYOUT, rutinasMascotLayout } from "../src/lib/splitTheme.ts";
 
@@ -18,16 +19,34 @@ test("ActiveRoutineCard follows mock-v2: Activa pill, week strip, Editar, whole-
   assert.match(src, /rutinasMascotLayout/);
   assert.match(src, /active-routine-edit/);
   assert.match(src, /onPress=\{onPress\}/);
+  assert.match(src, /adjustsFontSizeToFit/);
+  assert.match(src, /formatActiveRoutineTitle/);
   assert.doesNotMatch(src, /t\("routines\.openRoutine"\)/);
   assert.doesNotMatch(src, /styles\.primary/);
 });
 
+test("formatActiveRoutineTitle puts the owner line on its own row", () => {
+  assert.deepEqual(formatActiveRoutineTitle("Upper/Lower de Pedro"), {
+    primary: "Upper/Lower",
+    secondary: "de Pedro",
+  });
+  assert.deepEqual(formatActiveRoutineTitle("Full Body de Pedro"), {
+    primary: "Full Body",
+    secondary: "de Pedro",
+  });
+  assert.deepEqual(formatActiveRoutineTitle("PHUL de Pedro"), {
+    primary: "PHUL",
+    secondary: "de Pedro",
+  });
+  assert.deepEqual(formatActiveRoutineTitle("Custom"), { primary: "Custom" });
+});
+
 test("Rutinas mascot layouts are large right-half frames", () => {
   for (const [id, fit] of Object.entries(RUTINAS_MASCOT_LAYOUT)) {
-    assert.ok(fit.width >= 170, `${id} width`);
+    assert.ok(fit.width >= 160, `${id} width`);
     assert.ok(fit.height >= 210, `${id} height`);
     assert.ok(fit.right <= 0, `${id} crops at the right edge`);
-    assert.ok(fit.textInset >= 160, `${id} keeps title clear`);
+    assert.ok(fit.textInset >= 140, `${id} keeps title clear`);
   }
   assert.equal(rutinasMascotLayout(null).width, RUTINAS_MASCOT_LAYOUT.brand.width);
 });

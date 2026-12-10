@@ -10,6 +10,7 @@ import { TYPE } from "@/lib/fonts";
 import {
   activeRoutineSubtitle,
   buildActiveWeekDays,
+  formatActiveRoutineTitle,
   isSplitKind,
   type ActiveWeekDay,
   type CustomRoutine,
@@ -50,8 +51,14 @@ export function ActiveRoutineCard({ routine, onPress, onOpenEditor, weekDays }: 
     [kind, weekDays],
   );
   const subtitle = activeRoutineSubtitle(kind, routine.days.length);
+  const title = formatActiveRoutineTitle(routine.name);
   const accent = theme.a;
   const checkOn = chromeOn(theme);
+  // Keep the title column wide — long names like "Upper/Lower" must not soft-wrap.
+  const titlePad = cardW > 0 ? Math.round(cardW * 0.34) : Math.max(110, mascotFit.textInset - 48);
+  // Web often ignores adjustsFontSizeToFit — shrink long primaries explicitly.
+  const primaryLong = title.primary.length >= 10;
+  const primaryStyle = primaryLong ? [styles.name, styles.nameLong] : styles.name;
 
   return (
     <View style={[styles.wrap, { shadowColor: theme.a }]} testID="active-routine-card">
@@ -93,14 +100,31 @@ export function ActiveRoutineCard({ routine, onPress, onOpenEditor, weekDays }: 
           {/* Behind titles + footer — large right half, cropped by card overflow. */}
           <HeroMascot theme={theme} fit={mascotFit} />
 
-          <View style={[styles.titles, { paddingRight: Math.max(120, mascotFit.textInset - 20) }]}>
+          <View style={[styles.titles, { paddingRight: titlePad }]}>
             <View style={styles.activePill}>
               <View style={[styles.activeDot, { backgroundColor: accent, shadowColor: accent }]} />
               <Text style={styles.activeText}>{t("routines.active")}</Text>
             </View>
-            <Text style={styles.name} numberOfLines={2}>
-              {routine.name}
+            <Text
+              style={primaryStyle}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.58}
+              ellipsizeMode="clip"
+            >
+              {title.primary}
             </Text>
+            {title.secondary ? (
+              <Text
+                style={styles.nameSecondary}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                ellipsizeMode="clip"
+              >
+                {title.secondary}
+              </Text>
+            ) : null}
             <Text style={styles.meta} numberOfLines={2}>
               {subtitle}
             </Text>
@@ -243,9 +267,22 @@ const styles = StyleSheet.create({
   name: {
     ...TYPE.clash,
     marginTop: 12,
-    fontSize: 30,
-    lineHeight: 32,
-    letterSpacing: -0.9,
+    fontSize: 28,
+    lineHeight: 30,
+    letterSpacing: -0.8,
+    color: ZYNC.ink,
+  },
+  nameLong: {
+    fontSize: 22,
+    lineHeight: 24,
+    letterSpacing: -0.6,
+  },
+  nameSecondary: {
+    ...TYPE.clash,
+    marginTop: 2,
+    fontSize: 24,
+    lineHeight: 26,
+    letterSpacing: -0.6,
     color: ZYNC.ink,
   },
   meta: {

@@ -18,6 +18,20 @@ export function activeRoutineSubtitle(kind: SplitKind | null | undefined, dayCou
   return `${days} · ${t(`routines.splits.${kind}Focus`)}`;
 }
 
+/**
+ * Prefer a clean two-line title: "<Split>" / "de Pedro".
+ * Returned as separate lines so each can `numberOfLines={1}` + autofit
+ * (a single Text with `\n` still soft-wraps the first line into the budget).
+ */
+export function formatActiveRoutineTitle(name: string): { primary: string; secondary?: string } {
+  const trimmed = name.trim();
+  const match = /^(.*?)\s+(de\s+\S+)$/iu.exec(trimmed);
+  if (match?.[1] && match[2]) {
+    return { primary: match[1], secondary: match[2] };
+  }
+  return { primary: trimmed };
+}
+
 /** Build a Mon…Sun strip from the split's weekDays + optional done/today indexes. */
 export function buildActiveWeekDays(
   kind: SplitKind | null | undefined,

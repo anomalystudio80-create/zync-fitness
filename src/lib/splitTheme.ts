@@ -145,7 +145,7 @@ export const RUTINAS_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
   brand: RUTINAS_MASCOT_DEFAULT,
   // ~half card width, nearly full height; right-cropped; behind footer z-order.
   full_body: { width: 192, height: 232, right: -20, top: 0, textInset: 170 },
-  upper_lower: { width: 186, height: 226, right: -16, top: 2, textInset: 172, cropLeft: 0.05 },
+  upper_lower: { width: 168, height: 216, right: -8, top: 6, textInset: 148, cropLeft: 0.06 },
   ppl_3: { width: 182, height: 222, right: -14, top: 4, textInset: 174, cropLeft: 0.08 },
   ppl_6: { width: 182, height: 222, right: -14, top: 4, textInset: 174, cropLeft: 0.08 },
   arnold: { width: 190, height: 230, right: -18, top: -2, textInset: 170 },
