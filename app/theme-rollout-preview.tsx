@@ -171,7 +171,20 @@ export default function ThemeRolloutPreviewScreen() {
   const screen = param(params.screen, "preworkout");
   const kindParam = param(params.kind, "phul");
   const themeId: SplitThemeId = isSplitKind(kindParam) ? (kindParam as SplitKind) : "phul";
-  const title = themeId === "full_body" ? "Full Body A" : "Power Upper";
+  const title =
+    themeId === "full_body"
+      ? "Full Body A"
+      : themeId === "upper_lower"
+        ? "Upper"
+        : themeId === "ppl_3" || themeId === "ppl_6"
+          ? "Push"
+          : themeId === "arnold"
+            ? "Chest + Back"
+            : themeId === "bro"
+              ? "Chest"
+              : themeId === "phul"
+                ? "Power Upper"
+                : "Hoy";
 
   useEffect(() => {
     void setLanguage("es").then(() => setReady(true));

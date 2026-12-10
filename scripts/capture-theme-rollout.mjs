@@ -13,11 +13,20 @@ mkdirSync(OUT, { recursive: true });
 const STANDARD = { width: 390, height: 844 };
 const SE = { width: 375, height: 667 };
 
+/** Six distinct mascot poses (ppl_3/ppl_6 share art — capture ppl_6). */
+const HOY_KINDS = ["full_body", "upper_lower", "ppl_6", "arnold", "bro", "phul"];
+
 const shots = [
-  { name: "hoy-phul", path: "/theme-rollout-preview?screen=hoy&kind=phul", viewport: STANDARD },
-  { name: "hoy-full_body", path: "/theme-rollout-preview?screen=hoy&kind=full_body", viewport: STANDARD },
-  { name: "hoy-phul-se", path: "/theme-rollout-preview?screen=hoy&kind=phul", viewport: SE },
-  { name: "hoy-full_body-se", path: "/theme-rollout-preview?screen=hoy&kind=full_body", viewport: SE },
+  ...HOY_KINDS.map((kind) => ({
+    name: `hoy-${kind}`,
+    path: `/theme-rollout-preview?screen=hoy&kind=${kind}`,
+    viewport: STANDARD,
+  })),
+  ...HOY_KINDS.map((kind) => ({
+    name: `hoy-${kind}-se`,
+    path: `/theme-rollout-preview?screen=hoy&kind=${kind}`,
+    viewport: SE,
+  })),
   { name: "preworkout-phul", path: "/theme-rollout-preview?screen=preworkout&kind=phul", viewport: STANDARD },
   { name: "preworkout-full_body", path: "/theme-rollout-preview?screen=preworkout&kind=full_body", viewport: STANDARD },
   { name: "workout-phul", path: "/theme-rollout-preview?screen=workout&kind=phul", viewport: STANDARD },

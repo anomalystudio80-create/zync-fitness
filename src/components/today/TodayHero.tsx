@@ -28,6 +28,7 @@ import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
 import { readinessAccent, type ReadinessKind } from "@/lib/readiness";
 import { hexAlpha } from "@/lib/routines/splitVisual";
+import { hoyMascotLayout } from "@/lib/splitTheme";
 import { UI, ZYNC } from "@/lib/theme";
 import { ringProgress, splitMinutes, type WeekSummary } from "@/lib/weekProgress";
 import { t } from "@/i18n";
@@ -343,6 +344,7 @@ export function TodayPickCard({
   children,
 }: PickProps) {
   const theme = useSplitTheme();
+  const mascotFit = hoyMascotLayout(theme.id);
   return (
     <View style={[styles.pickWrap, { shadowColor: theme.a }]} testID="today-pick-card">
       <View style={styles.pickCardSlot}>
@@ -376,7 +378,7 @@ export function TodayPickCard({
             style={styles.pickDeep}
             pointerEvents="none"
           />
-          <View style={styles.pickTitles}>
+          <View style={[styles.pickTitles, { paddingRight: mascotFit.textInset }]}>
             <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
             <Text style={styles.pickName} numberOfLines={3}>
               {name}
@@ -419,8 +421,38 @@ export function TodayPickCard({
           </View>
         </LinearGradient>
       </View>
-      <View pointerEvents="none" style={styles.pickMascot}>
-        <Image source={theme.mascot} style={styles.pickMascotImg} resizeMode="contain" />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.pickMascot,
+          {
+            width: mascotFit.width,
+            height: mascotFit.height,
+            right: mascotFit.right,
+            top: mascotFit.top,
+          },
+        ]}
+      >
+        {(() => {
+          const crop = Math.min(0.45, Math.max(0, mascotFit.cropLeft ?? 0));
+          // Asset aspect from mascot-splits/* (560×747). Draw at full frame height, then
+          // translate so `crop` of the left is clipped by overflow:hidden.
+          const drawW = Math.round(mascotFit.height * (560 / 747));
+          return (
+            <Image
+              source={theme.mascot}
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                width: drawW,
+                height: mascotFit.height,
+                transform: crop > 0 ? [{ translateX: Math.round(drawW * crop) }] : undefined,
+              }}
+              resizeMode="contain"
+            />
+          );
+        })()}
       </View>
     </View>
   );
@@ -692,11 +724,8 @@ const styles = StyleSheet.create({
   },
   pickMascot: {
     position: "absolute",
-    right: -10,
-    top: -4,
-    width: 168,
-    height: 220,
-    zIndex: 4,
+    zIndex: 3,
+    overflow: "hidden",
   },
   pickMascotImg: {
     width: "100%",
@@ -712,7 +741,8 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   pickHeader: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  pickTitles: { flex: 1, minWidth: 0, paddingRight: 108, zIndex: 2 },
+  // Title/chips sit above the mascot so any residual edge never covers copy.
+  pickTitles: { flex: 1, minWidth: 0, zIndex: 5 },
   doneTitles: { flex: 1, minWidth: 0, paddingRight: 2 },
   pickReadiness: { marginTop: 0, flexShrink: 0 },
   pickKicker: {

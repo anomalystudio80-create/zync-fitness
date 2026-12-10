@@ -79,6 +79,50 @@ export function themeForSplitKind(kind: SplitKind | "custom" | null | undefined)
   return makeTheme(kind);
 }
 
+/**
+ * Hoy pick-card mascot frame per pose. Wide props (PHUL barbell, PPL bar)
+ * shift right / scale down, optionally crop the left of the asset, and leave
+ * a larger text inset so title + chips never sit under opaque mascot pixels.
+ */
+export type HoyMascotLayout = {
+  width: number;
+  height: number;
+  right: number;
+  top: number;
+  /** `paddingRight` on the title/chips column. */
+  textInset: number;
+  /**
+   * Fraction of the asset width to clip from the left (0–0.45). Crops
+   * protruding bars/plates while keeping the figure in frame.
+   */
+  cropLeft?: number;
+};
+
+const HOY_MASCOT_DEFAULT: HoyMascotLayout = {
+  width: 148,
+  height: 198,
+  right: -10,
+  top: 0,
+  textInset: 136,
+};
+
+export const HOY_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
+  brand: HOY_MASCOT_DEFAULT,
+  full_body: { width: 146, height: 196, right: -12, top: 0, textInset: 142 },
+  upper_lower: { width: 138, height: 186, right: -16, top: 6, textInset: 146, cropLeft: 0.06 },
+  ppl_3: { width: 132, height: 178, right: -24, top: 14, textInset: 148, cropLeft: 0.1 },
+  ppl_6: { width: 132, height: 178, right: -24, top: 14, textInset: 148, cropLeft: 0.1 },
+  arnold: { width: 140, height: 188, right: -14, top: 2, textInset: 150 },
+  bro: { width: 138, height: 186, right: -8, top: 0, textInset: 132 },
+  // Full-width barbell: crop left plates (~22%), keep figure + right plate, wide title inset.
+  phul: { width: 152, height: 204, right: -22, top: 6, textInset: 178, cropLeft: 0.22 },
+};
+
+export function hoyMascotLayout(id: SplitThemeId | null | undefined): HoyMascotLayout {
+  if (!id) return HOY_MASCOT_DEFAULT;
+  return HOY_MASCOT_LAYOUT[id] ?? HOY_MASCOT_DEFAULT;
+}
+
 function makeThemeFromVisual(id: SplitThemeId, visual: SplitVisual): SplitTheme {
   const mid = mixHex(visual.a, visual.b, 0.5);
   let hi = mixHex(visual.a, "#FFFFFF", 0.22);
