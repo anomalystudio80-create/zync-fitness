@@ -1,5 +1,6 @@
 /**
- * Bounds match `workout_exercises` checks in `supabase/migrations/0001_init.sql`.
+ * Bounds match `workout_exercises` / `workout_sets` checks in
+ * `supabase/migrations/0001_init.sql` and `20261210224100_workout_sets.sql`.
  * Weight has no SQL upper bound; 500kg is a sanity cap for the log fields.
  */
 export const EXERCISE_LIMITS = {
@@ -7,6 +8,7 @@ export const EXERCISE_LIMITS = {
   reps: { min: 0, max: 500 },
   weight: { min: 0, max: 500 },
   time: { min: 0, max: 600 },
+  rir: { min: 0, max: 10 },
 } as const;
 
 export type ExerciseLog = {

@@ -8,6 +8,9 @@ const AsyncStorage = {
   removeItem: async (key: string): Promise<void> => {
     store.delete(key);
   },
+  multiRemove: async (keys: string[]): Promise<void> => {
+    for (const key of keys) store.delete(key);
+  },
   clear: async (): Promise<void> => {
     store.clear();
   },

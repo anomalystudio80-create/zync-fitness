@@ -19,6 +19,8 @@ import type {
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutWithExercises,
   CoachMessage,
   FuelEntry,
@@ -193,6 +195,18 @@ export function updateExercise(
   >,
 ): Promise<WorkoutExercise> {
   return backend.updateExercise(exerciseId, patch);
+}
+
+export function insertWorkoutSets(
+  userId: string,
+  workoutId: string,
+  rows: WorkoutSetDraft[],
+): Promise<void> {
+  return backend.insertWorkoutSets(userId, workoutId, rows);
+}
+
+export function fetchWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
+  return backend.getWorkoutSets(workoutId);
 }
 
 // --- streaks ----------------------------------------------------------------

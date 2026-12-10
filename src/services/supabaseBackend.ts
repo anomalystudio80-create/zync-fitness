@@ -22,6 +22,8 @@ import type {
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutWithExercises,
   CoachMessage,
   FuelEntry,
@@ -296,7 +298,11 @@ class SupabaseBackend implements Backend {
     const supabase = getSupabase();
     const date = draft.date ?? today();
 
-    // Replace any existing plan for the day; cascade removes its exercises.
+    // Replace any existing plan for the day. Deleting the workout row
+    // cascades to workout_exercises AND workout_sets. Finish never takes
+    // this path — it updates exercise rows in place. Plan-replace flows
+    // (Today queue, day switch, coach proposal, Progress plan) are the
+    // only delete+reinsert of exercises; they wipe set rows by design.
     const { error: deleteError } = await supabase
       .from("workouts")
       .delete()
@@ -374,6 +380,43 @@ class SupabaseBackend implements Backend {
       .single();
 
     return unwrap(data, error, "Failed to update exercise");
+  }
+
+  async insertWorkoutSets(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void> {
+    if (rows.length === 0) return;
+
+    const now = new Date().toISOString();
+    const { error } = await getSupabase()
+      .from("workout_sets")
+      .insert(
+        rows.map((row) => ({
+          user_id: userId,
+          workout_id: workoutId,
+          workout_exercise_id: row.workout_exercise_id,
+          set_index: row.set_index,
+          reps: row.reps ?? null,
+          weight_kg: row.weight_kg ?? null,
+          rir: row.rir ?? null,
+          side: row.side ?? null,
+          updated_at: now,
+        })),
+      );
+
+    if (error) throw new Error(`Failed to save sets: ${error.message}`);
+  }
+
+  async getWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
+    const { data, error } = await getSupabase()
+      .from("workout_sets")
+      .select("*")
+      .eq("workout_id", workoutId)
+      .order("set_index", { ascending: true });
+
+    return unwrap(data, error, "Failed to load sets");
   }
 
   // --- streaks --------------------------------------------------------------
