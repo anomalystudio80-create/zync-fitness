@@ -24,6 +24,7 @@ import {
   routineAccess,
   setActiveRoutine,
   updateRoutinesState,
+  syncRoutinesWithCloud,
   writeRoutinesState,
   type CustomRoutine,
   type GenerateSplitInput,
@@ -81,6 +82,10 @@ export function RoutinesProvider({ children }: { children: ReactNode }) {
       if (!userId) return emptyRoutinesState();
       const next = await updateRoutinesState(userId, map);
       setState(next);
+      // Newest-wins sync when 0008 exists; no-op / local fallback otherwise.
+      void syncRoutinesWithCloud(userId, next).then((result) => {
+        if (result.reason === "ok") setState(result.state);
+      });
       return next;
     },
     [userId],

@@ -57,6 +57,10 @@ function RootNavigator() {
         <Stack.Screen name="routines/split-picker" />
         <Stack.Screen name="routines/[routineId]" />
         <Stack.Screen name="paywall" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen
+          name="paywall-custom-routine"
+          options={{ presentation: "modal", animation: "slide_from_bottom" }}
+        />
         <Stack.Screen name="paywall-offer" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
         <Stack.Screen
           name="plan-ready"

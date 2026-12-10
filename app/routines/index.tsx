@@ -14,8 +14,7 @@ import { Body } from "@/components/ui/Typography";
 import { useRoutines } from "@/hooks/RoutinesProvider";
 import { confirmDestructive } from "@/lib/confirm";
 import { TYPE } from "@/lib/fonts";
-import { trackPaywallEvent } from "@/lib/paywallEvents";
-import { CUSTOM_ROUTINE_MOMENT } from "@/lib/routines";
+import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -23,9 +22,8 @@ export default function RoutinesListScreen() {
   const insets = useSafeAreaInsets();
   const { state, access, activate, remove, duplicate, createBlank } = useRoutines();
 
-  const openLocked = () => {
-    trackPaywallEvent("custom_routine_locked", { source: "routines_list" });
-    router.push({ pathname: "/paywall", params: { moment: CUSTOM_ROUTINE_MOMENT } });
+  const openLocked = (source: string) => {
+    openCustomRoutinePaywall({ source });
   };
 
   return (
@@ -41,8 +39,8 @@ export default function RoutinesListScreen() {
           <View style={styles.actions}>
             <GradientButton
               label={t("routines.pickSplit")}
-              leadingIcon={access.canEdit ? "view-grid-outline" : "lock-outline"}
-              onPress={() => (access.canEdit ? router.push("/routines/split-picker") : openLocked())}
+              leadingIcon="view-grid-outline"
+              onPress={() => router.push("/routines/split-picker")}
             />
             <GradientButton
               label={t("routines.createRoutine")}
@@ -51,7 +49,7 @@ export default function RoutinesListScreen() {
               style={{ marginTop: 10 }}
               onPress={() => {
                 if (!access.canEdit) {
-                  openLocked();
+                  openLocked("routines_create");
                   return;
                 }
                 void createBlank(t("routines.blankName")).then((routine) => {
@@ -91,7 +89,7 @@ export default function RoutinesListScreen() {
                       title={active ? t("routines.clearActive") : t("routines.setActive")}
                       onPress={() => {
                         if (!access.canEdit) {
-                          openLocked();
+                          openLocked("routines_activate");
                           return;
                         }
                         void activate(active ? null : routine.id);
@@ -103,7 +101,7 @@ export default function RoutinesListScreen() {
                       title={t("routines.duplicate")}
                       onPress={() => {
                         if (!access.canEdit) {
-                          openLocked();
+                          openLocked("routines_duplicate");
                           return;
                         }
                         void duplicate(routine.id);
@@ -117,7 +115,7 @@ export default function RoutinesListScreen() {
                       title={t("routines.delete")}
                       onPress={() => {
                         if (!access.canEdit) {
-                          openLocked();
+                          openLocked("routines_delete");
                           return;
                         }
                         confirmDestructive(

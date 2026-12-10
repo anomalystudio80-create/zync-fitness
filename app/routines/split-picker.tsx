@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui/ScaledText";
+import { SplitCarousel } from "@/components/routines/SplitCarousel";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { PageHeader } from "@/components/ui/SectionHeading";
 import { Screen } from "@/components/ui/Screen";
@@ -12,8 +13,8 @@ import { Body, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoutines } from "@/hooks/RoutinesProvider";
 import { TYPE } from "@/lib/fonts";
-import { trackPaywallEvent } from "@/lib/paywallEvents";
-import { CUSTOM_ROUTINE_MOMENT, SPLIT_OPTIONS, type SplitKind } from "@/lib/routines";
+import { SPLIT_OPTIONS, type SplitKind } from "@/lib/routines";
+import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
 import { DEFAULT_SESSION_MINUTES } from "@/lib/profilePrefs";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
@@ -28,14 +29,9 @@ export default function SplitPickerScreen() {
 
   const option = useMemo(() => SPLIT_OPTIONS.find((row) => row.kind === kind)!, [kind]);
 
-  const openLocked = () => {
-    trackPaywallEvent("custom_routine_locked", { source: "split_picker" });
-    router.push({ pathname: "/paywall", params: { moment: CUSTOM_ROUTINE_MOMENT } });
-  };
-
   const generate = async (activate: boolean) => {
     if (!access.canEdit) {
-      openLocked();
+      openCustomRoutinePaywall({ source: "split_picker_cta", kind });
       return;
     }
     setBusy(true);
@@ -55,67 +51,69 @@ export default function SplitPickerScreen() {
 
   return (
     <Screen edges={{ bottom: false }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 28 }} testID="split-picker">
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
+        testID="split-picker"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.pad}>
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
             <MaterialCommunityIcons name="chevron-left" size={28} color={ZYNC.ink} />
           </Pressable>
-          <PageHeader title={t("routines.splitTitle")} subtitle={t("routines.splitSub")} />
+          <PageHeader title={t("routines.changeTitle")} subtitle={t("routines.changeSub")} />
+        </View>
 
-          {SPLIT_OPTIONS.map((row) => {
-            const selected = row.kind === kind;
-            return (
-              <Pressable
-                key={row.kind}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  setKind(row.kind);
-                  setDays(row.defaultDays);
-                }}
-                style={[styles.option, selected && styles.optionOn]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.optionTitle}>{t(`routines.splits.${row.kind}`)}</Text>
-                  <Body style={styles.optionHint}>{t(`routines.splits.${row.kind}Hint`)}</Body>
-                </View>
-                <MaterialCommunityIcons
-                  name={selected ? "check-circle" : "circle-outline"}
-                  size={22}
-                  color={selected ? ZYNC.orange : ZYNC.ghost}
-                />
-              </Pressable>
-            );
-          })}
+        <SplitCarousel
+          selected={kind}
+          locked={!access.canEdit}
+          onSelect={(next) => {
+            setKind(next);
+            const row = SPLIT_OPTIONS.find((entry) => entry.kind === next);
+            if (row) setDays(row.defaultDays);
+          }}
+        />
 
-          <Label style={{ marginTop: 22 }}>{t("routines.daysPerWeek")}</Label>
-          <View style={styles.daysRow}>
-            {option.dayChoices.map((n) => (
-              <Pressable
-                key={n}
-                accessibilityRole="button"
-                onPress={() => setDays(n)}
-                style={[styles.dayChip, days === n && styles.dayChipOn]}
-              >
-                <Text style={[styles.dayChipText, days === n && styles.dayChipTextOn]}>{n}</Text>
-              </Pressable>
-            ))}
-          </View>
+        <View style={styles.pad}>
+          {option.dayChoices.length > 1 ? (
+            <>
+              <Label style={{ marginTop: 18 }}>{t("routines.daysPerWeek")}</Label>
+              <View style={styles.daysRow}>
+                {option.dayChoices.map((n) => (
+                  <Pressable
+                    key={n}
+                    accessibilityRole="button"
+                    onPress={() => setDays(n)}
+                    style={[styles.dayChip, days === n && styles.dayChipOn]}
+                  >
+                    <Text style={[styles.dayChipText, days === n && styles.dayChipTextOn]}>{n}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : (
+            <Body style={styles.fixedDays}>
+              {t("routines.daysPerWeekShort", { count: option.defaultDays })}
+            </Body>
+          )}
 
           <GradientButton
-            label={t("routines.generateActivate")}
+            label={t("routines.useSplit")}
             style={{ marginTop: 22 }}
             loading={busy}
             leadingIcon={access.canEdit ? "lightning-bolt" : "lock-outline"}
             onPress={() => void generate(true)}
           />
-          <GradientButton
-            label={t("routines.generate")}
-            variant="glass"
-            style={{ marginTop: 10 }}
-            loading={busy}
-            onPress={() => void generate(false)}
-          />
+          {access.canEdit ? (
+            <GradientButton
+              label={t("routines.generate")}
+              variant="glass"
+              style={{ marginTop: 10 }}
+              loading={busy}
+              onPress={() => void generate(false)}
+            />
+          ) : (
+            <Body style={styles.browseHint}>{t("routines.browseFreeHint")}</Body>
+          )}
         </View>
       </ScrollView>
     </Screen>
@@ -125,21 +123,6 @@ export default function SplitPickerScreen() {
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: 20, paddingTop: 8 },
   back: { alignSelf: "flex-start", marginBottom: 4, marginLeft: -8 },
-  option: {
-    marginTop: 10,
-    borderRadius: UI.radius.row,
-    borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  optionOn: { borderColor: UI.orangeLine, backgroundColor: UI.orangeTint },
-  optionTitle: { ...TYPE.satoshiBold, fontSize: 16, color: ZYNC.ink },
-  optionHint: { marginTop: 4, fontSize: 13, color: ZYNC.ghost },
   daysRow: { marginTop: 10, flexDirection: "row", gap: 8 },
   dayChip: {
     minWidth: 48,
@@ -155,4 +138,6 @@ const styles = StyleSheet.create({
   dayChipOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   dayChipText: { ...TYPE.clash, fontSize: 18, color: ZYNC.ghost },
   dayChipTextOn: { color: ZYNC.ink },
+  fixedDays: { marginTop: 16, fontSize: 14, color: ZYNC.ghost },
+  browseHint: { marginTop: 12, fontSize: 13, color: ZYNC.ghost, textAlign: "center" },
 });

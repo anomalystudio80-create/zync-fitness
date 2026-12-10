@@ -41,20 +41,20 @@ Funnel: `trackPaywallEvent("custom_routine_locked")` + `/paywall?moment=custom_r
 
 ## Flows
 
-1. **Elegir split** → pick template + day count → generate routine → optional activate → Today pulls that day’s session.
-2. **Crear mi rutina** → blank or from template → edit days/exercises → set active.
+1. **Elegir split** → horizontal carousel (`Cambia tu rutina`) → pick template (+ day count when needed) → generate → editor. Free users may swipe the carousel; activating opens `/paywall-custom-routine`.
+2. **Crear mi rutina** → blank or from template → edit days/exercises → set active. Free → dedicated paywall.
 3. **CRUD**: rename, duplicate, delete; add/remove/reorder days; add/swap/reorder/remove exercises; sets/reps/rest/RPE/weight.
-4. **Today**: if Premium and `activeRoutineId` set, pending workout = `routineToWorkoutDraft(activeRoutineDay(...))`. Otherwise AI protocol unchanged.
+4. **Today**: if Premium and `activeRoutineId` set, pending workout = `routineToWorkoutDraft(activeRoutineDay(...))`. Day chips on Today switch the pending day when the session has not started. Otherwise AI protocol unchanged.
 5. **Coach**: may propose swaps/deloads for the active day; never overwrites user edits without a proposal card confirmation (existing proposal flow).
 
 ## Edge cases
 
-- **Switch split mid-week**: creating/activating a new routine replaces `activeRoutineId`. Pending Today session is rebuilt from the new routine’s current day index. Completed days this week are not rewritten.
+- **Switch split mid-day**: if Today’s session has **not** started, rebuild pending from the new active routine. If started or completed, keep Today and let the new routine start tomorrow (`shouldApplyActiveRoutineToday`).
 - **Delete active routine**: `activeRoutineId` → null; Today falls back to the AI protocol.
 - **Downgrade from Premium**: `onPremiumDowngrade` clears `activeRoutineId`; routines remain listed read-only.
 - **Empty day**: Today still opens; start CTA may show waiting/empty lifts (same as a thin AI day).
 - **Muscle mapping**: builder only offers library lifts with mapped muscles; custom names require picking muscles before save.
 
-## Sync later
+## Sync (0008 not applied yet)
 
-When `0008` is applied, upsert `custom_routines` + `custom_routine_prefs.active_routine_id` from the local blob. RLS is user-scoped.
+`syncRoutinesWithCloud` merges with **newest `updatedAt` wins** per routine id, then best-effort upserts. If the table is missing or the network fails, local AsyncStorage stays the source of truth.

@@ -26,6 +26,9 @@ import {
   type CustomRoutine,
 } from "../src/lib/routines/index.ts";
 import { CUSTOM_ROUTINE_MOMENT } from "../src/lib/routines/gating.ts";
+import { shouldApplyActiveRoutineToday } from "../src/lib/routines/applyToday.ts";
+import { mergeRoutinesNewestWins } from "../src/lib/routines/merge.ts";
+import { splitDayBlueprints } from "../src/lib/routines/splits.ts";
 import { isPaywallMoment } from "../src/lib/paywallMoments.ts";
 
 test("split options cover Pedro's Premium templates", () => {
@@ -201,4 +204,41 @@ test("switching active mid-week only swaps the active id", () => {
     state.routines.map((routine: CustomRoutine) => routine.id),
     before.map((routine: CustomRoutine) => routine.id),
   );
+});
+
+test("mid-day apply only when the session has not started", () => {
+  assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: false, todayStatus: "Pending" }), true);
+  assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: false, todayStatus: "none" }), true);
+  assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: true, todayStatus: "Pending" }), false);
+  assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: false, todayStatus: "Completed" }), false);
+});
+
+test("splitDayBlueprints expose day names for the carousel", () => {
+  const arnold = splitDayBlueprints("arnold");
+  assert.equal(arnold.length, 3);
+  assert.equal(arnold[0]!.name, "Chest + Back");
+  assert.ok(arnold[0]!.muscles.includes("chest"));
+});
+
+test("mergeRoutinesNewestWins keeps the newer edit", () => {
+  const older = generateRoutineFromSplit({
+    kind: "full_body",
+    trainingDays: 3,
+    sessionMinutes: 45,
+    equipment: ["full_gym"],
+    now: new Date("2026-01-01T00:00:00.000Z"),
+  });
+  const newer = {
+    ...older,
+    name: "Edited",
+    updatedAt: "2026-06-01T00:00:00.000Z",
+  };
+  const local = { version: 1 as const, routines: [older], activeRoutineId: older.id };
+  const remote = { version: 1 as const, routines: [newer], activeRoutineId: null };
+  const merged = mergeRoutinesNewestWins(local, remote, {
+    localPrefsAt: "2026-01-01T00:00:00.000Z",
+    remotePrefsAt: "2026-06-01T00:00:00.000Z",
+  });
+  assert.equal(merged.routines[0]!.name, "Edited");
+  assert.equal(merged.activeRoutineId, null);
 });

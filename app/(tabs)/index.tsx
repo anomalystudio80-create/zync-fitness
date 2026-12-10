@@ -1,7 +1,9 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useIsFocused } from "expo-router";
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+
+import { Text } from "@/components/ui/ScaledText";
 
 import { AvatarStage } from "@/components/avatar/AvatarStage";
 import { ProtocolHud } from "@/components/ProtocolHud";
@@ -75,6 +77,7 @@ export default function TodayScreen() {
     sessionStarted,
     startProtocolSession,
     selectProtocolDay,
+    selectCustomRoutineDay,
     selectedProtocolDay,
     loggedToday,
     sleep,
@@ -530,6 +533,25 @@ export default function TodayScreen() {
                 subtitle={t("routines.active")}
                 onPress={() => router.push(`/routines/${activeCustomRoutine.id}`)}
               />
+              <View style={styles.customDays}>
+                {activeCustomRoutine.days.map((day) => {
+                  const on = day.day === selectedProtocolDay;
+                  return (
+                    <Pressable
+                      key={day.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      disabled={sessionStarted || loggedToday}
+                      onPress={() => selectCustomRoutineDay(day.day)}
+                      style={[styles.customDayChip, on && styles.customDayChipOn]}
+                    >
+                      <Text style={[styles.customDayText, on && styles.customDayTextOn]} numberOfLines={1}>
+                        {day.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </GlowCard>
           </View>
         ) : null}
@@ -685,5 +707,33 @@ const styles = StyleSheet.create({
   rowCard: {
     paddingVertical: 2,
     paddingHorizontal: 14,
+  },
+  customDays: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 4,
+    paddingBottom: 12,
+    paddingTop: 4,
+  },
+  customDayChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: ZYNC.surface,
+    maxWidth: "100%",
+  },
+  customDayChipOn: {
+    borderColor: ZYNC.orange,
+    backgroundColor: "rgba(255,92,0,0.12)",
+  },
+  customDayText: {
+    fontSize: 13,
+    color: ZYNC.ghost,
+  },
+  customDayTextOn: {
+    color: ZYNC.ink,
   },
 });

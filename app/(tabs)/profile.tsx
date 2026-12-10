@@ -56,8 +56,7 @@ import {
   type SessionMinutes,
 } from "@/types/database";
 import { useI18n } from "@/i18n";
-import { trackPaywallEvent } from "@/lib/paywallEvents";
-import { CUSTOM_ROUTINE_MOMENT } from "@/lib/routines";
+import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
 import { useSubscription } from "@/lib/subscription";
 
 export default function ProfileScreen() {
@@ -485,18 +484,11 @@ export default function ProfileScreen() {
             <SectionHeading label={t("routines.section")} style={{ marginTop: 34 }} />
             <GlowCard contentStyle={styles.listCard}>
               <IconRow
-                icon={isPremium ? "view-grid-outline" : "lock-outline"}
+                icon="view-grid-outline"
                 title={t("routines.pickSplit")}
                 subtitle={t("routines.pickSplitHint")}
                 chevron
-                onPress={() => {
-                  if (isPremium) {
-                    router.push("/routines/split-picker");
-                    return;
-                  }
-                  trackPaywallEvent("custom_routine_locked", { source: "profile_split" });
-                  router.push({ pathname: "/paywall", params: { moment: CUSTOM_ROUTINE_MOMENT } });
-                }}
+                onPress={() => router.push("/routines/split-picker")}
               />
               <IconRow
                 divider
@@ -509,19 +501,16 @@ export default function ProfileScreen() {
                     router.push("/routines");
                     return;
                   }
-                  trackPaywallEvent("custom_routine_locked", { source: "profile_create" });
-                  router.push({ pathname: "/paywall", params: { moment: CUSTOM_ROUTINE_MOMENT } });
+                  openCustomRoutinePaywall({ source: "profile_create" });
                 }}
               />
-              {isPremium ? (
-                <IconRow
-                  divider
-                  icon="format-list-bulleted"
-                  title={t("routines.listTitle")}
-                  chevron
-                  onPress={() => router.push("/routines")}
-                />
-              ) : null}
+              <IconRow
+                divider
+                icon="format-list-bulleted"
+                title={t("routines.listTitle")}
+                chevron
+                onPress={() => router.push("/routines")}
+              />
             </GlowCard>
 
             <SectionHeading label={t("paywall.sectionTitle")} style={{ marginTop: 34 }} />

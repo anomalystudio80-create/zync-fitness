@@ -21,7 +21,7 @@ export type GenerateSplitInput = {
   now?: Date;
 };
 
-type DayBlueprint = { name: string; focus: string; muscles: MuscleGroup[] };
+export type DayBlueprint = { name: string; focus: string; muscles: MuscleGroup[] };
 
 const BLUEPRINTS: Record<SplitKind, DayBlueprint[]> = {
   full_body: [
@@ -67,6 +67,13 @@ const BLUEPRINTS: Record<SplitKind, DayBlueprint[]> = {
     { name: "Hypertrophy Lower", focus: "Volume lower", muscles: ["quads", "glutes", "hamstrings", "calves", "core"] },
   ],
 };
+
+/** Day names + focus muscles for carousel previews (not the generated lifts). */
+export function splitDayBlueprints(kind: SplitKind, trainingDays?: number): DayBlueprint[] {
+  const all = BLUEPRINTS[kind];
+  const count = trainingDays != null ? clampTrainingDays(kind, trainingDays) : all.length;
+  return all.slice(0, count);
+}
 
 export function clampTrainingDays(kind: SplitKind, trainingDays: number): number {
   const option = SPLIT_OPTIONS.find((row) => row.kind === kind);

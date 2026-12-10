@@ -54,6 +54,7 @@ export function matchingRoutineDay(
 }
 
 export { routineDayMuscleGroups };
+export { shouldApplyActiveRoutineToday } from "./applyToday";
 
 function completedTrainingCount(recent: WorkoutWithExercises[], before: DateString): number {
   const dates = new Set<DateString>();
