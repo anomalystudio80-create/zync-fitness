@@ -1,6 +1,6 @@
 /**
  * Unauthenticated preview for custom-routines screenshots.
- * ?screen=split|split-arnold|split-mid|paywall|list|flow
+ * ?screen=split|split-arnold|split-mid|split-swipe|paywall|flow
  */
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
@@ -35,7 +35,7 @@ export default function RoutinesPreviewScreen() {
   const initialKind: SplitKind =
     screen === "split-arnold"
       ? "arnold"
-      : screen === "split-mid"
+      : screen === "split-mid" || screen === "split-swipe"
         ? "ppl_3"
         : SPLIT_OPTIONS.some((row) => row.kind === kindParam)
           ? (kindParam as SplitKind)
@@ -63,8 +63,14 @@ export default function RoutinesPreviewScreen() {
 
   if (!ready) return <View style={[styles.root, { paddingTop: insets.top }]} />;
 
-  const showCarousel = screen === "split" || screen === "split-arnold" || screen === "split-mid" || screen === "flow";
+  const showCarousel =
+    screen === "split" ||
+    screen === "split-arnold" ||
+    screen === "split-mid" ||
+    screen === "split-swipe" ||
+    screen === "flow";
   const showPaywall = screen === "paywall" || screen === "flow";
+  const midSwipe = screen === "split-swipe";
 
   return (
     <View style={styles.root} testID="routines-preview">
@@ -87,12 +93,33 @@ export default function RoutinesPreviewScreen() {
               <View style={styles.pad}>
                 <PageHeader title={t("routines.changeTitle")} subtitle={t("routines.changeSub")} />
               </View>
-              <SplitCarousel selected={kind} locked={screen === "flow"} onSelect={setKind} />
+              <SplitCarousel
+                selected={kind}
+                locked={screen === "flow"}
+                midSwipe={midSwipe}
+                onSelect={setKind}
+              />
+              <View style={styles.metaRow}>
+                <View style={styles.metaChip}>
+                  <Text style={styles.metaLabel}>{t("routines.metaLevel")}</Text>
+                  <Text style={styles.metaValue}>{t("labels.experience.intermediate")}</Text>
+                </View>
+                <View style={styles.metaChip}>
+                  <Text style={styles.metaLabel}>{t("routines.metaSession")}</Text>
+                  <Text style={styles.metaValue}>{t("routines.metaMinutes", { count: 45 })}</Text>
+                </View>
+                <View style={[styles.metaChip, { flex: 1.2 }]}>
+                  <Text style={styles.metaLabel}>{t("routines.metaEquipment")}</Text>
+                  <Text style={styles.metaValue} numberOfLines={1}>
+                    {t("labels.equipment.full_gym")}
+                  </Text>
+                </View>
+              </View>
               <View style={styles.pad}>
                 <GradientButton
                   label={t("routines.useSplit")}
                   leadingIcon={screen === "flow" ? "lock-outline" : "lightning-bolt"}
-                  style={{ marginTop: 18 }}
+                  style={{ marginTop: 14 }}
                   onPress={() => {}}
                 />
               </View>
@@ -104,18 +131,18 @@ export default function RoutinesPreviewScreen() {
               <Heading style={styles.payTitle}>{t("paywall.customRoutineHeroTitle")}</Heading>
               <Body style={styles.paySub}>{t("paywall.customRoutineHeroSub")}</Body>
               <View style={styles.staticRow}>
-                <View style={[styles.sideCard, { width: cardW * 0.55 }]}>
+                <View style={[styles.sideCard, { width: Math.round(width * 0.42), marginRight: -Math.round(width * 0.18) }]}>
                   <Text style={styles.sideTitle}>{t(`routines.splits.${neighbors.left}`)}</Text>
-                  <SplitMusclePreview kind={neighbors.left} active={false} width={64} height={80} />
+                  <SplitMusclePreview kind={neighbors.left} active={false} width={70} height={90} />
                 </View>
                 <View style={[styles.heroCard, { width: cardW }]}>
-                  <Text style={styles.heroTitle}>{t("paywall.customRoutineCardTitle")}</Text>
+                  <Text style={styles.heroTitle}>{t(`routines.splits.${kind}`)}</Text>
                   <Body style={styles.heroSub}>{t("paywall.customRoutineCardSub")}</Body>
-                  <SplitMusclePreview kind={kind} active width={110} height={140} />
+                  <SplitMusclePreview kind={kind} active width={120} height={150} />
                 </View>
-                <View style={[styles.sideCard, { width: cardW * 0.55 }]}>
+                <View style={[styles.sideCard, { width: Math.round(width * 0.42), marginLeft: -Math.round(width * 0.18) }]}>
                   <Text style={styles.sideTitle}>{t(`routines.splits.${neighbors.right}`)}</Text>
-                  <SplitMusclePreview kind={neighbors.right} active={false} width={64} height={80} />
+                  <SplitMusclePreview kind={neighbors.right} active={false} width={70} height={90} />
                 </View>
               </View>
               <View style={{ marginTop: 14, gap: 8 }}>
@@ -124,32 +151,23 @@ export default function RoutinesPreviewScreen() {
                 <Body style={styles.bullet}>• {t("paywall.customRoutineBullet3")}</Body>
               </View>
               <GlowCard style={{ marginTop: 14 }} contentStyle={{ padding: 14 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={styles.planTitle}>{t("paywall.yearly")}</Text>
-                  <Pill label={t("paywall.bestValue")} tone="orange" />
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <View>
+                    <Text style={styles.planTitle}>{t("paywall.yearly")}</Text>
+                    <Body style={{ marginTop: 4, color: ZYNC.ghost }}>{t("paywall.save", { pct: 40 })}</Body>
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Pill label={t("paywall.bestValue")} tone="orange" />
+                    <Text style={[styles.planTitle, { marginTop: 6 }]}>
+                      {t("paywall.customRoutinePriceYear", { price: "$59.99" })}
+                    </Text>
+                  </View>
                 </View>
-                <Body style={{ marginTop: 4, color: ZYNC.orange }}>
-                  {t("paywall.customRoutineTrial", { count: 1, unit: t("paywall.unitWeek") })}
-                </Body>
               </GlowCard>
               <GradientButton label={t("paywall.customRoutineCtaTrial")} style={{ marginTop: 14 }} onPress={() => {}} />
               <Pressable style={{ marginTop: 10, alignItems: "center" }}>
                 <Text style={styles.restore}>{t("paywall.restore")}</Text>
               </Pressable>
-            </View>
-          ) : null}
-
-          {screen === "list" ? (
-            <View style={styles.pad}>
-              <PageHeader title={t("routines.listTitle")} />
-              <GradientButton label={t("routines.pickSplit")} onPress={() => {}} />
-              <GradientButton
-                label={t("routines.createRoutine")}
-                variant="glass"
-                leadingIcon="lock-outline"
-                style={{ marginTop: 10 }}
-                onPress={() => {}}
-              />
             </View>
           ) : null}
         </ScrollView>
@@ -170,6 +188,18 @@ const styles = StyleSheet.create({
   },
   statusTime: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
   pad: { paddingHorizontal: 20 },
+  metaRow: { marginTop: 12, paddingHorizontal: 20, flexDirection: "row", gap: 8 },
+  metaChip: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
+  metaLabel: { ...TYPE.satoshi, fontSize: 11, color: ZYNC.ghost },
+  metaValue: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ink, marginTop: 3 },
   flowHint: { textAlign: "center", marginTop: 10, color: ZYNC.ghost, fontSize: 22 },
   payTitle: { ...TYPE.clash, fontSize: 28, color: ZYNC.ink, textAlign: "center" },
   paySub: { marginTop: 8, textAlign: "center", color: ZYNC.ghost, fontSize: 14, lineHeight: 20 },
@@ -178,9 +208,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
   sideCard: {
-    opacity: 0.45,
+    opacity: 0.5,
+    transform: [{ scale: 0.9 }],
     borderRadius: UI.radius.card,
     borderWidth: 1,
     borderColor: UI.cardBorder,
@@ -190,7 +222,6 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     zIndex: 2,
-    marginHorizontal: -12,
     borderRadius: UI.radius.card,
     borderWidth: 1,
     borderColor: UI.orangeLine,
@@ -198,8 +229,8 @@ const styles = StyleSheet.create({
     padding: 14,
     alignItems: "center",
   },
-  sideTitle: { ...TYPE.clash, fontSize: 12, color: ZYNC.ink, marginBottom: 6, textAlign: "center" },
-  heroTitle: { ...TYPE.clash, fontSize: 16, color: ZYNC.ink, textAlign: "center" },
+  sideTitle: { ...TYPE.clash, fontSize: 13, color: ZYNC.ink, marginBottom: 6, textAlign: "center" },
+  heroTitle: { ...TYPE.clash, fontSize: 18, color: ZYNC.ink, textAlign: "center" },
   heroSub: { marginTop: 4, marginBottom: 8, fontSize: 12, color: ZYNC.ghost, textAlign: "center" },
   bullet: { fontSize: 13, color: ZYNC.ink, lineHeight: 18 },
   planTitle: { ...TYPE.satoshiBold, fontSize: 16, color: ZYNC.ink },

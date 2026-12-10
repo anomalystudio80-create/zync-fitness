@@ -7,7 +7,7 @@ import { GradientButton } from "@/components/ui/GradientButton";
 import { SheetChrome } from "@/components/ui/SheetChrome";
 import { Body, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
-import { libraryForEquipment, type LibraryLift } from "@/lib/routines";
+import { libraryForEquipment, libraryLiftName, type LibraryLift } from "@/lib/routines";
 import { UI, ZYNC } from "@/lib/theme";
 import type { Equipment } from "@/types/database";
 import { t } from "@/i18n";
@@ -46,7 +46,7 @@ export function ExerciseEditorSheet({
   const [muscles, setMuscles] = useState(initial?.target_muscles ?? ([] as LibraryLift["target_muscles"]));
 
   const pick = (lift: LibraryLift) => {
-    setName(lift.name);
+    setName(libraryLiftName(lift));
     setSets(String(lift.defaultSets));
     setReps(lift.defaultReps);
     setMuscles([...lift.target_muscles]);
@@ -71,15 +71,17 @@ export function ExerciseEditorSheet({
         <Text style={styles.title}>{t("routines.library")}</Text>
         <ScrollView style={{ maxHeight: 180 }} testID="exercise-library">
           {library.slice(0, 24).map((lift) => (
-            <Pressable key={lift.name} onPress={() => pick(lift)} style={styles.liftRow}>
-              <Text style={styles.liftName}>{lift.name}</Text>
-              <Body style={styles.liftMeta}>{lift.target_muscles.join(" · ")}</Body>
+            <Pressable key={lift.id} onPress={() => pick(lift)} style={styles.liftRow}>
+              <Text style={styles.liftName}>{libraryLiftName(lift)}</Text>
+              <Body style={styles.liftMeta}>
+                {lift.target_muscles.map((muscle) => t(`labels.muscle.${muscle}`)).join(" · ")}
+              </Body>
             </Pressable>
           ))}
         </ScrollView>
 
         <Label style={{ marginTop: 14 }}>{t("routines.addExercise")}</Label>
-        <Field label="Nombre" value={name} onChangeText={setName} />
+        <Field label={t("routines.exerciseName")} value={name} onChangeText={setName} />
         <View style={styles.row}>
           <Field label={t("routines.sets")} value={sets} onChangeText={setSets} keyboardType="number-pad" style={{ flex: 1 }} />
           <Field label={t("routines.reps")} value={reps} onChangeText={setReps} style={{ flex: 1 }} />

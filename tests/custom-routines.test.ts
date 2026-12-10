@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import i18n from "../src/i18n/index.ts";
 import { MUSCLE_GROUPS } from "../src/lib/muscles.ts";
 import {
   SPLIT_OPTIONS,
@@ -15,6 +16,7 @@ import {
   getActiveRoutine,
   onPremiumDowngrade,
   parseRoutinesState,
+  preferredFacingForMuscles,
   removeExercise,
   renameRoutine,
   reorderDays,
@@ -23,12 +25,13 @@ import {
   routineDayMuscleGroups,
   routineToWorkoutDraft,
   setActiveRoutine,
+  splitDayBlueprints,
+  splitDayLabel,
   type CustomRoutine,
 } from "../src/lib/routines/index.ts";
 import { CUSTOM_ROUTINE_MOMENT } from "../src/lib/routines/gating.ts";
 import { shouldApplyActiveRoutineToday } from "../src/lib/routines/applyToday.ts";
 import { mergeRoutinesNewestWins } from "../src/lib/routines/merge.ts";
-import { splitDayBlueprints } from "../src/lib/routines/splits.ts";
 import { isPaywallMoment } from "../src/lib/paywallMoments.ts";
 
 test("split options cover Pedro's Premium templates", () => {
@@ -40,7 +43,8 @@ test("split options cover Pedro's Premium templates", () => {
   assert.equal(clampTrainingDays("ppl_6", 6), 6);
 });
 
-test("Arnold Chest + Back balances push and pull lifts", () => {
+test("Arnold day 1 balances push and pull lifts with Spanish labels", async () => {
+  await i18n.changeLanguage("es");
   const routine = generateRoutineFromSplit({
     kind: "arnold",
     trainingDays: 3,
@@ -48,10 +52,14 @@ test("Arnold Chest + Back balances push and pull lifts", () => {
     equipment: ["full_gym"],
   });
   const day1 = routine.days[0]!;
-  assert.equal(day1.name, "Chest + Back");
+  assert.equal(day1.name, "Pecho + espalda");
+  assert.equal(splitDayLabel("arnold", "shoulders_arms"), "Hombros + brazos");
   const names = day1.exercises.map((exercise) => exercise.name).join(" ");
-  assert.match(names, /Bench|Press|Fly|Push-Up/);
-  assert.match(names, /Row|Pull-Up|Pulldown/);
+  assert.match(names, /Press|Aperturas|Lagartijas/);
+  assert.match(names, /Remo|Dominadas|Jalón/);
+  assert.match(day1.focus, /Pecho/);
+  await i18n.changeLanguage("en");
+  assert.equal(splitDayLabel("arnold", "chest_back"), "Chest + Back");
 });
 
 test("generateRoutineFromSplit maps every lift to the 12 muscle ids", () => {
@@ -213,11 +221,13 @@ test("mid-day apply only when the session has not started", () => {
   assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: false, todayStatus: "Completed" }), false);
 });
 
-test("splitDayBlueprints expose day names for the carousel", () => {
+test("splitDayBlueprints expose day ids and muscles for the carousel", () => {
   const arnold = splitDayBlueprints("arnold");
   assert.equal(arnold.length, 3);
-  assert.equal(arnold[0]!.name, "Chest + Back");
+  assert.equal(arnold[0]!.id, "chest_back");
   assert.ok(arnold[0]!.muscles.includes("chest"));
+  assert.equal(preferredFacingForMuscles(["back", "lats"]), "back");
+  assert.equal(preferredFacingForMuscles(["chest", "shoulders"]), "front");
 });
 
 test("mergeRoutinesNewestWins keeps the newer edit", () => {

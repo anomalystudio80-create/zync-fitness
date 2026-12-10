@@ -15,7 +15,13 @@ import { useRoutines } from "@/hooks/RoutinesProvider";
 import { TYPE } from "@/lib/fonts";
 import { SPLIT_OPTIONS, type SplitKind } from "@/lib/routines";
 import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
-import { DEFAULT_SESSION_MINUTES } from "@/lib/profilePrefs";
+import {
+  DEFAULT_EQUIPMENT,
+  DEFAULT_EXPERIENCE,
+  DEFAULT_SESSION_MINUTES,
+  EQUIPMENT_LABELS,
+  EXPERIENCE_LABELS,
+} from "@/lib/profilePrefs";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -28,6 +34,12 @@ export default function SplitPickerScreen() {
   const [busy, setBusy] = useState(false);
 
   const option = useMemo(() => SPLIT_OPTIONS.find((row) => row.kind === kind)!, [kind]);
+  const experience = profile?.experience ?? DEFAULT_EXPERIENCE;
+  const minutes = profile?.session_minutes ?? DEFAULT_SESSION_MINUTES;
+  const gear = (profile?.equipment?.length ? profile.equipment : DEFAULT_EQUIPMENT)
+    .map((item) => EQUIPMENT_LABELS[item])
+    .slice(0, 2)
+    .join(" · ");
 
   const generate = async (activate: boolean) => {
     if (!access.canEdit) {
@@ -39,7 +51,7 @@ export default function SplitPickerScreen() {
       const routine = await createFromSplit({
         kind,
         trainingDays: days,
-        sessionMinutes: profile?.session_minutes ?? DEFAULT_SESSION_MINUTES,
+        sessionMinutes: minutes,
         equipment: profile?.equipment,
         activate,
       });
@@ -73,10 +85,27 @@ export default function SplitPickerScreen() {
           }}
         />
 
+        <View style={styles.metaRow}>
+          <View style={styles.metaChip}>
+            <Text style={styles.metaLabel}>{t("routines.metaLevel")}</Text>
+            <Text style={styles.metaValue}>{EXPERIENCE_LABELS[experience]}</Text>
+          </View>
+          <View style={styles.metaChip}>
+            <Text style={styles.metaLabel}>{t("routines.metaSession")}</Text>
+            <Text style={styles.metaValue}>{t("routines.metaMinutes", { count: minutes })}</Text>
+          </View>
+          <View style={[styles.metaChip, { flex: 1.25 }]}>
+            <Text style={styles.metaLabel}>{t("routines.metaEquipment")}</Text>
+            <Text style={styles.metaValue} numberOfLines={2}>
+              {gear}
+            </Text>
+          </View>
+        </View>
+
         <View style={styles.pad}>
           {option.dayChoices.length > 1 ? (
             <>
-              <Label style={{ marginTop: 18 }}>{t("routines.daysPerWeek")}</Label>
+              <Label style={{ marginTop: 8 }}>{t("routines.daysPerWeek")}</Label>
               <View style={styles.daysRow}>
                 {option.dayChoices.map((n) => (
                   <Pressable
@@ -90,15 +119,11 @@ export default function SplitPickerScreen() {
                 ))}
               </View>
             </>
-          ) : (
-            <Body style={styles.fixedDays}>
-              {t("routines.daysPerWeekShort", { count: option.defaultDays })}
-            </Body>
-          )}
+          ) : null}
 
           <GradientButton
             label={t("routines.useSplit")}
-            style={{ marginTop: 22 }}
+            style={{ marginTop: 18 }}
             loading={busy}
             leadingIcon={access.canEdit ? "lightning-bolt" : "lock-outline"}
             onPress={() => void generate(true)}
@@ -123,6 +148,23 @@ export default function SplitPickerScreen() {
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: 20, paddingTop: 8 },
   back: { alignSelf: "flex-start", marginBottom: 4, marginLeft: -8 },
+  metaRow: {
+    marginTop: 14,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    gap: 8,
+  },
+  metaChip: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
+  metaLabel: { ...TYPE.satoshi, fontSize: 11, color: ZYNC.ghost },
+  metaValue: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ink, marginTop: 3 },
   daysRow: { marginTop: 10, flexDirection: "row", gap: 8 },
   dayChip: {
     minWidth: 48,
@@ -138,6 +180,5 @@ const styles = StyleSheet.create({
   dayChipOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   dayChipText: { ...TYPE.clash, fontSize: 18, color: ZYNC.ghost },
   dayChipTextOn: { color: ZYNC.ink },
-  fixedDays: { marginTop: 16, fontSize: 14, color: ZYNC.ghost },
   browseHint: { marginTop: 12, fontSize: 13, color: ZYNC.ghost, textAlign: "center" },
 });

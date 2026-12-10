@@ -37,7 +37,7 @@ import {
 } from "@/lib/routines";
 import { useSubscription } from "@/lib/subscription";
 import { UI, ZYNC } from "@/lib/theme";
-import { renewLine, unitLabel, type TFn } from "@/screens/PaywallScreen";
+import { renewLine, type TFn } from "@/screens/PaywallScreen";
 
 /**
  * Dedicated Premium paywall for custom routines — static carousel hero,
@@ -136,6 +136,7 @@ export function CustomRoutinePaywallScreen() {
           left={neighbors.left}
           right={neighbors.right}
           cardW={cardW}
+          screenW={width}
         />
 
         <View style={styles.bullets}>
@@ -162,7 +163,6 @@ export function CustomRoutinePaywallScreen() {
             </Body>
           ) : (
             packages.map((pkg) => {
-              const offer = introOffer(pkg);
               const yearly = pkg.packageType === "ANNUAL";
               const selectedPkg = pkg.identifier === selected;
               return (
@@ -177,19 +177,20 @@ export function CustomRoutinePaywallScreen() {
                     <Text style={styles.planTitle}>
                       {yearly ? t("paywall.yearly") : t("paywall.monthly")}
                     </Text>
-                    {offer?.free ? (
-                      <Body style={styles.trialLine}>
-                        {t("paywall.customRoutineTrial", {
-                          count: offer.count,
-                          unit: unitLabel(t as TFn, offer.unit, offer.count),
-                        })}
-                      </Body>
-                    ) : null}
                     {yearly && savePct > 0 ? (
                       <Body style={styles.saveLine}>{t("paywall.save", { pct: savePct })}</Body>
                     ) : null}
+                    {anchor.yearlyPerMonth && yearly ? (
+                      <Body style={styles.saveLine}>
+                        {t("paywall.perMonthEquiv", { price: anchor.yearlyPerMonth })}
+                      </Body>
+                    ) : null}
                   </View>
-                  <Text style={styles.price}>{pkg.product.priceString}</Text>
+                  <Text style={styles.price}>
+                    {yearly
+                      ? t("paywall.customRoutinePriceYear", { price: pkg.product.priceString })
+                      : t("paywall.customRoutinePriceMonth", { price: pkg.product.priceString })}
+                  </Text>
                 </Pressable>
               );
             })
@@ -249,11 +250,13 @@ function StaticCarousel({
   left,
   right,
   cardW,
+  screenW,
 }: {
   center: SplitKind;
   left: SplitKind;
   right: SplitKind;
   cardW: number;
+  screenW: number;
 }) {
   const reduceMotion = useReducedMotion();
   const float = useSharedValue(0);
@@ -270,19 +273,22 @@ function StaticCarousel({
     transform: [{ translateY: interpolateFloat(float.value, -4, 4) }],
   }));
   const sideStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolateFloat(float.value, 3, -2) }],
-    opacity: 0.45,
+    transform: [{ translateY: interpolateFloat(float.value, 3, -2) }, { scale: 0.9 }],
+    opacity: 0.5,
   }));
 
+  // Side peeks ~18% of screen; cards intentionally clipped by the row (no ellipsis).
+  const sideW = Math.round(screenW * 0.42);
+  const overlap = Math.round(sideW * 0.42);
   return (
     <View style={styles.carousel} testID="static-split-carousel">
-      <Animated.View style={[{ width: cardW * 0.72 }, sideStyle]}>
+      <Animated.View style={[{ width: sideW, marginRight: -overlap }, sideStyle]}>
         <MiniCard kind={left} compact />
       </Animated.View>
-      <Animated.View style={[{ width: cardW, zIndex: 2, marginHorizontal: -18 }, centerStyle]}>
+      <Animated.View style={[{ width: cardW, zIndex: 2 }, centerStyle]}>
         <MiniCard kind={center} hero />
       </Animated.View>
-      <Animated.View style={[{ width: cardW * 0.72 }, sideStyle]}>
+      <Animated.View style={[{ width: sideW, marginLeft: -overlap }, sideStyle]}>
         <MiniCard kind={right} compact />
       </Animated.View>
     </View>
@@ -302,19 +308,21 @@ function MiniCard({
   const option = SPLIT_OPTIONS.find((row) => row.kind === kind)!;
   return (
     <View style={[styles.mini, hero && styles.miniHero, compact && styles.miniCompact]}>
-      <Text style={styles.miniTitle} numberOfLines={1}>
-        {hero ? t("paywall.customRoutineCardTitle") : t(`routines.splits.${kind}`)}
+      {/* No numberOfLines on side titles — parent overflow clips them as partial peeks. */}
+      <Text style={[styles.miniTitle, compact && styles.miniTitleSide]}>
+        {t(`routines.splits.${kind}`)}
       </Text>
-      {hero ? (
-        <Body style={styles.miniSub} numberOfLines={2}>
-          {t("paywall.customRoutineCardSub")}
-        </Body>
-      ) : (
-        <Body style={styles.miniSub} numberOfLines={1}>
-          {t("routines.daysPerWeekShort", { count: option.defaultDays })}
-        </Body>
-      )}
-      <SplitMusclePreview kind={kind} active={Boolean(hero)} width={hero ? 120 : 72} height={hero ? 150 : 90} />
+      <Body style={styles.miniSub} numberOfLines={hero ? 2 : 1}>
+        {hero
+          ? t("paywall.customRoutineCardSub")
+          : t("routines.daysPerWeekShort", { count: option.defaultDays })}
+      </Body>
+      <SplitMusclePreview
+        kind={kind}
+        active={Boolean(hero)}
+        width={hero ? 132 : 78}
+        height={hero ? 168 : 100}
+      />
     </View>
   );
 }
@@ -353,8 +361,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 8,
-    minHeight: 280,
+    overflow: "hidden",
+    minHeight: 300,
   },
   mini: {
     borderRadius: UI.radius.card,
@@ -375,6 +383,7 @@ const styles = StyleSheet.create({
   },
   miniCompact: { opacity: 1 },
   miniTitle: { ...TYPE.clash, fontSize: 16, color: ZYNC.ink, textAlign: "center" },
+  miniTitleSide: { fontSize: 14 },
   miniSub: { marginTop: 4, marginBottom: 8, fontSize: 12, color: ZYNC.ghost, textAlign: "center" },
   bullets: { marginTop: 22, paddingHorizontal: 24, gap: 10 },
   bulletRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
@@ -393,9 +402,8 @@ const styles = StyleSheet.create({
   },
   planOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   planTitle: { ...TYPE.satoshiBold, fontSize: 16, color: ZYNC.ink },
-  trialLine: { marginTop: 2, fontSize: 13, color: ZYNC.orange },
   saveLine: { marginTop: 2, fontSize: 12, color: ZYNC.ghost },
-  price: { ...TYPE.clash, fontSize: 18, color: ZYNC.ink },
+  price: { ...TYPE.clash, fontSize: 15, color: ZYNC.ink, textAlign: "right", maxWidth: 130 },
   footer: { paddingHorizontal: 20, paddingTop: 8, backgroundColor: ZYNC.obsidian },
   fade: { position: "absolute", left: 0, right: 0, top: -28, height: 28 },
   reassure: {
