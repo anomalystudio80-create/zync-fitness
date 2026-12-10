@@ -112,10 +112,20 @@ const styles = StyleSheet.create({
 });
 
 /** Static sparkles + confetti bits that drift in once (FX layer for celebrations). */
-export function Confetti({ play, topInset = 0 }: { play: boolean; topInset?: number }) {
+export function Confetti({
+  play,
+  topInset = 0,
+  colors = REWARD.confetti,
+}: {
+  play: boolean;
+  topInset?: number;
+  /** Palette for confetti chips (defaults to reward indigo/orange). */
+  colors?: readonly string[];
+}) {
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(play && !reduceMotion ? 0 : 1);
+  const palette = colors.length > 0 ? colors : REWARD.confetti;
 
   useEffect(() => {
     if (!play || reduceMotion) {
@@ -143,7 +153,7 @@ export function Confetti({ play, topInset = 0 }: { play: boolean; topInset?: num
             width: bit.w,
             height: bit.h,
             borderRadius: bit.round ? bit.w / 2 : 1.5,
-            backgroundColor: REWARD.confetti[index % REWARD.confetti.length],
+            backgroundColor: palette[index % palette.length],
             opacity: bit.o,
             transform: [{ rotate: `${bit.r}deg` }],
           }}

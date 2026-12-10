@@ -4,10 +4,12 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Confetti, RewardBackdrop } from "@/components/reward/RewardBackdrop";
+import { Confetti } from "@/components/reward/RewardBackdrop";
 import { RewardHero } from "@/components/reward/RewardHero";
 import { GradientButton } from "@/components/ui/GradientButton";
+import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { Text } from "@/components/ui/ScaledText";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
 import { UI, ZYNC } from "@/lib/theme";
 
@@ -15,7 +17,7 @@ type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 /**
  * Shared shell for reward moments (workout complete, macros complete):
- * indigo/orange wash, paywall-style emblem hero, two-tone title, content,
+ * split-themed celebrate wash, mascot or emblem hero, two-tone title,
  * glass "Compartir" and primary "Listo".
  */
 export function RewardModal({
@@ -30,6 +32,7 @@ export function RewardModal({
   doneLabel,
   onDone,
   footer,
+  showMascot = true,
 }: {
   visible: boolean;
   icon: IconName;
@@ -42,7 +45,10 @@ export function RewardModal({
   doneLabel: string;
   onDone: () => void;
   footer?: ReactNode;
+  /** Celebrate mascot for workout complete; emblem for other rewards. */
+  showMascot?: boolean;
 }) {
+  const theme = useSplitTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const enter = (delay: number) => (reduceMotion ? undefined : FadeInDown.delay(delay).duration(420));
@@ -50,20 +56,20 @@ export function RewardModal({
   return (
     <Modal visible={visible} animationType="fade" presentationStyle="overFullScreen" transparent statusBarTranslucent onRequestClose={onDone}>
       <View style={styles.root}>
-        <RewardBackdrop heightFraction={0.7} animateIn breathe />
-        <Confetti play topInset={insets.top} />
+        <ScreenBackground color={theme.a} secondary={theme.b} variant="celebrate" style={StyleSheet.absoluteFill} />
+        <Confetti play topInset={insets.top} colors={[theme.a, theme.b, theme.hi, ZYNC.ink]} />
         <ScrollView
           contentContainerStyle={{ paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: 22 }}
           showsVerticalScrollIndicator={false}
         >
           <View style={{ marginHorizontal: -22 }}>
-            <RewardHero icon={icon} />
+            <RewardHero icon={icon} mascot={showMascot ? undefined : null} />
           </View>
           <Animated.View entering={enter(120)} style={{ alignItems: "center" }}>
             <Text accessibilityRole="header" style={styles.title}>
               {titleTop}
               {"\n"}
-              <Text style={styles.accent}>{titleAccent}</Text>
+              <Text style={[styles.accent, { color: theme.hi }]}>{titleAccent}</Text>
             </Text>
           </Animated.View>
           <Animated.View entering={enter(220)}>{children}</Animated.View>
@@ -93,18 +99,18 @@ const styles = StyleSheet.create({
     ...(Platform.OS === "web" ? ({ position: "fixed", inset: 0, zIndex: 1000 } as object) : null),
   },
   title: { ...TYPE.clash, marginTop: -8, textAlign: "center", fontSize: 32, lineHeight: 36, letterSpacing: -0.9, color: ZYNC.ink },
-  accent: { ...TYPE.clash, color: ZYNC.orange },
+  accent: { ...TYPE.clash },
   share: {
     marginTop: 16,
     height: 46,
     borderRadius: UI.radius.pill,
+    borderWidth: 1,
+    borderColor: UI.glassBorder,
+    backgroundColor: UI.glassFill,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: UI.glassFill,
-    borderWidth: 1,
-    borderColor: UI.glassBorder,
   },
   shareText: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
 });

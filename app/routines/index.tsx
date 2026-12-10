@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/SectionHeading";
 import { Screen } from "@/components/ui/Screen";
 import { Body } from "@/components/ui/Typography";
 import { useRoutines } from "@/hooks/RoutinesProvider";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { confirmDestructive } from "@/lib/confirm";
 import { TYPE } from "@/lib/fonts";
 import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
@@ -20,6 +21,7 @@ import { t } from "@/i18n";
 
 export default function RoutinesListScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useSplitTheme();
   const { state, access, activate, remove, duplicate, createBlank } = useRoutines();
 
   const openLocked = (source: string) => {
@@ -27,7 +29,7 @@ export default function RoutinesListScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }}>
+    <Screen edges={{ bottom: false }} glow="stage">
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} testID="routines-list">
         <View style={styles.pad}>
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
@@ -46,6 +48,7 @@ export default function RoutinesListScreen() {
               label={t("routines.createRoutine")}
               variant="glass"
               leadingIcon={access.canEdit ? "plus" : "lock-outline"}
+              accent={theme.hi}
               style={{ marginTop: 10 }}
               onPress={() => {
                 if (!access.canEdit) {
@@ -65,7 +68,19 @@ export default function RoutinesListScreen() {
             state.routines.map((routine) => {
               const active = state.activeRoutineId === routine.id;
               return (
-                <GlowCard key={routine.id} style={{ marginTop: 12 }} contentStyle={styles.card}>
+                <GlowCard
+                  key={routine.id}
+                  style={[
+                    { marginTop: 12 },
+                    active
+                      ? {
+                          borderColor: `${theme.a}73`,
+                          shadowColor: theme.a,
+                        }
+                      : null,
+                  ]}
+                  contentStyle={styles.card}
+                >
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => router.push(`/routines/${routine.id}`)}
@@ -80,7 +95,16 @@ export default function RoutinesListScreen() {
                         {active ? ` · ${t("routines.active")}` : ""}
                       </Body>
                     </View>
-                    {active ? <Pill label={t("routines.active")} tone="orange" /> : null}
+                    {active ? (
+                      <Pill
+                        label={t("routines.active")}
+                        color={theme.hi}
+                        style={{
+                          backgroundColor: `${theme.a}1F`,
+                          borderColor: `${theme.a}73`,
+                        }}
+                      />
+                    ) : null}
                     <MaterialCommunityIcons name="chevron-right" size={22} color={ZYNC.ghost} />
                   </Pressable>
                   <View style={styles.rowActions}>

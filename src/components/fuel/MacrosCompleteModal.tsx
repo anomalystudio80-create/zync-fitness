@@ -41,6 +41,7 @@ export function MacrosCompleteModal({
   return (
     <RewardModal
       visible
+      showMascot={false}
       icon="food-apple"
       titleTop={t("macros.titleTop")}
       titleAccent={t("macros.titleAccent")}
