@@ -76,6 +76,8 @@ type Props = {
   onFinish: (logs: ExerciseLog[], feedback: string | null) => void | Promise<void>;
   /** Preview/screenshot helper — pin starting phase. */
   previewPhase?: Phase;
+  /** Preview/screenshot helper — seed logged reps so the ring shows a gradient. */
+  previewReps?: number;
 };
 
 /**
@@ -84,7 +86,16 @@ type Props = {
  * Storage is unchanged: per-set SetDrafts fold into one exercise row on finish,
  * exactly like the previous inline logger.
  */
-export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, onFinish, previewPhase }: Props) {
+export function WorkoutPlayer({
+  workout,
+  title,
+  visible,
+  logging,
+  onMinimize,
+  onFinish,
+  previewPhase,
+  previewReps,
+}: Props) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const theme = useSplitTheme();
@@ -96,7 +107,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
   const [ghosts, setGhosts] = useState<Record<string, GhostLoad>>({});
   const [unit, setUnit] = useState<WeightUnit>("kg");
   const [index, setIndex] = useState(0);
-  const [reps, setReps] = useState(0);
+  const [reps, setReps] = useState(previewReps ?? 0);
   const [phase, setPhase] = useState<Phase>(previewPhase ?? "work");
   const [clock, setClock] = useState<Countdown | null>(() =>
     previewPhase === "rest" ? startCountdown(REST_SECONDS, Date.now()) : null,

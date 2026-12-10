@@ -196,6 +196,7 @@ export default function ThemeRolloutPreviewScreen() {
           title={title}
           visible
           logging={false}
+          previewReps={5}
           onMinimize={() => undefined}
           onFinish={() => undefined}
         />
