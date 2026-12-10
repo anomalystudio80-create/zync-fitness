@@ -12,11 +12,11 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/StateViews";
 import { summarizeWeek } from "@/lib/weekProgress";
 import { Screen } from "@/components/ui/Screen";
 import { GlowCard } from "@/components/ui/GlowCard";
-import { PRIMARY_GRADIENT } from "@/components/ui/GradientButton";
 import { IconTile } from "@/components/ui/IconRow";
 import { PageHeader, SectionHeading } from "@/components/ui/SectionHeading";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import {
@@ -53,6 +53,7 @@ const CALENDAR_DAYS = 7;
 
 export default function ProgressScreen() {
   useI18n();
+  const theme = useSplitTheme();
   const { session, profile } = useAuth();
   const { refreshBoard, snapshot } = useTodayBoard();
   const { protocol } = useUserProfile();
@@ -171,7 +172,7 @@ export default function ProgressScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }} glow>
+    <Screen edges={{ bottom: false }} glow="data">
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 28 }}
@@ -203,14 +204,14 @@ export default function ProgressScreen() {
               label={t("streak.label")}
               value={`${streak.count}`}
               hint={streak.badge}
-              tint={ZYNC.orange}
+              tint={theme.hi}
               icon="fire"
             />
             <StatChip
               label={t("progress.trained")}
               value={`${trainingDays}`}
               hint={expanded ? t("progress.thisMonth") : t("progress.thisWeek")}
-              tint={UI.amber}
+              tint={theme.b}
               icon="dumbbell"
             />
             <StatChip
@@ -259,9 +260,14 @@ export default function ProgressScreen() {
                 {t(note)}
               </Body>
             ))}
-            <View style={styles.nextStep}>
-              <MaterialCommunityIcons name="arrow-right-circle" size={18} color={ZYNC.orange} />
-              <Body style={{ flex: 1, fontSize: 13, lineHeight: 18, color: UI.peach }}>
+            <View
+              style={[
+                styles.nextStep,
+                { borderColor: `${theme.a}73`, backgroundColor: `${theme.a}1F` },
+              ]}
+            >
+              <MaterialCommunityIcons name="arrow-right-circle" size={18} color={theme.hi} />
+              <Body style={{ flex: 1, fontSize: 13, lineHeight: 18, color: theme.hi }}>
                 {t(weekRecap.nextStepKey, weekRecap.nextStepParams)}
               </Body>
             </View>
@@ -409,6 +415,7 @@ function PlanSessionCard({
   planning: boolean;
   onPlan: (day: ProtocolDay) => void;
 }) {
+  const theme = useSplitTheme();
   const match = planned && protocol ? matchingProtocolDay(planned, protocol) : null;
 
   return (
@@ -440,8 +447,8 @@ function PlanSessionCard({
                   className="flex-row items-center gap-2.5 border px-3 py-3 active:opacity-80"
                   style={{
                     borderRadius: UI.radius.row,
-                    borderColor: active ? UI.orangeLine : UI.cardBorder,
-                    backgroundColor: active ? UI.orangeTint : UI.sunken,
+                    borderColor: active ? `${theme.a}73` : UI.cardBorder,
+                    backgroundColor: active ? `${theme.a}1F` : UI.sunken,
                     opacity: planning ? 0.45 : 1,
                   }}
                 >
@@ -450,7 +457,7 @@ function PlanSessionCard({
                       borderRadius: 999,
                       paddingHorizontal: 8,
                       paddingVertical: 4,
-                      backgroundColor: active ? ZYNC.orange : "rgba(143,155,179,0.12)",
+                      backgroundColor: active ? theme.a : "rgba(143,155,179,0.12)",
                     }}
                   >
                     <Text
@@ -459,7 +466,7 @@ function PlanSessionCard({
                         fontSize: 9,
                         letterSpacing: 0.6,
                         textTransform: "uppercase",
-                        color: active ? ZYNC.ink : ZYNC.ghost,
+                        color: active ? theme.on : ZYNC.ghost,
                       }}
                     >
                       {t("progress.dayN", { n: day.day })}
@@ -473,7 +480,7 @@ function PlanSessionCard({
                       {protocolDayMuscles(day)}
                     </Body>
                   </View>
-                  <Body style={{ fontSize: 11, color: active ? ZYNC.orange : ZYNC.ghost }}>
+                  <Body style={{ fontSize: 11, color: active ? theme.hi : ZYNC.ghost }}>
                     {active ? t("progress.planned") : t("progress.plan")}
                   </Body>
                 </Pressable>
@@ -518,6 +525,7 @@ function DayCell({
   workout: WorkoutWithExercises | null;
   onPress: () => void;
 }) {
+  const theme = useSplitTheme();
   const isToday = date === today();
 
   return (
@@ -535,9 +543,9 @@ function DayCell({
           alignItems: "center",
           justifyContent: "center",
           borderRadius: 999,
-          backgroundColor: isToday ? "rgba(255,92,0,0.12)" : "transparent",
+          backgroundColor: isToday ? `${theme.a}1F` : "transparent",
           borderWidth: isToday ? 1 : 0,
-          borderColor: ZYNC.orange,
+          borderColor: theme.hi,
         }}
       >
         <Text style={styles.dayNumber}>{dayNumber(date)}</Text>
@@ -570,6 +578,7 @@ function VolumeRow({
   loadKg: number;
   max: number;
 }) {
+  const theme = useSplitTheme();
   const pct = max > 0 ? Math.max(8, (sets / max) * 100) : 8;
   const load = formatLoadKg(loadKg);
   return (
@@ -582,7 +591,7 @@ function VolumeRow({
       </View>
       <View style={styles.track}>
         <LinearGradient
-          colors={PRIMARY_GRADIENT}
+          colors={[theme.b, theme.a, theme.deep]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={[styles.fill, { width: `${pct}%` }]}
@@ -593,6 +602,7 @@ function VolumeRow({
 }
 
 function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
+  const theme = useSplitTheme();
   const rest = workout.type === "Active Recovery";
   const pending = workout.status === "Pending";
   const lines = workout.exercises.slice(0, 4);
@@ -602,7 +612,7 @@ function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
       <View className="flex-row items-start gap-3">
         <IconTile
           icon={rest ? "spa-outline" : pending ? "calendar-month-outline" : "dumbbell"}
-          tint={rest ? ZYNC.steel : pending ? ZYNC.orange : ZYNC.ember}
+          tint={rest ? ZYNC.steel : pending ? theme.hi : theme.a}
           size={36}
         />
         <View className="min-w-0 flex-1">
@@ -696,8 +706,6 @@ const styles = StyleSheet.create({
     gap: 10,
     borderRadius: UI.radius.row,
     borderWidth: 1,
-    borderColor: UI.orangeLine,
-    backgroundColor: UI.orangeTint,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },

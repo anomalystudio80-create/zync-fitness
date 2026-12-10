@@ -10,6 +10,8 @@ type Tone = "orange" | "steel" | "ghost" | "solid";
 type PillProps = {
   label: string;
   tone?: Tone;
+  /** Override label/icon color (e.g. split theme `hi`). */
+  color?: string;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   uppercase?: boolean;
   selected?: boolean;
@@ -28,20 +30,23 @@ const TONES: Record<Tone, { bg: string; border: string; fg: string }> = {
 };
 
 /** Small rounded label: kickers, badges, filter chips. Pressable when `onPress` is set. */
-export function Pill({ label, tone = "ghost", icon, uppercase = false, selected, onPress, accessibilityLabel, style }: PillProps) {
+export function Pill({
+  label,
+  tone = "ghost",
+  color,
+  icon,
+  uppercase = false,
+  selected,
+  onPress,
+  accessibilityLabel,
+  style,
+}: PillProps) {
   const t = TONES[selected ? "orange" : tone];
+  const fg = selected === false ? ZYNC.ghost : color ?? t.fg;
   const body = (
     <>
-      {icon ? <MaterialCommunityIcons name={icon} size={12} color={t.fg} /> : null}
-      <Text
-        style={[
-          styles.label,
-          { color: selected === false ? ZYNC.ghost : t.fg },
-          uppercase && styles.upper,
-        ]}
-      >
-        {label}
-      </Text>
+      {icon ? <MaterialCommunityIcons name={icon} size={12} color={fg} /> : null}
+      <Text style={[styles.label, { color: fg }, uppercase && styles.upper]}>{label}</Text>
     </>
   );
   const shell = [styles.pill, { backgroundColor: t.bg, borderColor: t.border }, style];
