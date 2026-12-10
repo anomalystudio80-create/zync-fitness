@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
@@ -345,6 +346,7 @@ export function TodayPickCard({
 }: PickProps) {
   const theme = useSplitTheme();
   const mascotFit = hoyMascotLayout(theme.id);
+  const [cardW, setCardW] = useState(0);
   return (
     <View style={[styles.pickWrap, { shadowColor: theme.a }]} testID="today-pick-card">
       <View style={styles.pickCardSlot}>
@@ -354,6 +356,7 @@ export function TodayPickCard({
           start={{ x: 0.1, y: 0 }}
           end={{ x: 0.9, y: 1 }}
           style={styles.pick}
+          onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
         >
           <LinearGradient
             colors={["rgba(255,255,255,0.18)", "rgba(255,255,255,0)"]}
@@ -377,6 +380,13 @@ export function TodayPickCard({
             locations={[0, 0.4, 1]}
             style={styles.pickDeep}
             pointerEvents="none"
+          />
+          {/* Ghost behind mascot, under title (z1 < titles z5). Clipped by pick overflow. */}
+          <SplitGhostWord
+            word={theme.ghost}
+            width={cardW}
+            opacity={0.18}
+            style={styles.pickGhost}
           />
           <View style={[styles.pickTitles, { paddingRight: mascotFit.textInset }]}>
             <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
@@ -721,6 +731,11 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: "62%",
+  },
+  // Sit mostly behind the mascot / right half so left scrim title stays crisp.
+  pickGhost: {
+    top: "8%",
+    left: "12%",
   },
   pickMascot: {
     position: "absolute",

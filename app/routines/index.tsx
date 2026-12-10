@@ -3,11 +3,11 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ActiveRoutineCard } from "@/components/routines/ActiveRoutineCard";
 import { Text } from "@/components/ui/ScaledText";
 import { GlowCard } from "@/components/ui/GlowCard";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { IconRow } from "@/components/ui/IconRow";
-import { Pill } from "@/components/ui/Pill";
 import { PageHeader } from "@/components/ui/SectionHeading";
 import { Screen } from "@/components/ui/Screen";
 import { Body } from "@/components/ui/Typography";
@@ -22,7 +22,8 @@ import { t } from "@/i18n";
 export default function RoutinesListScreen() {
   const insets = useSafeAreaInsets();
   const theme = useSplitTheme();
-  const { state, access, activate, remove, duplicate, createBlank } = useRoutines();
+  const { state, access, activate, remove, duplicate, createBlank, activeRoutine } = useRoutines();
+  const saved = state.routines.filter((routine) => routine.id !== activeRoutine?.id);
 
   const openLocked = (source: string) => {
     openCustomRoutinePaywall({ source });
@@ -37,6 +38,14 @@ export default function RoutinesListScreen() {
           </Pressable>
           <PageHeader title={t("routines.listTitle")} />
           {!access.canEdit ? <Body style={styles.readOnly}>{t("routines.readOnly")}</Body> : null}
+
+          {activeRoutine ? (
+            <ActiveRoutineCard
+              routine={activeRoutine}
+              onPress={() => router.push(`/routines/${activeRoutine.id}`)}
+              onOpenEditor={() => router.push(`/routines/${activeRoutine.id}`)}
+            />
+          ) : null}
 
           <View style={styles.actions}>
             <GradientButton
@@ -65,22 +74,9 @@ export default function RoutinesListScreen() {
           {state.routines.length === 0 ? (
             <Body style={styles.empty}>{t("routines.empty")}</Body>
           ) : (
-            state.routines.map((routine) => {
-              const active = state.activeRoutineId === routine.id;
+            saved.map((routine) => {
               return (
-                <GlowCard
-                  key={routine.id}
-                  style={[
-                    { marginTop: 12 },
-                    active
-                      ? {
-                          borderColor: `${theme.a}73`,
-                          shadowColor: theme.a,
-                        }
-                      : null,
-                  ]}
-                  contentStyle={styles.card}
-                >
+                <GlowCard key={routine.id} style={{ marginTop: 12 }} contentStyle={styles.card}>
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => router.push(`/routines/${routine.id}`)}
@@ -90,33 +86,20 @@ export default function RoutinesListScreen() {
                       <Text style={styles.name} numberOfLines={2}>
                         {routine.name}
                       </Text>
-                      <Body style={styles.meta}>
-                        {t("routines.days", { count: routine.days.length })}
-                        {active ? ` · ${t("routines.active")}` : ""}
-                      </Body>
+                      <Body style={styles.meta}>{t("routines.days", { count: routine.days.length })}</Body>
                     </View>
-                    {active ? (
-                      <Pill
-                        label={t("routines.active")}
-                        color={theme.hi}
-                        style={{
-                          backgroundColor: `${theme.a}1F`,
-                          borderColor: `${theme.a}73`,
-                        }}
-                      />
-                    ) : null}
                     <MaterialCommunityIcons name="chevron-right" size={22} color={ZYNC.ghost} />
                   </Pressable>
                   <View style={styles.rowActions}>
                     <IconRow
-                      icon={active ? "check-circle" : "play-circle-outline"}
-                      title={active ? t("routines.clearActive") : t("routines.setActive")}
+                      icon="play-circle-outline"
+                      title={t("routines.setActive")}
                       onPress={() => {
                         if (!access.canEdit) {
                           openLocked("routines_activate");
                           return;
                         }
-                        void activate(active ? null : routine.id);
+                        void activate(routine.id);
                       }}
                     />
                     <IconRow

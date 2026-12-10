@@ -24,6 +24,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
 import { EXPERIENCE_LABELS } from "@/lib/profilePrefs";
@@ -169,7 +170,6 @@ export function SplitCard({
   const breakout = compact
     ? Math.round(cardH * (tightPaywall ? 0.18 : 0.28))
     : Math.round(cardH * 0.2);
-  const ghostSize = Math.min(width * 0.4, (width * 1.7) / Math.max(visual.ghostWord.length, 1));
 
   return (
     <View
@@ -222,20 +222,8 @@ export function SplitCard({
           />
           <View style={[styles.deepGlow, { backgroundColor: hexAlpha(visual.b, 0.28) }]} />
 
-          <Animated.View style={[styles.ghostWrap, ghostParallax]} pointerEvents="none">
-            {/*
-              Clip at the card edge — never ellipsize ("ARN...").
-              Avoid numberOfLines on web (RN-web maps it to text-overflow:ellipsis).
-              Native uses ellipsizeMode="clip" (iOS) / overflow hidden parent (Android).
-            */}
-            <Text
-              style={[styles.ghost, { fontSize: ghostSize, width: width * 1.55, marginLeft: -width * 0.275 }]}
-              {...(Platform.OS === "web"
-                ? {}
-                : { numberOfLines: 1 as const, ellipsizeMode: "clip" as const })}
-            >
-              {visual.ghostWord}
-            </Text>
+          <Animated.View style={[StyleSheet.absoluteFill, ghostParallax]} pointerEvents="none">
+            <SplitGhostWord word={visual.ghostWord} width={width} opacity={0.22} />
           </Animated.View>
 
           <Animated.View style={[styles.halo, haloStyle]} pointerEvents="none" />
@@ -442,34 +430,6 @@ const styles = StyleSheet.create({
     height: 96,
     borderRadius: 999,
     opacity: 0.45,
-  },
-  ghostWrap: {
-    position: "absolute",
-    top: "5%",
-    left: 0,
-    right: 0,
-    overflow: "hidden",
-    alignItems: "center",
-  },
-  ghost: {
-    ...TYPE.clash,
-    color: "transparent",
-    letterSpacing: 2,
-    textAlign: "center",
-    ...(Platform.OS === "web"
-      ? ({
-          WebkitTextStrokeWidth: 1.5,
-          WebkitTextStrokeColor: "rgba(255,255,255,0.22)",
-          overflow: "visible",
-          textOverflow: "clip",
-          whiteSpace: "nowrap",
-        } as object)
-      : {
-          textShadowColor: "rgba(255,255,255,0.22)",
-          textShadowOffset: { width: 0, height: 0 },
-          textShadowRadius: 1.5,
-          color: "rgba(255,255,255,0.08)",
-        }),
   },
   halo: {
     position: "absolute",

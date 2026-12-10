@@ -27,6 +27,11 @@ const shots = [
     path: `/theme-rollout-preview?screen=hoy&kind=${kind}`,
     viewport: SE,
   })),
+  ...HOY_KINDS.map((kind) => ({
+    name: `rutinas-${kind}`,
+    path: `/theme-rollout-preview?screen=rutinas&kind=${kind}`,
+    viewport: STANDARD,
+  })),
   { name: "preworkout-phul", path: "/theme-rollout-preview?screen=preworkout&kind=phul", viewport: STANDARD },
   { name: "preworkout-full_body", path: "/theme-rollout-preview?screen=preworkout&kind=full_body", viewport: STANDARD },
   { name: "workout-phul", path: "/theme-rollout-preview?screen=workout&kind=phul", viewport: STANDARD },

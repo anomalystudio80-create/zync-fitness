@@ -1029,6 +1029,8 @@ const es: DeepString<Translation> = {
     active: "Activa",
     setActive: "Usar hoy",
     clearActive: "Volver al plan de IA",
+    openRoutine: "Ver rutina",
+    edit: "Editar",
     rename: "Renombrar",
     duplicate: "Duplicar",
     delete: "Eliminar",

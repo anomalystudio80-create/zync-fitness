@@ -1025,6 +1025,8 @@ const en = {
     active: "Active",
     setActive: "Use today",
     clearActive: "Back to AI plan",
+    openRoutine: "Open routine",
+    edit: "Edit",
     rename: "Rename",
     duplicate: "Duplicate",
     delete: "Delete",

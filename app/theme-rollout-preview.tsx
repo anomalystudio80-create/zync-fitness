@@ -8,18 +8,23 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AvatarStage } from "@/components/avatar/AvatarStage";
+import { ActiveRoutineCard } from "@/components/routines/ActiveRoutineCard";
 import { RestTimer } from "@/components/session/RestTimer";
 import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal, type WorkoutCompleteInfo } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
 import { TodayHeader, TodayPickCard, TodayReadinessRow, WeekCard } from "@/components/today/TodayHero";
 import { Pill } from "@/components/ui/Pill";
+import { PageHeader } from "@/components/ui/SectionHeading";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
+import { Text } from "@/components/ui/ScaledText";
 import { ForceSplitTheme, useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { setLanguage, t } from "@/i18n";
 import type { FlexCardData } from "@/lib/flexCard";
-import { isSplitKind, type SplitKind } from "@/lib/routines";
+import { TYPE } from "@/lib/fonts";
+import { isSplitKind, type CustomRoutine, type SplitKind } from "@/lib/routines";
 import type { SplitThemeId } from "@/lib/splitTheme";
+import { makeTheme } from "@/lib/splitTheme";
 import { ZYNC } from "@/lib/theme";
 import type { WeekSummary } from "@/lib/weekProgress";
 import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
@@ -165,6 +170,48 @@ function RestDockPreview() {
   );
 }
 
+function previewRoutine(kind: SplitThemeId, title: string): CustomRoutine {
+  const ghost = makeTheme(kind).ghost;
+  return {
+    id: `preview-${kind}`,
+    name: `${ghost} de Pedro`,
+    splitKind: kind === "brand" ? "custom" : kind,
+    source: kind === "brand" ? "custom" : "template",
+    days: [
+      { id: "d1", day: 1, name: title, focus: title, exercises: [] },
+      { id: "d2", day: 2, name: "Día 2", focus: "", exercises: [] },
+      { id: "d3", day: 3, name: "Día 3", focus: "", exercises: [] },
+      { id: "d4", day: 4, name: "Día 4", focus: "", exercises: [] },
+    ],
+    createdAt: "2026-12-10T12:00:00Z",
+    updatedAt: "2026-12-10T12:00:00Z",
+  };
+}
+
+function RutinasPreview({ kind, title }: { kind: SplitThemeId; title: string }) {
+  const theme = useSplitTheme();
+  const insets = useSafeAreaInsets();
+  const routine = useMemo(() => previewRoutine(kind, title), [kind, title]);
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + 8 }]} testID="theme-rollout-rutinas">
+      <ScreenBackground color={theme.a} secondary={theme.b} variant="stage" style={StyleSheet.absoluteFill} />
+      <View style={{ paddingHorizontal: 20 }}>
+        <PageHeader title={t("routines.listTitle")} />
+        <ActiveRoutineCard routine={routine} onPress={() => undefined} onOpenEditor={() => undefined} />
+        <View style={styles.rutinasActions}>
+          <View style={[styles.rutinasChip, { borderColor: `${theme.a}73`, backgroundColor: `${theme.a}1F` }]}>
+            <Text style={[styles.rutinasChipText, { color: theme.hi }]}>{t("routines.pickSplit")}</Text>
+          </View>
+          <View style={styles.rutinasChip}>
+            <Text style={styles.rutinasChipText}>{t("routines.createRoutine")}</Text>
+          </View>
+        </View>
+        <Text style={styles.rutinasSaved}>{t("routines.section")}</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function ThemeRolloutPreviewScreen() {
   const params = useLocalSearchParams<{ screen?: string; kind?: string }>();
   const [ready, setReady] = useState(false);
@@ -246,6 +293,9 @@ export default function ThemeRolloutPreviewScreen() {
     if (screen === "hoy") {
       return <HoyPreview title={title} />;
     }
+    if (screen === "rutinas") {
+      return <RutinasPreview kind={themeId} title={title} />;
+    }
     if (screen === "bodymap") {
       return <BodyMapPreview />;
     }
@@ -264,7 +314,7 @@ export default function ThemeRolloutPreviewScreen() {
         onCoach={() => undefined}
       />
     );
-  }, [completeInfo, flex, ready, screen, title]);
+  }, [completeInfo, flex, ready, screen, themeId, title]);
 
   if (!ready) return <View style={styles.root} testID="theme-rollout-preview" />;
 
@@ -278,4 +328,22 @@ export default function ThemeRolloutPreviewScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ZYNC.obsidian },
   quickRow: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  rutinasActions: { marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  rutinasChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+    backgroundColor: "rgba(28,30,38,0.88)",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  rutinasChipText: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ink },
+  rutinasSaved: {
+    ...TYPE.satoshiBold,
+    marginTop: 22,
+    fontSize: 13,
+    letterSpacing: 1.1,
+    textTransform: "uppercase",
+    color: ZYNC.ghost,
+  },
 });
