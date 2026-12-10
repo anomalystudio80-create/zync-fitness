@@ -1,5 +1,5 @@
 /**
- * Capture carousel + dedicated paywall previews (Pedro polish).
+ * Capture custom-routine paywall previews (localized pricing).
  * Usage: node scripts/capture-routines-carousel.mjs
  */
 import { chromium } from "playwright";
@@ -11,9 +11,21 @@ const OUT = process.env.ROUTINES_ARTIFACT_DIR ?? "/opt/cursor/artifacts";
 mkdirSync(OUT, { recursive: true });
 
 const shots = [
-  { name: "paywall-arnold", path: "/routines-preview?screen=paywall&kind=arnold", viewport: { width: 390, height: 844 } },
-  { name: "paywall-se", path: "/routines-preview?screen=paywall&kind=arnold", viewport: { width: 375, height: 667 } },
-  { name: "carousel-paywall-static", path: "/routines-preview?screen=paywall&kind=arnold", viewport: { width: 390, height: 844 } },
+  {
+    name: "paywall-arnold",
+    path: "/routines-preview?screen=paywall&kind=arnold&offer=US",
+    viewport: { width: 390, height: 844 },
+  },
+  {
+    name: "paywall-cop",
+    path: "/routines-preview?screen=paywall&kind=arnold&offer=CO",
+    viewport: { width: 390, height: 844 },
+  },
+  {
+    name: "paywall-se",
+    path: "/routines-preview?screen=paywall&kind=arnold&offer=US",
+    viewport: { width: 375, height: 667 },
+  },
 ];
 
 const browser = await chromium.launch({
@@ -27,7 +39,7 @@ for (const shot of shots) {
     viewport: shot.viewport,
     deviceScaleFactor: 3,
     colorScheme: "dark",
-    locale: "es-MX",
+    locale: shot.name.includes("cop") ? "es-CO" : "es-MX",
   });
   const page = await context.newPage();
   const url = `${BASE}${shot.path}`;

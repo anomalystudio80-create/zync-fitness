@@ -25,7 +25,13 @@ import { PageHeader } from "@/components/ui/SectionHeading";
 import { Body, Heading } from "@/components/ui/Typography";
 import { setLanguage, t } from "@/i18n";
 import { TYPE } from "@/lib/fonts";
-import { intlMoney, priceAnchor, previewOfferPackages, ZYNC_US_LIST } from "@/lib/paywallPricing";
+import {
+  intlMoneyForLocale,
+  isPreviewMarket,
+  priceAnchor,
+  previewOfferPackages,
+  type PreviewMarket,
+} from "@/lib/paywallPricing";
 import { SPLIT_OPTIONS, type SplitKind } from "@/lib/routines";
 import { UI, ZYNC } from "@/lib/theme";
 
@@ -37,8 +43,11 @@ function param(value: string | string[] | undefined, fallback: string): string {
 export default function RoutinesPreviewScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const params = useLocalSearchParams<{ screen?: string; kind?: string }>();
+  const params = useLocalSearchParams<{ screen?: string; kind?: string; offer?: string }>();
   const screen = param(params.screen, "split");
+  const offerMarket: PreviewMarket = isPreviewMarket(param(params.offer, "US").toUpperCase())
+    ? (param(params.offer, "US").toUpperCase() as PreviewMarket)
+    : "US";
   const kindParam = param(params.kind, "") as SplitKind | "";
   const initialKind: SplitKind =
     screen === "split-arnold"
@@ -70,8 +79,16 @@ export default function RoutinesPreviewScreen() {
       right: kinds[(index + 1) % kinds.length]!,
     };
   }, [kind]);
-  const previewPkgs = useMemo(() => previewOfferPackages(), []);
-  const previewAnchor = useMemo(() => priceAnchor(previewPkgs, intlMoney), [previewPkgs]);
+  const previewPkgs = useMemo(() => previewOfferPackages(offerMarket), [offerMarket]);
+  const previewFormat = useMemo(
+    () => intlMoneyForLocale(offerMarket === "CO" ? "es-CO" : offerMarket === "EU" ? "es-ES" : offerMarket === "AE" ? "ar-AE" : "en-US"),
+    [offerMarket],
+  );
+  const previewAnchor = useMemo(
+    () => priceAnchor(previewPkgs, previewFormat),
+    [previewFormat, previewPkgs],
+  );
+  const yearlyPreview = previewPkgs.find((pkg) => pkg.packageType === "ANNUAL")?.product;
 
   if (!ready) return <View style={[styles.root, { paddingTop: insets.top }]} />;
 
@@ -183,10 +200,17 @@ export default function RoutinesPreviewScreen() {
                       {t("paywall.save", { pct: previewAnchor.savePct })}
                     </Body>
                   ) : null}
+                  {previewAnchor.yearlyPerMonth ? (
+                    <Body style={{ marginTop: 2, color: ZYNC.ghost, fontSize: 12 }}>
+                      {t("paywall.perMonthEquiv", { price: previewAnchor.yearlyPerMonth })}
+                    </Body>
+                  ) : null}
                 </View>
-                <Text style={styles.planTitle}>
-                  {t("paywall.customRoutinePriceYear", { price: ZYNC_US_LIST.yearly.priceString })}
-                </Text>
+                {yearlyPreview?.priceString ? (
+                  <Text style={styles.planTitle}>
+                    {t("paywall.customRoutinePriceYear", { price: yearlyPreview.priceString })}
+                  </Text>
+                ) : null}
               </View>
               <GradientButton
                 label={t("paywall.customRoutineCtaTrial")}
