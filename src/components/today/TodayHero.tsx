@@ -698,7 +698,7 @@ const styles = StyleSheet.create({
     paddingTop: 22,
     paddingHorizontal: 20,
     paddingBottom: 18,
-    minHeight: 210,
+    minHeight: 236,
   },
   pickScrim: {
     ...StyleSheet.absoluteFill,

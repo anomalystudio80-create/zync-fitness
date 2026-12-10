@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingHorizontal: 20,
     paddingBottom: 16,
-    minHeight: 196,
+    minHeight: 228,
   },
   scrim: { ...StyleSheet.absoluteFill, width: "82%" },
   deep: { position: "absolute", left: 0, right: 0, bottom: 0, height: "60%" },

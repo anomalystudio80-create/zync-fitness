@@ -81,12 +81,12 @@ const styles = StyleSheet.create({
   },
   rim: {
     position: "absolute",
-    top: "10%",
-    right: "2%",
-    width: "72%",
-    height: "68%",
+    top: "18%",
+    right: "4%",
+    width: "70%",
+    height: "62%",
     borderRadius: 999,
-    opacity: 0.85,
+    opacity: 0.8,
   },
   floor: {
     position: "absolute",

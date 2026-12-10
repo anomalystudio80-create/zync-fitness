@@ -107,25 +107,25 @@ export type HoyMascotLayout = {
 };
 
 const HOY_MASCOT_DEFAULT: HoyMascotLayout = {
-  width: 130,
-  height: 144,
-  right: -4,
-  top: 38,
-  textInset: 122,
+  width: 128,
+  height: 140,
+  right: -2,
+  top: 52,
+  textInset: 120,
 };
 
 export const HOY_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
   brand: HOY_MASCOT_DEFAULT,
-  // Mid-right band: tops clear the card edge (breakout 10 → figure starts ~28–42px in).
-  full_body: { width: 130, height: 146, right: -4, top: 36, textInset: 124 },
-  upper_lower: { width: 122, height: 138, right: -10, top: 40, textInset: 132, cropLeft: 0.06 },
+  // Mid-right: tops land ~42–52px into the card (breakout 10 → no disconnected peek).
+  full_body: { width: 128, height: 142, right: -2, top: 50, textInset: 122 },
+  upper_lower: { width: 120, height: 134, right: -8, top: 54, textInset: 130, cropLeft: 0.06 },
   // Sled pose sits high in the asset — push the frame down further.
-  ppl_3: { width: 118, height: 132, right: -16, top: 48, textInset: 138, cropLeft: 0.1 },
-  ppl_6: { width: 118, height: 132, right: -16, top: 48, textInset: 138, cropLeft: 0.1 },
-  arnold: { width: 126, height: 142, right: -8, top: 38, textInset: 134 },
-  bro: { width: 124, height: 140, right: -2, top: 36, textInset: 118 },
+  ppl_3: { width: 116, height: 128, right: -14, top: 58, textInset: 136, cropLeft: 0.1 },
+  ppl_6: { width: 116, height: 128, right: -14, top: 58, textInset: 136, cropLeft: 0.1 },
+  arnold: { width: 124, height: 138, right: -6, top: 52, textInset: 132 },
+  bro: { width: 122, height: 136, right: 0, top: 50, textInset: 116 },
   // Full-width barbell: crop left plates (~22%), keep figure + right plate, wide title inset.
-  phul: { width: 136, height: 148, right: -14, top: 40, textInset: 164, cropLeft: 0.22 },
+  phul: { width: 134, height: 144, right: -12, top: 54, textInset: 162, cropLeft: 0.22 },
 };
 
 /** Deeper muted fill for week dots / chrome — neon accents read as disconnected. */

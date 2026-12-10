@@ -15,9 +15,9 @@ test("every split theme has a Hoy mascot layout with room for title copy", () =>
     assert.ok(fit.width > 0, `${id} width`);
     assert.ok(fit.height > 0, `${id} height`);
     assert.ok(fit.textInset >= 110, `${id} textInset should clear the mascot column`);
-    assert.ok(fit.top >= HERO_MASCOT_BREAKOUT + 20, `${id} top sits in the mid-right band`);
-    assert.ok(fit.top <= 56, `${id} top stays above the action stack`);
-    assert.ok(fit.height <= 150, `${id} height clears the action stack`);
+    assert.ok(fit.top >= HERO_MASCOT_BREAKOUT + 36, `${id} top sits in the mid-right band`);
+    assert.ok(fit.top <= 64, `${id} top stays above the action stack`);
+    assert.ok(fit.height <= 148, `${id} height clears the action stack`);
   }
   assert.equal(hoyMascotLayout(null).textInset, HOY_MASCOT_LAYOUT.brand.textInset);
 });
