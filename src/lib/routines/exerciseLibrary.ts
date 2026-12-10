@@ -16,6 +16,7 @@ export type LibraryLift = {
  * Curated library for the Premium routine builder.
  * Every lift maps to the 12 muscle ids so the body map / fatigue stay valid.
  * Display names live in i18n (ES LatAm default).
+ * `target_muscles[0]` is the primary muscle used by pickLiftsForFocus.
  */
 export const EXERCISE_LIBRARY: readonly LibraryLift[] = [
   { id: "barbell_bench_press", target_muscles: ["chest", "triceps", "shoulders"], gear: "barbell", defaultSets: 4, defaultReps: "6-10" },
@@ -70,60 +71,65 @@ export function findLibraryLift(nameOrId: string): LibraryLift | undefined {
   return EXERCISE_LIBRARY.find((lift) => libraryLiftName(lift).toLowerCase() === key);
 }
 
-/** Pick N library lifts that hit preferred muscles and fit equipment. */
+/** Primary muscle is always the first entry in `target_muscles`. */
+export function liftPrimaryMuscle(lift: LibraryLift): MuscleGroup {
+  return lift.target_muscles[0]!;
+}
+
+/**
+ * Pick N library lifts whose primary muscle is in the day's focus.
+ * Round-robins focus muscles, falls back only within those same groups,
+ * never cross-group, never duplicates a lift within the day.
+ */
 export function pickLiftsForFocus(
   focus: MuscleGroup[],
   equipment: Equipment[] | undefined,
   count: number,
 ): LibraryLift[] {
-  const pool = libraryForEquipment(equipment);
-  const byMuscle = (muscle: MuscleGroup) =>
+  if (count <= 0 || focus.length === 0) return [];
+
+  const focusSet = new Set(focus);
+  const pool = libraryForEquipment(equipment).filter((lift) =>
+    focusSet.has(liftPrimaryMuscle(lift)),
+  );
+
+  const byPrimary = (muscle: MuscleGroup) =>
     pool
-      .filter((lift) => lift.target_muscles.includes(muscle))
+      .filter((lift) => liftPrimaryMuscle(lift) === muscle)
       .sort((a, b) => {
-        const aHit = a.target_muscles.filter((m) => focus.includes(m)).length;
-        const bHit = b.target_muscles.filter((m) => focus.includes(m)).length;
+        // Prefer lifts that also touch more of the day's focus as secondary work.
+        const aHit = a.target_muscles.filter((m) => focusSet.has(m)).length;
+        const bHit = b.target_muscles.filter((m) => focusSet.has(m)).length;
         return bHit - aHit || a.id.localeCompare(b.id);
       });
 
   const picked: LibraryLift[] = [];
   const used = new Set<string>();
 
-  // Round-robin primary focus muscles so Chest+Back does not collapse into all rows.
   let guard = 0;
-  while (picked.length < count && focus.length > 0 && guard < count * focus.length * 2) {
+  while (picked.length < count && guard < count * focus.length * 3) {
     const muscle = focus[guard % focus.length]!;
     guard += 1;
-    const candidate = byMuscle(muscle).find((lift) => !used.has(lift.id));
+    const candidate = byPrimary(muscle).find((lift) => !used.has(lift.id));
     if (!candidate) continue;
     picked.push(candidate);
     used.add(candidate.id);
   }
 
+  // Same-group fill only — still requires primary ∈ focus.
   if (picked.length < count) {
-    const scored = pool
-      .map((lift) => ({
-        lift,
-        score: lift.target_muscles.filter((m) => focus.includes(m)).length,
-      }))
-      .filter((row) => row.score > 0)
-      .sort((a, b) => b.score - a.score || a.lift.id.localeCompare(b.lift.id));
-    for (const row of scored) {
-      if (picked.length >= count) break;
-      if (used.has(row.lift.id)) continue;
-      picked.push(row.lift);
-      used.add(row.lift.id);
-    }
-  }
-
-  // Fill with any remaining equipment-fit lifts if focus was too narrow.
-  if (picked.length < count) {
-    for (const lift of pool) {
+    const rest = [...pool].sort((a, b) => {
+      const aHit = a.target_muscles.filter((m) => focusSet.has(m)).length;
+      const bHit = b.target_muscles.filter((m) => focusSet.has(m)).length;
+      return bHit - aHit || a.id.localeCompare(b.id);
+    });
+    for (const lift of rest) {
       if (picked.length >= count) break;
       if (used.has(lift.id)) continue;
       picked.push(lift);
       used.add(lift.id);
     }
   }
+
   return picked;
 }

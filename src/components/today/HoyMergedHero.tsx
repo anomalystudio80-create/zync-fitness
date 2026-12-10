@@ -8,7 +8,7 @@ import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
-import { buildActiveWeekDays, SPLIT_OPTIONS, type ActiveWeekDay } from "@/lib/routines";
+import { buildActiveWeekDays, type ActiveWeekDay } from "@/lib/routines";
 import { WEEK_DAY_LETTERS } from "@/lib/routines/splitVisual";
 import {
   chromeOn,
@@ -68,21 +68,24 @@ export function HoyMergedHero({
 
   const strip = useMemo(() => {
     if (weekDays) return weekDays;
-    const planned = new Set(
-      SPLIT_OPTIONS.find((row) => row.kind === theme.id)?.weekDays ?? [],
-    );
+    const kind = theme.id === "brand" ? null : theme.id;
+    // Prefer the live weekly target (routine.days.length) so Full Body 2-day
+    // paints two dots, not the template's three.
+    const trainingDays = week.target > 0 ? week.target : undefined;
+    const mapped = buildActiveWeekDays(kind, {
+      trainingDays,
+      todayIndex: week.days.findIndex((day) => day.isToday),
+      doneIndexes: week.days.flatMap((day, index) => (day.done ? [index] : [])),
+    });
     if (week.days.length === 7) {
       return week.days.map((day, index) => ({
-        planned: planned.has(index),
+        planned: mapped[index]?.planned ?? false,
         done: day.done,
         isToday: day.isToday,
       }));
     }
-    return buildActiveWeekDays(theme.id === "brand" ? null : theme.id, {
-      todayIndex: week.days.findIndex((day) => day.isToday),
-      doneIndexes: week.days.flatMap((day, index) => (day.done ? [index] : [])),
-    });
-  }, [theme.id, week.days, weekDays]);
+    return mapped;
+  }, [theme.id, week.days, week.target, weekDays]);
 
   return (
     <View style={[styles.wrap, { shadowColor: theme.a }]} testID="hoy-merged-hero">

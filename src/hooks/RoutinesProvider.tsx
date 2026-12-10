@@ -21,6 +21,7 @@ import {
   onPremiumDowngrade,
   readRoutinesState,
   renameRoutine,
+  replaceActiveTemplateRoutine,
   routineAccess,
   setActiveRoutine,
   updateRoutinesState,
@@ -94,7 +95,10 @@ export function RoutinesProvider({ children }: { children: ReactNode }) {
   const createFromSplit = useCallback(
     async (input: Omit<GenerateSplitInput, "kind"> & { kind: SplitKind; activate?: boolean }) => {
       const routine = generateRoutineFromSplit(input);
-      await replaceState((current) => addRoutine(current, routine, Boolean(input.activate) && access.canEdit));
+      const activate = Boolean(input.activate) && access.canEdit;
+      await replaceState((current) =>
+        activate ? replaceActiveTemplateRoutine(current, routine) : addRoutine(current, routine, false),
+      );
       return routine;
     },
     [access.canEdit, replaceState],

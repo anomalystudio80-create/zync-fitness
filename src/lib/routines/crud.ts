@@ -16,6 +16,27 @@ export function addRoutine(state: RoutinesState, routine: CustomRoutine, activat
   };
 }
 
+/**
+ * Activate a freshly generated split template: drop prior auto-generated
+ * (`source: "template"`) routines so stale split days don't linger, keep every
+ * user-created custom routine, and set the new one active.
+ * Non-activating generates still append via `addRoutine`.
+ */
+export function replaceActiveTemplateRoutine(
+  state: RoutinesState,
+  routine: CustomRoutine,
+): RoutinesState {
+  if (routine.source !== "template") {
+    return addRoutine(state, routine, true);
+  }
+  const kept = state.routines.filter((row) => row.source !== "template");
+  return {
+    ...state,
+    routines: [...kept, routine],
+    activeRoutineId: routine.id,
+  };
+}
+
 export function renameRoutine(state: RoutinesState, routineId: string, name: string, now = new Date()): RoutinesState {
   const trimmed = name.trim();
   if (!trimmed) return state;

@@ -21,6 +21,7 @@ import {
   renameRoutine,
   reorderDays,
   reorderExercises,
+  replaceActiveTemplateRoutine,
   routineAccess,
   routineDayMuscleGroups,
   routineToWorkoutDraft,
@@ -220,6 +221,62 @@ test("switching active mid-week only swaps the active id", () => {
     state.routines.map((routine: CustomRoutine) => routine.id),
     before.map((routine: CustomRoutine) => routine.id),
   );
+});
+
+test("activating a new split replaces prior template routines but keeps customs", () => {
+  const custom: CustomRoutine = {
+    id: "custom-1",
+    name: "Mi rutina",
+    splitKind: "custom",
+    source: "custom",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    days: [{ id: "d1", day: 1, name: "Día 1", focus: "", exercises: [] }],
+  };
+  const phul = generateRoutineFromSplit({
+    kind: "phul",
+    trainingDays: 4,
+    sessionMinutes: 55,
+    equipment: ["full_gym"],
+  });
+  const arnold = generateRoutineFromSplit({
+    kind: "arnold",
+    trainingDays: 3,
+    sessionMinutes: 45,
+    equipment: ["full_gym"],
+  });
+  let state = addRoutine(emptyRoutinesState(), custom, false);
+  state = addRoutine(state, phul, true);
+  assert.equal(state.routines.length, 2);
+  state = replaceActiveTemplateRoutine(state, arnold);
+  assert.equal(state.activeRoutineId, arnold.id);
+  assert.equal(state.routines.length, 2);
+  assert.ok(state.routines.some((routine) => routine.id === custom.id));
+  assert.ok(state.routines.some((routine) => routine.id === arnold.id));
+  assert.ok(!state.routines.some((routine) => routine.id === phul.id));
+  assert.deepEqual(
+    getActiveRoutine(state)!.days.map((day) => day.name),
+    arnold.days.map((day) => day.name),
+  );
+});
+
+test("generate without activate still appends a template", () => {
+  const first = generateRoutineFromSplit({
+    kind: "bro",
+    trainingDays: 5,
+    sessionMinutes: 50,
+    equipment: ["full_gym"],
+  });
+  const second = generateRoutineFromSplit({
+    kind: "phul",
+    trainingDays: 4,
+    sessionMinutes: 55,
+    equipment: ["full_gym"],
+  });
+  let state = addRoutine(emptyRoutinesState(), first, true);
+  state = addRoutine(state, second, false);
+  assert.equal(state.routines.length, 2);
+  assert.equal(state.activeRoutineId, first.id);
 });
 
 test("mid-day apply only when the session has not started", () => {

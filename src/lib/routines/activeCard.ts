@@ -32,12 +32,50 @@ export function formatActiveRoutineTitle(name: string): { primary: string; secon
   return { primary: trimmed };
 }
 
-/** Build a Mon…Sun strip from the split's weekDays + optional done/today indexes. */
+/**
+ * Planned Mon=0…Sun=6 indexes for a split, capped to the actual routine
+ * day count (so Full Body 2-day shows two dots, not the template's three).
+ * Custom / unknown kinds get the first N weekdays.
+ */
+export function plannedWeekdayIndexes(
+  kind: SplitKind | null | undefined,
+  trainingDays?: number,
+): number[] {
+  const option = kind ? SPLIT_OPTIONS.find((row) => row.kind === kind) : undefined;
+  const base = option ? [...option.weekDays] : [];
+  const count = Math.max(
+    0,
+    Math.min(7, trainingDays ?? option?.defaultDays ?? base.length),
+  );
+  if (count === 0) return [];
+
+  if (base.length > 0) {
+    if (base.length >= count) return base.slice(0, count);
+    const out = [...base];
+    for (let day = 0; day < 7 && out.length < count; day += 1) {
+      if (!out.includes(day)) out.push(day);
+    }
+    return out.slice(0, count).sort((a, b) => a - b);
+  }
+
+  return Array.from({ length: count }, (_, index) => index);
+}
+
+/** Build a Mon…Sun strip from the routine's day count + optional done/today. */
 export function buildActiveWeekDays(
   kind: SplitKind | null | undefined,
-  opts?: { todayIndex?: number; doneIndexes?: readonly number[] },
+  opts?: {
+    todayIndex?: number;
+    doneIndexes?: readonly number[];
+    /** Actual routine day count — trims/extends the template week map. */
+    trainingDays?: number;
+    /** Explicit Mon=0…Sun=6 planned indexes (wins over kind template). */
+    plannedIndexes?: readonly number[];
+  },
 ): ActiveWeekDay[] {
-  const planned = new Set(SPLIT_OPTIONS.find((row) => row.kind === kind)?.weekDays ?? []);
+  const planned = new Set(
+    opts?.plannedIndexes ?? plannedWeekdayIndexes(kind, opts?.trainingDays),
+  );
   const done = new Set(opts?.doneIndexes ?? []);
   const today =
     opts?.todayIndex ??

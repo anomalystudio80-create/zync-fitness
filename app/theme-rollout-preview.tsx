@@ -91,10 +91,13 @@ function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
   const activeLabel = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
   const weekDays = useMemo(() => {
     const split = kind === "brand" ? null : (kind as SplitKind);
-    const planned = [...(SPLIT_OPTIONS.find((row) => row.kind === split)?.weekDays ?? [0, 2, 4])];
+    const trainingDays =
+      split != null ? (SPLIT_OPTIONS.find((row) => row.kind === split)?.defaultDays ?? undefined) : undefined;
+    const mapped = buildActiveWeekDays(split, { trainingDays });
+    const planned = mapped.flatMap((day, index) => (day.planned ? [index] : []));
     const todayIndex = planned[Math.min(2, planned.length - 1)] ?? 3;
     const doneIndexes = planned.filter((d) => d < todayIndex).slice(0, 2);
-    return buildActiveWeekDays(split, { todayIndex, doneIndexes });
+    return buildActiveWeekDays(split, { trainingDays, todayIndex, doneIndexes });
   }, [kind]);
   const subtitle = `${t("todayHero.minutes", { count: 45 })} · ${t("todayHero.exercises", { count: 6 })} · ${theme.ghost}`;
 
@@ -223,10 +226,13 @@ function previewRoutine(kind: SplitThemeId, title: string): CustomRoutine {
 /** Demo strip matching mock-v2: a couple completed, today ring, planned dashes. */
 function previewWeekDays(kind: SplitThemeId) {
   const split = kind === "brand" ? null : (kind as SplitKind);
-  const planned = [...(SPLIT_OPTIONS.find((row) => row.kind === split)?.weekDays ?? [0, 2, 4])];
+  const trainingDays =
+    split != null ? (SPLIT_OPTIONS.find((row) => row.kind === split)?.defaultDays ?? undefined) : undefined;
+  const mapped = buildActiveWeekDays(split, { trainingDays });
+  const planned = mapped.flatMap((day, index) => (day.planned ? [index] : []));
   const todayIndex = planned[Math.min(2, planned.length - 1)] ?? 2;
   const doneIndexes = planned.filter((d) => d < todayIndex).slice(0, 2);
-  return buildActiveWeekDays(split, { todayIndex, doneIndexes });
+  return buildActiveWeekDays(split, { trainingDays, todayIndex, doneIndexes });
 }
 
 function RutinasPreview({ kind, title }: { kind: SplitThemeId; title: string }) {

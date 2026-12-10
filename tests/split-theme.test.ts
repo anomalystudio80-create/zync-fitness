@@ -21,6 +21,8 @@ test("SPLIT_THEMES matches split-card visual tokens for every kind", () => {
     assert.equal(theme.ghost, visual.ghostWord, `${kind}.ghost`);
     assert.equal(theme.ramp.length, 6);
   }
+  assert.equal(makeTheme("ppl_6").ghost, "PPL");
+  assert.equal(SPLIT_VISUAL.ppl_6.ghostWord, "PPL");
 });
 
 test("brand fallback uses orange CTA tokens", () => {

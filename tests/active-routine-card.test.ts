@@ -55,7 +55,8 @@ test("activeRoutineSubtitle is day count · focus parts in Spanish", async () =>
   await setLanguage("es");
   assert.equal(activeRoutineSubtitle("phul", 4), "4 días · Fuerza + hipertrofia");
   assert.equal(activeRoutineSubtitle("arnold", 3), "3 días · Volumen clásico");
-  assert.equal(activeRoutineSubtitle("ppl_6", 6), "6 días · Empuje · Jalón · Core");
+  assert.equal(activeRoutineSubtitle("ppl_6", 6), "6 días · Empuje · Jalón · Piernas");
+  assert.equal(activeRoutineSubtitle("ppl_3", 3), "3 días · Empuje · Jalón · Piernas");
   assert.equal(activeRoutineSubtitle("upper_lower", 4), "4 días · Superior · Inferior");
 });
 
@@ -69,4 +70,23 @@ test("buildActiveWeekDays marks planned / done / today", () => {
   assert.equal(days[3]!.planned, true);
   assert.equal(days[4]!.planned, true);
   assert.equal(days[4]!.done, false);
+});
+
+test("Full Body 2-day week strip has exactly two planned dots", () => {
+  const three = buildActiveWeekDays("full_body", { trainingDays: 3 });
+  assert.equal(three.filter((day) => day.planned).length, 3);
+  const two = buildActiveWeekDays("full_body", { trainingDays: 2 });
+  assert.equal(two.filter((day) => day.planned).length, 2);
+  assert.equal(two[0]!.planned, true);
+  assert.equal(two[2]!.planned, true);
+  assert.equal(two[4]!.planned, false);
+});
+
+test("custom routine week map uses the actual day count", () => {
+  const four = buildActiveWeekDays(null, { trainingDays: 4 });
+  assert.equal(four.filter((day) => day.planned).length, 4);
+  assert.deepEqual(
+    four.flatMap((day, index) => (day.planned ? [index] : [])),
+    [0, 1, 2, 3],
+  );
 });

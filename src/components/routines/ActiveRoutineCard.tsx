@@ -47,8 +47,8 @@ export function ActiveRoutineCard({ routine, onPress, onOpenEditor, weekDays }: 
   const mascotFit = rutinasMascotLayout(theme.id);
   const [cardW, setCardW] = useState(0);
   const strip = useMemo(
-    () => weekDays ?? buildActiveWeekDays(kind),
-    [kind, weekDays],
+    () => weekDays ?? buildActiveWeekDays(kind, { trainingDays: routine.days.length }),
+    [kind, routine.days.length, weekDays],
   );
   const subtitle = activeRoutineSubtitle(kind, routine.days.length);
   const title = formatActiveRoutineTitle(routine.name);
