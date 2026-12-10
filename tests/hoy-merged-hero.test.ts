@@ -17,3 +17,11 @@ test("Hoy merged hero clears Habla via onLayout fit and keeps week label in the 
   // Pending Hoy no longer mounts the old week ring card before the pick.
   assert.match(today, /loggedToday \? \([\s\S]*WeekCard/);
 });
+
+test("free no-split HoyMergedHero is neutral: no mascot, no ghost, brand CTA only", () => {
+  const hero = read("src/components/today/HoyMergedHero.tsx");
+  assert.match(hero, /neutral = theme\.id === "brand"/);
+  assert.match(hero, /cardNeutral/);
+  assert.match(hero, /!neutral \? \([\s\S]*HeroMascot/);
+  assert.match(hero, /!neutral \? \([\s\S]*SplitGhostWord/);
+});

@@ -92,23 +92,51 @@ const WEEK: WeekSummary = {
 function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
   const theme = useSplitTheme();
   const insets = useSafeAreaInsets();
+  const neutral = kind === "brand";
   const { hours, minutes } = splitMinutes(WEEK.activeMinutes);
   const activeLabel = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+  // Free AI protocol is a 3-day plan until the athlete picks a Premium split.
+  const freeWeek = useMemo<WeekSummary>(
+    () => ({
+      ...WEEK,
+      target: 3,
+      days: WEEK.days.map((day, index) => ({
+        ...day,
+        // Mon / Wed / Fri planned for the default 3-day protocol.
+        done: index === 0 || index === 2 ? day.done : false,
+      })),
+    }),
+    [],
+  );
+  const week = neutral ? freeWeek : WEEK;
   const weekDays = useMemo(() => {
     const split = kind === "brand" ? null : (kind as SplitKind);
-    const trainingDays =
-      split != null ? (SPLIT_OPTIONS.find((row) => row.kind === split)?.defaultDays ?? undefined) : undefined;
+    const trainingDays = neutral
+      ? 3
+      : split != null
+        ? (SPLIT_OPTIONS.find((row) => row.kind === split)?.defaultDays ?? undefined)
+        : undefined;
     const mapped = buildActiveWeekDays(split, { trainingDays });
     const planned = mapped.flatMap((day, index) => (day.planned ? [index] : []));
-    const todayIndex = planned[Math.min(2, planned.length - 1)] ?? 3;
+    const todayIndex = planned[Math.min(1, planned.length - 1)] ?? 2;
     const doneIndexes = planned.filter((d) => d < todayIndex).slice(0, 2);
     return buildActiveWeekDays(split, { trainingDays, todayIndex, doneIndexes });
-  }, [kind]);
-  const subtitle = `${t("todayHero.minutes", { count: 45 })} · ${t("todayHero.exercises", { count: 6 })} · ${theme.ghost}`;
+  }, [kind, neutral]);
+  const subtitle = neutral
+    ? `${t("todayHero.minutes", { count: 45 })} · ${t("todayHero.exercises", { count: 6 })}`
+    : `${t("todayHero.minutes", { count: 45 })} · ${t("todayHero.exercises", { count: 6 })} · ${theme.ghost}`;
+  const workoutName = neutral ? "Push · fuerza" : title;
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 8 }]} testID="theme-rollout-hoy">
-      <ScreenBackground color={theme.a} secondary={theme.b} variant="stage" style={StyleSheet.absoluteFill} />
+    <View
+      style={[styles.root, { paddingTop: insets.top + 8 }]}
+      testID={neutral ? "theme-rollout-hoy-free" : "theme-rollout-hoy"}
+    >
+      {neutral ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: ZYNC.obsidian }]} />
+      ) : (
+        <ScreenBackground color={theme.a} secondary={theme.b} variant="stage" style={StyleSheet.absoluteFill} />
+      )}
       <View style={{ paddingHorizontal: 20 }}>
         <TodayHeader
           greeting="Buenos días"
@@ -120,16 +148,16 @@ function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
           onStreakPress={() => undefined}
         />
         <HoyMergedHero
-          name={title}
+          name={workoutName}
           subtitle={subtitle}
-          week={WEEK}
+          week={week}
           weekDays={weekDays}
           coachLabel={t("todayHero.talkCoach")}
           onCoach={() => undefined}
           primaryLabel={t("todayHero.startWorkout")}
           onPrimary={() => undefined}
         />
-        <HoyStatsRow kcal={WEEK.kcal} activeLabel={activeLabel} />
+        <HoyStatsRow kcal={week.kcal} activeLabel={activeLabel} />
         <TodayReadinessRow
           score={93}
           kind="clear"
@@ -356,21 +384,24 @@ export default function ThemeRolloutPreviewScreen() {
   const [ready, setReady] = useState(false);
   const screen = param(params.screen, "preworkout");
   const kindParam = param(params.kind, "phul");
-  const themeId: SplitThemeId = isSplitKind(kindParam) ? (kindParam as SplitKind) : "phul";
+  const themeId: SplitThemeId =
+    kindParam === "brand" ? "brand" : isSplitKind(kindParam) ? (kindParam as SplitKind) : "phul";
   const title =
-    themeId === "full_body"
-      ? "Full Body A"
-      : themeId === "upper_lower"
-        ? "Upper"
-        : themeId === "ppl_3" || themeId === "ppl_6"
-          ? "Push"
-          : themeId === "arnold"
-            ? "Chest + Back"
-            : themeId === "bro"
-              ? "Chest"
-              : themeId === "phul"
-                ? "Power Upper"
-                : "Hoy";
+    themeId === "brand"
+      ? "Push · fuerza"
+      : themeId === "full_body"
+        ? "Full Body A"
+        : themeId === "upper_lower"
+          ? "Upper"
+          : themeId === "ppl_3" || themeId === "ppl_6"
+            ? "Push"
+            : themeId === "arnold"
+              ? "Chest + Back"
+              : themeId === "bro"
+                ? "Chest"
+                : themeId === "phul"
+                  ? "Power Upper"
+                  : "Hoy";
 
   useEffect(() => {
     void setLanguage("es").then(() => setReady(true));

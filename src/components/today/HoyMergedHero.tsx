@@ -39,6 +39,9 @@ type Props = {
 /**
  * Hoy merged hero — Rutinas-card language: Entreno de hoy pill, large mascot,
  * weekday strip + week count, Habla + Empezar. Replaces WeekCard + TodayPickCard.
+ *
+ * Free / no-split (`theme.id === "brand"`): neutral obsidian card — no mascot,
+ * no ghost word, no split wash. Brand orange only on Empezar.
  */
 export function HoyMergedHero({
   name,
@@ -55,14 +58,20 @@ export function HoyMergedHero({
   children,
 }: Props) {
   const theme = useSplitTheme();
+  const neutral = theme.id === "brand";
   const baseFit = hoyMergedMascotLayout(theme.id);
   const [cardW, setCardW] = useState(0);
   const [actionsTop, setActionsTop] = useState<number | null>(null);
   // Feet / props stay above Habla; CTAs paint above the mascot in z-order.
   const mascotFit = fitMascotAboveActions(baseFit, actionsTop, 12);
-  const accent = theme.a;
-  const checkOn = chromeOn(theme);
-  const titlePad = cardW > 0 ? Math.round(cardW * 0.34) : Math.max(110, mascotFit.textInset - 48);
+  // Split accent for themed heroes; muted chrome for free no-split.
+  const accent = neutral ? ZYNC.ghost : theme.a;
+  const checkOn = neutral ? ZYNC.ink : chromeOn(theme);
+  const titlePad = neutral
+    ? 8
+    : cardW > 0
+      ? Math.round(cardW * 0.34)
+      : Math.max(110, mascotFit.textInset - 48);
   const primaryLong = name.length >= 12;
   const weekLabel = `${week.done}/${week.target} ${t("progress.thisWeek")}`;
 
@@ -87,42 +96,72 @@ export function HoyMergedHero({
     return mapped;
   }, [theme.id, week.days, week.target, weekDays]);
 
+  const cardColors = neutral
+    ? ([ZYNC.surface, "#171821", ZYNC.obsidian, "#06070C"] as const)
+    : ([theme.a, theme.b, theme.deep, "#06070C"] as const);
+
   return (
-    <View style={[styles.wrap, { shadowColor: theme.a }]} testID="hoy-merged-hero">
+    <View
+      style={[styles.wrap, { shadowColor: neutral ? "#000" : theme.a, shadowOpacity: neutral ? 0.35 : 0.3 }]}
+      testID="hoy-merged-hero"
+    >
       <LinearGradient
-        colors={[theme.a, theme.b, theme.deep, "#06070C"]}
+        colors={[...cardColors]}
         locations={[0, 0.36, 0.7, 1]}
         start={{ x: 0.15, y: 0 }}
         end={{ x: 0.85, y: 1 }}
-        style={styles.card}
+        style={[styles.card, neutral && styles.cardNeutral]}
         onLayout={(event) => setCardW(event.nativeEvent.layout.width)}
       >
         <LinearGradient
-          colors={["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]}
+          colors={
+            neutral
+              ? ["rgba(255,255,255,0.06)", "rgba(255,255,255,0)"]
+              : ["rgba(255,255,255,0.14)", "rgba(255,255,255,0)"]
+          }
           locations={[0, 0.42]}
           start={{ x: 0.9, y: 0 }}
           end={{ x: 0.25, y: 0.65 }}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
-        <LinearGradient
-          colors={["rgba(6,7,12,0.55)", "rgba(6,7,12,0.18)", "rgba(6,7,12,0)", "rgba(6,7,12,0.82)"]}
-          locations={[0, 0.28, 0.55, 1]}
-          style={styles.scrim}
-          pointerEvents="none"
-        />
-        <LinearGradient
-          colors={["transparent", "rgba(6,7,12,0.35)", "rgba(6,7,12,0.9)"]}
-          locations={[0, 0.45, 1]}
-          style={styles.deep}
-          pointerEvents="none"
-        />
-        <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.2} style={styles.ghost} />
-        <HeroMascot theme={theme} fit={mascotFit} />
+        {!neutral ? (
+          <>
+            <LinearGradient
+              colors={["rgba(6,7,12,0.55)", "rgba(6,7,12,0.18)", "rgba(6,7,12,0)", "rgba(6,7,12,0.82)"]}
+              locations={[0, 0.28, 0.55, 1]}
+              style={styles.scrim}
+              pointerEvents="none"
+            />
+            <LinearGradient
+              colors={["transparent", "rgba(6,7,12,0.35)", "rgba(6,7,12,0.9)"]}
+              locations={[0, 0.45, 1]}
+              style={styles.deep}
+              pointerEvents="none"
+            />
+            <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.2} style={styles.ghost} />
+            <HeroMascot theme={theme} fit={mascotFit} />
+          </>
+        ) : (
+          <LinearGradient
+            colors={["transparent", "rgba(6,7,12,0.55)"]}
+            locations={[0.55, 1]}
+            style={styles.deep}
+            pointerEvents="none"
+          />
+        )}
 
         <View style={[styles.titles, { paddingRight: titlePad }]}>
           <View style={styles.pill}>
-            <View style={[styles.pillDot, { backgroundColor: accent, shadowColor: accent }]} />
+            <View
+              style={[
+                styles.pillDot,
+                {
+                  backgroundColor: neutral ? ZYNC.orange : accent,
+                  shadowColor: neutral ? ZYNC.orange : accent,
+                },
+              ]}
+            />
             <Text style={styles.pillText}>{t("todayHero.todayWorkout")}</Text>
           </View>
           <Text
@@ -153,7 +192,7 @@ export function HoyMergedHero({
               <WeekDot
                 key={WEEK_DAY_LETTERS[index]}
                 label={t(`todayHero.dow.${index}`)}
-                accent={accent}
+                accent={day.done && neutral ? ZYNC.orange : accent}
                 checkOn={checkOn}
                 planned={day.planned}
                 done={day.done}
@@ -285,6 +324,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 14,
     minHeight: 300,
+  },
+  cardNeutral: {
+    minHeight: 280,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
   },
   scrim: { ...StyleSheet.absoluteFill },
   deep: { position: "absolute", left: 0, right: 0, bottom: 0, height: "58%" },
