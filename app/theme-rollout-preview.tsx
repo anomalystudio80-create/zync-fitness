@@ -12,7 +12,8 @@ import { RestTimer } from "@/components/session/RestTimer";
 import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal, type WorkoutCompleteInfo } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
-import { TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
+import { TodayHeader, TodayPickCard, TodayReadinessRow, WeekCard } from "@/components/today/TodayHero";
+import { Pill } from "@/components/ui/Pill";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { ForceSplitTheme, useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { setLanguage, t } from "@/i18n";
@@ -90,12 +91,23 @@ function HoyPreview({ title }: { title: string }) {
         <WeekCard summary={WEEK} celebrate={false} />
         <TodayPickCard
           name={title}
-          meta="≈ 45 min · 312 kcal"
+          chips={[t("todayHero.minutes", { count: 45 }), t("todayHero.exercises", { count: 6 })]}
           coachLabel={t("todayHero.talkCoach")}
           onCoach={() => undefined}
           primaryLabel={t("todayHero.startWorkout")}
           onPrimary={() => undefined}
         />
+        <TodayReadinessRow
+          score={93}
+          kind="clear"
+          headline={t("readinessLib.clear")}
+          onPress={() => undefined}
+        />
+        <View style={styles.quickRow}>
+          <Pill label={t("adjust.shortChip")} icon="timer-sand" tone="ghost" onPress={() => undefined} />
+          <Pill label={t("adjust.missedChip")} icon="calendar-refresh-outline" tone="ghost" onPress={() => undefined} />
+          <Pill label={t("adjust.equipChip")} icon="swap-horizontal" tone="ghost" onPress={() => undefined} />
+        </View>
       </View>
     </View>
   );
@@ -252,4 +264,5 @@ export default function ThemeRolloutPreviewScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ZYNC.obsidian },
+  quickRow: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

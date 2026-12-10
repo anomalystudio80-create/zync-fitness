@@ -887,6 +887,8 @@ const es: DeepString<Translation> = {
     continueWorkout: "Continuar entreno",
     startWorkout: "Empezar entreno",
     minutes: "{{count}} min",
+    exercises_one: "{{count}} ejerc.",
+    exercises_other: "{{count}} ejerc.",
   },
   preWorkout: {
     kicker: "Antes de empezar",

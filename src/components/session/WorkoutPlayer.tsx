@@ -456,17 +456,16 @@ export function WorkoutPlayer({
                 glowColor={theme.a}
               >
                 {expanded ? null : phase === "rest" ? (
-                  <RingCenter accent={theme.hi} label={t("player.rest")} big={formatClock(left)} sub={nextSetLabel(rows, openSet)} small />
+                  <RingCenter label={t("player.rest")} big={formatClock(left)} sub={nextSetLabel(rows, openSet)} small />
                 ) : isTimed ? (
                   <RingCenter
-                    accent={theme.hi}
                     label={t("player.time")}
                     big={formatClock(clock ? left : (current.time_minutes ?? 0) * 60)}
                     sub={t("player.ofMinutes", { count: current.time_minutes ?? 0 })}
                     small
                   />
                 ) : (
-                  <RingCenter accent={theme.hi} label={t("player.reps")} big={String(reps)} sub={goal ? t("player.ofGoal", { goal }) : " "} />
+                  <RingCenter label={t("player.reps")} big={String(reps)} sub={goal ? t("player.ofGoal", { goal }) : " "} />
                 )}
               </ProgressRing>
             </Pressable>
@@ -475,7 +474,7 @@ export function WorkoutPlayer({
               <>
                 <Text style={styles.ringHint}>{t("player.tapHint")}</Text>
                 <Pressable accessibilityRole="button" accessibilityHint={t("player.adjustHint")} onPress={() => setAdjusting((v) => !v)}>
-                  <Text style={styles.quiet}>
+                  <Text style={styles.ringMeta}>
                     {t("player.setLine", { current: Math.max(1, openSet + 1), total: rows.length, load: fmtLoad(weightKg) })}
                   </Text>
                 </Pressable>
@@ -493,7 +492,7 @@ export function WorkoutPlayer({
               </>
             ) : null}
             {!expanded && phase === "rest" ? (
-              <Text style={styles.quiet}>{t("player.restHint")}</Text>
+              <Text style={styles.ringHint}>{t("player.restHint")}</Text>
             ) : null}
 
             <GradientButton
@@ -698,17 +697,15 @@ function RingCenter({
   big,
   sub,
   small,
-  accent = ZYNC.orange,
 }: {
   label: string;
   big: string;
   sub: string;
   small?: boolean;
-  accent?: string;
 }) {
   return (
     <View style={{ alignItems: "center" }}>
-      <Text style={[styles.ringLabel, { color: accent }]} maxFontSizeMultiplier={1.1}>
+      <Text style={styles.ringLabel} maxFontSizeMultiplier={1.1}>
         {label}
       </Text>
       <Text
@@ -852,14 +849,23 @@ const styles = StyleSheet.create({
   name: { ...TYPE.clash, marginTop: 4, marginBottom: 14, fontSize: 30, lineHeight: 33, letterSpacing: -0.9, color: ZYNC.ink },
   nameCompact: { fontSize: 20, lineHeight: 23, marginBottom: 8 },
   stage: { alignItems: "center" },
-  ringLabel: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 1.6, textTransform: "uppercase", color: ZYNC.orange, marginBottom: 2 },
+  // Ring copy stays near-white (70–85%) so REPS / de N / DESCANSO read on the dark center.
+  ringLabel: {
+    ...TYPE.satoshiBold,
+    fontSize: 12,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: "rgba(255,255,255,0.85)",
+    marginBottom: 4,
+  },
   ringBig: { ...TYPE.clash, fontSize: 64, lineHeight: 64, letterSpacing: -3, color: ZYNC.ink },
   // Clock digits (rest / timed sets): the tight -3 tracking made "1" and ":" collide in Clash
   // Display at this size. Normal tracking + tabular figures keep "1:27" from overlapping.
   ringClock: { fontSize: 38, lineHeight: 44, letterSpacing: 0.5, fontVariant: ["tabular-nums"] },
-  ringSub: { ...TYPE.satoshiBold, marginTop: 2, fontSize: 15, color: ZYNC.ghost },
-  ringHint: { ...TYPE.satoshi, marginTop: 12, fontSize: 12, color: ZYNC.ghost, textAlign: "center" },
-  quiet: { ...TYPE.satoshi, marginTop: 8, fontSize: 14, color: ZYNC.ghost, textAlign: "center" },
+  ringSub: { ...TYPE.satoshiBold, marginTop: 4, fontSize: 17, color: "rgba(255,255,255,0.82)" },
+  ringHint: { ...TYPE.satoshi, marginTop: 12, fontSize: 13, color: "rgba(255,255,255,0.75)", textAlign: "center" },
+  ringMeta: { ...TYPE.satoshi, marginTop: 8, fontSize: 15, color: "rgba(255,255,255,0.82)", textAlign: "center" },
+  quiet: { ...TYPE.satoshi, marginTop: 8, fontSize: 14, color: "rgba(255,255,255,0.75)", textAlign: "center" },
   adjustRow: { marginTop: 8, flexDirection: "row", alignItems: "center", gap: 14 },
   adjustBtn: {
     width: 36,

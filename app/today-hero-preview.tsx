@@ -73,10 +73,6 @@ export default function TodayHeroPreviewScreen() {
     return <View style={[styles.root, { paddingTop: insets.top }]} />;
   }
 
-  const pickPill =
-    layout === "after" && !doneShell ? (
-      <ReadinessPill score={scoreValue} kind={kind} variant="onOrange" onPress={() => {}} />
-    ) : null;
   const donePill = (
     <ReadinessPill score={scoreValue} kind={kind} variant="surface" onPress={() => {}} />
   );
@@ -112,11 +108,11 @@ export default function TodayHeroPreviewScreen() {
             <TodayPickCard
               name={workoutName}
               meta="20 min · 118 kcal"
+              chips={["20 min", "4 ejerc."]}
               coachLabel={t("todayHero.talkCoach")}
               onCoach={() => {}}
               primaryLabel={t("todayHero.startWorkout")}
               onPrimary={() => {}}
-              readiness={pickPill}
             />
           )}
           {layout === "before" && !doneShell ? (

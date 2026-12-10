@@ -50,7 +50,8 @@ type Props = {
 
 /**
  * Soft diffuse backdrop: SVG feGaussianBlur mesh (no hard edges), static ray /
- * floor / grain / circuit textures. No full-screen live blur.
+ * floor / grain / circuit textures. Obsidian base with corner glows — most of
+ * the screen stays near #12131A (mocks: ~25–35% peak mesh, dark by mid-screen).
  */
 export function ScreenBackground({
   color,
@@ -66,9 +67,13 @@ export function ScreenBackground({
   const nextA = nextColor ?? color;
   const nextB = nextSecondary ?? nextA;
   const { width, height } = useWindowDimensions();
-  const intensity = variant === "celebrate" ? 1.15 : variant === "data" ? 0.85 : variant === "heat" ? 0.8 : variant === "focus" ? 0.9 : 1;
+  // Keep wash soft; celebrate can push a touch higher.
+  const intensity =
+    variant === "celebrate" ? 0.85 : variant === "data" ? 0.45 : variant === "heat" ? 0.5 : variant === "focus" ? 0.55 : 0.6;
   const showRays = variant !== "data" && variant !== "heat";
-  const showFloor = variant === "stage" || variant === "celebrate" || variant === "heat";
+  // Floor glow on workout/Hoy/celebrate so the bottom rim has a hint of color
+  // without flooding the mid-screen.
+  const showFloor = variant !== "data";
 
   const meshA = useAnimatedStyle(() => {
     if (!blend) return { opacity: 1 };
@@ -92,7 +97,7 @@ export function ScreenBackground({
               <Image
                 source={floorGlow}
                 tintColor={mid}
-                style={[styles.floor, { width: width * 1.2, left: -width * 0.1 }]}
+                style={[styles.floor, { width: width * 1.15, left: -width * 0.075 }]}
                 resizeMode="contain"
               />
             ) : null}
@@ -105,25 +110,32 @@ export function ScreenBackground({
               <Image
                 source={floorGlow}
                 tintColor={nextB}
-                style={[styles.floor, { width: width * 1.2, left: -width * 0.1 }]}
+                style={[styles.floor, { width: width * 1.15, left: -width * 0.075 }]}
                 resizeMode="contain"
               />
             ) : null}
           </View>
         </Animated.View>
 
+        {/* Kill residual mid/bottom wash so the lower half stays near obsidian. */}
+        <LinearGradient
+          colors={["transparent", "rgba(18,19,26,0.35)", "rgba(18,19,26,0.88)", ZYNC.obsidian]}
+          locations={[0, 0.22, 0.48, 0.72]}
+          style={StyleSheet.absoluteFill}
+        />
+
         {showRays ? (
           <>
             <LinearGradient
-              colors={["rgba(255,255,255,0.42)", "rgba(255,255,255,0.12)", "transparent"]}
-              locations={[0, 0.14, 0.7]}
+              colors={["rgba(255,255,255,0.18)", "rgba(255,255,255,0.05)", "transparent"]}
+              locations={[0, 0.12, 0.55]}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={styles.spotlight}
             />
             <Image
               source={raysPng}
-              style={[styles.raysImg, { width, height: height * 0.62, opacity: 0.28 * intensity }]}
+              style={[styles.raysImg, { width, height: height * 0.55, opacity: 0.14 * intensity }]}
               resizeMode="cover"
             />
             <LightRays width={width} height={height} />
@@ -131,12 +143,7 @@ export function ScreenBackground({
         ) : null}
 
         <Image source={grainTile} style={styles.grain} resizeMode="repeat" />
-        <Image source={circuitTile} style={[styles.circuit, { opacity: 0.055 }]} resizeMode="repeat" />
-        <LinearGradient
-          colors={["transparent", "rgba(10,10,14,0.45)"]}
-          locations={[0.55, 1]}
-          style={StyleSheet.absoluteFill}
-        />
+        <Image source={circuitTile} style={[styles.circuit, { opacity: 0.04 }]} resizeMode="repeat" />
       </View>
       {children}
     </View>
@@ -160,59 +167,54 @@ function MeshBlobs({
     <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <Filter id={`soft-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
-          <FeGaussianBlur stdDeviation="48" />
+          <FeGaussianBlur stdDeviation="56" />
         </Filter>
         <Filter id={`softTight-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
-          <FeGaussianBlur stdDeviation="36" />
+          <FeGaussianBlur stdDeviation="40" />
         </Filter>
       </Defs>
-      <G filter={`url(#soft-${uid})`} opacity={0.55}>
-        <Ellipse cx={width * 0.38} cy={height * 0.22} rx={width * 0.55} ry={height * 0.28} fill={a} />
+      {/* Top-corner mesh only — peak ~25–35% after intensity, no mid-screen blobs. */}
+      <G filter={`url(#soft-${uid})`} opacity={0.48}>
+        <Ellipse cx={width * 0.18} cy={height * 0.05} rx={width * 0.42} ry={height * 0.16} fill={a} />
       </G>
-      <G filter={`url(#soft-${uid})`} opacity={0.42}>
-        <Ellipse cx={width * 0.78} cy={height * 0.3} rx={width * 0.48} ry={height * 0.24} fill={b} />
+      <G filter={`url(#soft-${uid})`} opacity={0.4}>
+        <Ellipse cx={width * 0.86} cy={height * 0.08} rx={width * 0.36} ry={height * 0.14} fill={b} />
       </G>
-      <G filter={`url(#softTight-${uid})`} opacity={0.32}>
-        <Ellipse cx={width * 0.18} cy={height * 0.52} rx={width * 0.42} ry={height * 0.22} fill={b} />
-      </G>
-      <G filter={`url(#softTight-${uid})`} opacity={0.26}>
-        <Ellipse cx={width * 0.62} cy={height * 0.58} rx={width * 0.4} ry={height * 0.2} fill={a} />
-      </G>
-      <G filter={`url(#soft-${uid})`} opacity={0.3}>
-        <Ellipse cx={width * 0.5} cy={height * 0.82} rx={width * 0.55} ry={height * 0.16} fill={a} />
+      <G filter={`url(#softTight-${uid})`} opacity={0.22}>
+        <Ellipse cx={width * 0.52} cy={-height * 0.02} rx={width * 0.3} ry={height * 0.1} fill={a} />
       </G>
     </Svg>
   );
 }
 
 function LightRays({ width, height }: { width: number; height: number }) {
-  const rayH = height * 0.65;
+  const rayH = height * 0.55;
   return (
     <Svg width={width} height={rayH} style={styles.raysSvg} pointerEvents="none">
       <Defs>
         <SvgLinearGradient id="rayFade" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
-          <Stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.1" />
+          <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.18" />
+          <Stop offset="40%" stopColor="#FFFFFF" stopOpacity="0.05" />
           <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </SvgLinearGradient>
         <Filter id="rayBlur" x="-40%" y="-10%" width="180%" height="120%">
-          <FeGaussianBlur stdDeviation="14" />
+          <FeGaussianBlur stdDeviation="16" />
         </Filter>
       </Defs>
-      <G filter="url(#rayBlur)" opacity={0.9}>
+      <G filter="url(#rayBlur)" opacity={0.7}>
         <Polygon
-          points={`${width * 0.5},0 ${width * 0.22},${rayH} ${width * 0.78},${rayH}`}
+          points={`${width * 0.5},0 ${width * 0.24},${rayH} ${width * 0.76},${rayH}`}
           fill="url(#rayFade)"
         />
         <Polygon
-          points={`${width * 0.3},0 ${width * 0.02},${rayH} ${width * 0.38},${rayH}`}
-          fill="url(#rayFade)"
-          opacity={0.7}
-        />
-        <Polygon
-          points={`${width * 0.7},0 ${width * 0.62},${rayH} ${width * 0.98},${rayH}`}
+          points={`${width * 0.28},0 ${width * 0.02},${rayH} ${width * 0.36},${rayH}`}
           fill="url(#rayFade)"
           opacity={0.65}
+        />
+        <Polygon
+          points={`${width * 0.72},0 ${width * 0.64},${rayH} ${width * 0.98},${rayH}`}
+          fill="url(#rayFade)"
+          opacity={0.6}
         />
       </G>
     </Svg>
@@ -227,9 +229,9 @@ const styles = StyleSheet.create({
   spotlight: {
     position: "absolute",
     top: 0,
-    left: "2%",
-    right: "2%",
-    height: "58%",
+    left: "4%",
+    right: "4%",
+    height: "42%",
   },
   raysSvg: {
     position: "absolute",
@@ -243,13 +245,13 @@ const styles = StyleSheet.create({
   },
   floor: {
     position: "absolute",
-    bottom: -20,
-    height: 220,
-    opacity: 0.55,
+    bottom: -36,
+    height: 160,
+    opacity: 0.16,
   },
   grain: {
     ...StyleSheet.absoluteFill,
-    opacity: 0.08,
+    opacity: 0.06,
   },
   circuit: {
     ...StyleSheet.absoluteFill,

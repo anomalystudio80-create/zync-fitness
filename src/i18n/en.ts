@@ -883,6 +883,8 @@ const en = {
     continueWorkout: "Continue workout",
     startWorkout: "Start workout",
     minutes: "{{count}} min",
+    exercises_one: "{{count}} ex.",
+    exercises_other: "{{count}} ex.",
   },
   preWorkout: {
     kicker: "Before you start",

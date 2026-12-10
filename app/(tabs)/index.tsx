@@ -14,7 +14,14 @@ import { WorkoutCompleteModal } from "@/components/session/WorkoutCompleteModal"
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
 import { Confetti } from "@/components/reward/RewardBackdrop";
 import { ReadinessPill } from "@/components/today/ReadinessPill";
-import { StreakBanner, TodayDoneCard, TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
+import {
+  StreakBanner,
+  TodayDoneCard,
+  TodayHeader,
+  TodayPickCard,
+  TodayReadinessRow,
+  WeekCard,
+} from "@/components/today/TodayHero";
 import { RestTimer } from "@/components/session/RestTimer";
 import { TodayPrimaryCard } from "@/components/session/TodayPrimaryCard";
 import { ReadinessSheet } from "@/components/readiness/ReadinessSheet";
@@ -250,6 +257,12 @@ export default function TodayScreen() {
   ]
     .filter(Boolean)
     .join("  ·  ");
+  const sessionChips = [
+    sessionMinutes > 0 ? t("todayHero.minutes", { count: sessionMinutes }) : null,
+    shownSession && shownSession.exercises.length > 0
+      ? t("todayHero.exercises", { count: shownSession.exercises.length })
+      : null,
+  ].filter((chip): chip is string => Boolean(chip));
 
   // First view after today's check-in: play the streak celebration once (per local day).
   useEffect(() => {
@@ -388,6 +401,7 @@ export default function TodayScreen() {
               <TodayPickCard
                 name={workoutName(shownSession)}
                 meta={sessionMeta}
+                chips={sessionChips}
                 coachLabel={t("todayHero.talkCoach")}
                 onCoach={() => router.push("/coach")}
                 primaryLabel={
@@ -400,14 +414,6 @@ export default function TodayScreen() {
                 primaryIcon={isRecoveryPlan ? "spa-outline" : "play"}
                 primaryDisabled={isRecoveryPlan && sessionStarted}
                 onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
-                readiness={
-                  <ReadinessPill
-                    score={readiness}
-                    kind={readinessView.kind}
-                    variant="onOrange"
-                    onPress={() => setReadinessOpen(true)}
-                  />
-                }
               />
             )
           ) : (
@@ -443,6 +449,17 @@ export default function TodayScreen() {
             </View>
           )}
         </View>
+
+        {!loggedToday && shownSession && !protocolError ? (
+          <View className="mt-1 px-5">
+            <TodayReadinessRow
+              score={readiness}
+              kind={readinessView.kind}
+              headline={readinessView.headline}
+              onPress={() => setReadinessOpen(true)}
+            />
+          </View>
+        ) : null}
 
         {!loggedToday && !showLogger ? (
           <View className="mt-3 px-5 flex-row flex-wrap gap-2">

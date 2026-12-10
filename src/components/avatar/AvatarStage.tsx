@@ -43,6 +43,7 @@ import { TYPE } from "@/lib/fonts";
 import { haptics } from "@/lib/haptics";
 import { BODY_GLASS, heatOutline, heatSwatch } from "@/lib/heat";
 import { type MuscleGroup } from "@/lib/muscles";
+import { hexAlpha } from "@/lib/routines/splitVisual";
 import { UI, ZYNC } from "@/lib/theme";
 import { saveBodyModelChoice, useBodyModelChoice } from "@/services/bodyModelStore";
 import type { MuscleStateMap } from "@/services/database";
@@ -200,9 +201,21 @@ export function AvatarStage({
   };
 
   const warm = summary.cooked + summary.recovering > 0;
+  const theme = useSplitTheme();
 
   return (
-    <View style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        {
+          borderColor: hexAlpha(theme.a, 0.38),
+          shadowColor: theme.a,
+          shadowOpacity: 0.22,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 0 },
+        },
+      ]}
+    >
       <View style={styles.header}>
         <PillToggle
           a11yLabel={t("avatar.bodyType")}
@@ -544,7 +557,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     width: "100%",
     borderRadius: 28,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: "rgba(44,46,58,0.9)",
     backgroundColor: "#12131A",
     paddingTop: 18,
