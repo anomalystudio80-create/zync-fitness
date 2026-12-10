@@ -22,8 +22,8 @@ const shots = [
     viewport: { width: 390, height: 844 },
   },
   {
-    name: "paywall-se",
-    path: "/routines-preview?screen=paywall&kind=arnold&offer=US",
+    name: "paywall-cop-se",
+    path: "/routines-preview?screen=paywall&kind=arnold&offer=CO",
     viewport: { width: 375, height: 667 },
   },
 ];

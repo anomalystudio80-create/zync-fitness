@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PlanPrice } from "@/components/paywall/PlanPrice";
 import { SplitAtmosphere } from "@/components/routines/SplitAtmosphere";
 import { SplitCarousel } from "@/components/routines/SplitCarousel";
 import { SplitMusclePreview } from "@/components/routines/SplitMusclePreview";
@@ -193,23 +194,21 @@ export default function RoutinesPreviewScreen() {
               onLayout={(event) => setDockH(Math.ceil(event.nativeEvent.layout.height))}
             >
               <View style={styles.planCard}>
-                <View>
+                <View style={styles.planMeta}>
                   <Text style={styles.planTitle}>{t("paywall.yearly")}</Text>
                   {previewAnchor.savePct > 0 ? (
-                    <Body style={{ marginTop: 4, color: ZYNC.ghost }}>
+                    <Body style={{ marginTop: 4, color: ZYNC.ghost, fontSize: 12, lineHeight: 16 }}>
                       {t("paywall.save", { pct: previewAnchor.savePct })}
                     </Body>
                   ) : null}
                   {previewAnchor.yearlyPerMonth ? (
-                    <Body style={{ marginTop: 2, color: ZYNC.ghost, fontSize: 12 }}>
+                    <Body style={{ marginTop: 2, color: ZYNC.ghost, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>
                       {t("paywall.perMonthEquiv", { price: previewAnchor.yearlyPerMonth })}
                     </Body>
                   ) : null}
                 </View>
                 {yearlyPreview?.priceString ? (
-                  <Text style={styles.planTitle}>
-                    {t("paywall.customRoutinePriceYear", { price: yearlyPreview.priceString })}
-                  </Text>
+                  <PlanPrice price={yearlyPreview.priceString} per={t("paywall.perYear")} />
                 ) : null}
               </View>
               <GradientButton
@@ -387,9 +386,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 10,
   },
+  planMeta: { flex: 1, minWidth: 0, paddingRight: 4 },
   planTitle: { ...TYPE.satoshiBold, fontSize: 16, color: ZYNC.ink },
   restore: { ...TYPE.satoshi, fontSize: 13, color: ZYNC.ghost },
 });

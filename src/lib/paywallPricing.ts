@@ -91,7 +91,7 @@ export function priceAnchor(packages: readonly PackageLike[], format?: MoneyForm
   if (yearly && yearly.price > 0) {
     const fromStore = yearly.pricePerMonthString?.trim();
     if (fromStore) {
-      yearlyPerMonth = fromStore;
+      yearlyPerMonth = tidyCurrencyGap(fromStore);
     } else if (format && yearly.currencyCode) {
       yearlyPerMonth = format(yearly.price / 12, yearly.currencyCode);
     }
@@ -99,7 +99,7 @@ export function priceAnchor(packages: readonly PackageLike[], format?: MoneyForm
 
   return {
     yearlyPerMonth,
-    monthlyPrice: monthly && monthly.price > 0 ? monthly.priceString : null,
+    monthlyPrice: monthly && monthly.price > 0 ? tidyCurrencyGap(monthly.priceString) : null,
     savePct: yearly && monthly ? savingsPct(yearly.price, monthly.price) : 0,
   };
 }
@@ -110,16 +110,26 @@ export function defaultPackageId(packages: readonly PackageLike[]): string | nul
 }
 
 /**
+ * Collapse "$ 24.992" → "$24.992" (and NBSP variants). Keeps "COP 24.992"
+ * because letter currency codes stay spaced.
+ */
+export function tidyCurrencyGap(formatted: string): string {
+  return formatted.replace(/([^\p{L}\d\s])[\u00a0\s]+(?=[\d])/gu, "$1");
+}
+
+/**
  * Intl currency formatter using the currency's ISO fraction digits
  * (COP → 0 decimals, USD/EUR/AED → 2). Null if the runtime can't format it.
  */
 export const intlMoney: MoneyFormat = (amount, currencyCode) => {
   try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currencyCode,
-      currencyDisplay: "narrowSymbol",
-    }).format(amount);
+    return tidyCurrencyGap(
+      new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: currencyCode,
+        currencyDisplay: "narrowSymbol",
+      }).format(amount),
+    );
   } catch {
     return null;
   }
@@ -129,11 +139,13 @@ export const intlMoney: MoneyFormat = (amount, currencyCode) => {
 export function intlMoneyForLocale(locale: string): MoneyFormat {
   return (amount, currencyCode) => {
     try {
-      return new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: currencyCode,
-        currencyDisplay: "narrowSymbol",
-      }).format(amount);
+      return tidyCurrencyGap(
+        new Intl.NumberFormat(locale, {
+          style: "currency",
+          currency: currencyCode,
+          currencyDisplay: "narrowSymbol",
+        }).format(amount),
+      );
     } catch {
       return null;
     }

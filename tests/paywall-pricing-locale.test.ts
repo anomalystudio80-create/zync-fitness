@@ -7,6 +7,7 @@ import {
   previewOfferPackages,
   priceAnchor,
   savingsPct,
+  tidyCurrencyGap,
 } from "../src/lib/paywallPricing.ts";
 
 const pkg = (
@@ -75,6 +76,14 @@ test("yearly per-month prefers RevenueCat pricePerMonthString", () => {
   assert.equal(anchor.savePct, 49);
 });
 
+test("tidyCurrencyGap collapses symbol gaps but keeps letter codes", () => {
+  assert.equal(tidyCurrencyGap("$ 24.992"), "$24.992");
+  assert.equal(tidyCurrencyGap("$\u00a024.992"), "$24.992");
+  assert.equal(tidyCurrencyGap("€ 14,99"), "€14,99");
+  assert.equal(tidyCurrencyGap("COP 24.992"), "COP 24.992");
+  assert.equal(tidyCurrencyGap("COP 24.992"), "COP 24.992");
+});
+
 test("yearly per-month falls back to Intl with COP zero decimals", () => {
   const format = intlMoneyForLocale("es-CO");
   const anchor = priceAnchor(
@@ -86,7 +95,9 @@ test("yearly per-month falls back to Intl with COP zero decimals", () => {
   );
   assert.ok(anchor.yearlyPerMonth, "formats per-month");
   // 299900/12 ≈ 24991.67 → COP rounds to a whole peso string with no fraction digits.
-  assert.match(anchor.yearlyPerMonth!, /24\.?991|24\.?992|\$\s?24/);
+  // narrowSymbol in es-CO often yields "$24.992" (no space after $).
+  assert.match(anchor.yearlyPerMonth!, /24\.?991|24\.?992/);
+  assert.doesNotMatch(anchor.yearlyPerMonth!, /\$\s/);
   assert.equal(anchor.monthlyPrice, "COP 49.900");
 });
 

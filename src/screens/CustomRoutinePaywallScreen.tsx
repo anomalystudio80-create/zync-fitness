@@ -21,6 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PlanPrice } from "@/components/paywall/PlanPrice";
 import { SplitAtmosphere } from "@/components/routines/SplitAtmosphere";
 import { SplitMusclePreview } from "@/components/routines/SplitMusclePreview";
 import { Text } from "@/components/ui/ScaledText";
@@ -194,6 +195,8 @@ export function CustomRoutinePaywallScreen() {
               const yearly = pkg.packageType === "ANNUAL";
               const selectedPkg = pkg.identifier === selected;
               const priceLabel = pkg.product.priceString?.trim();
+              const per =
+                yearly ? t("paywall.perYear") : pkg.packageType === "MONTHLY" ? t("paywall.perMonth") : "";
               return (
                 <Pressable
                   key={pkg.identifier}
@@ -202,7 +205,7 @@ export function CustomRoutinePaywallScreen() {
                   onPress={() => setSelected(pkg.identifier)}
                   style={[styles.plan, selectedPkg && styles.planOn]}
                 >
-                  <View style={{ flex: 1 }}>
+                  <View style={styles.planMeta}>
                     <Text style={styles.planTitle}>
                       {yearly ? t("paywall.yearly") : t("paywall.monthly")}
                     </Text>
@@ -210,18 +213,12 @@ export function CustomRoutinePaywallScreen() {
                       <Body style={styles.saveLine}>{t("paywall.save", { pct: savePct })}</Body>
                     ) : null}
                     {anchor.yearlyPerMonth && yearly ? (
-                      <Body style={styles.saveLine}>
+                      <Body style={styles.saveLine} numberOfLines={2}>
                         {t("paywall.perMonthEquiv", { price: anchor.yearlyPerMonth })}
                       </Body>
                     ) : null}
                   </View>
-                  {priceLabel ? (
-                    <Text style={styles.price}>
-                      {yearly
-                        ? t("paywall.customRoutinePriceYear", { price: priceLabel })
-                        : t("paywall.customRoutinePriceMonth", { price: priceLabel })}
-                    </Text>
-                  ) : null}
+                  {priceLabel ? <PlanPrice price={priceLabel} per={per} /> : null}
                 </Pressable>
               );
             })
@@ -597,13 +594,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
     flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
+    alignItems: "flex-start",
+    gap: 10,
   },
   planOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
+  planMeta: { flex: 1, minWidth: 0, paddingRight: 4 },
   planTitle: { ...TYPE.satoshiBold, fontSize: 16, color: ZYNC.ink },
-  saveLine: { marginTop: 2, fontSize: 12, color: ZYNC.ghost },
-  price: { ...TYPE.clash, fontSize: 15, color: ZYNC.ink, textAlign: "right", maxWidth: 130 },
+  saveLine: { marginTop: 2, fontSize: 12, lineHeight: 16, color: ZYNC.ghost },
   reassure: {
     marginTop: 8,
     textAlign: "center",
