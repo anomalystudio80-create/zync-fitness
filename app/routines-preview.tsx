@@ -140,15 +140,16 @@ export default function RoutinesPreviewScreen() {
   const carouselNext = splitVisual(backdrop.nextKind);
   const paywallVisual = splitVisual(kind);
 
-  const short = height < 780;
-  const dockEstimate = compact ? 220 : 240;
-  const chrome =
-    Math.max(insets.top, 12) + 28 + (compact ? 8 : 12) + 56 + 28 + (compact ? 64 : 78) + dockEstimate + 12;
-  const maxHero = Math.max(150, height - chrome);
-  const cardW = Math.min(short ? 168 : 240, Math.round(width * (short ? 0.44 : 0.62)));
+  const short = height < 820;
+  const benefitsReserve = compact ? 92 : 108;
+  const dockEstimate = compact ? 230 : 255;
+  const headerBlock = Math.max(insets.top, 12) + 28 + (compact ? 8 : 12) + (compact ? 56 : 72);
+  const chrome = headerBlock + benefitsReserve + dockEstimate + 24;
+  const maxHero = Math.max(140, height - chrome);
+  const cardW = Math.min(short ? 168 : 220, Math.round(width * (short ? 0.44 : 0.56)));
   const cardH = Math.min(
-    compact ? 168 : short ? 250 : 330,
-    Math.round(maxHero * (compact ? 0.7 : 0.78)),
+    compact ? 148 : short ? 210 : 250,
+    Math.round(maxHero * (compact ? 0.68 : 0.72)),
   );
 
   if (!ready) return <View style={[styles.root, { paddingTop: insets.top }]} />;
@@ -188,16 +189,16 @@ export default function RoutinesPreviewScreen() {
               style={[
                 styles.paywallBody,
                 {
-                  paddingBottom: dockH + 8,
-                  paddingTop: compact ? 8 : 12,
+                  paddingBottom: dockH + 20,
+                  paddingTop: compact ? 6 : 10,
                 },
               ]}
             >
-              <Heading style={[styles.payTitle, compact && { fontSize: 26, lineHeight: 30 }]}>
+              <Heading style={[styles.payTitle, compact && { fontSize: 22, lineHeight: 26 }]}>
                 {t("paywall.customRoutineHeroTitle")}
               </Heading>
               <Body
-                style={[styles.paySub, compact && { fontSize: 13, lineHeight: 18 }]}
+                style={[styles.paySub, compact && { fontSize: 12, lineHeight: 15, marginTop: 4 }]}
                 numberOfLines={2}
               >
                 {t("paywall.customRoutineHeroSub")}
@@ -214,7 +215,7 @@ export default function RoutinesPreviewScreen() {
               />
 
               <View
-                style={[styles.benefits, short && { marginTop: 8, gap: 6, marginBottom: 6 }]}
+                style={[styles.benefits, { marginBottom: 14 }, short && { marginTop: 6, gap: 6 }]}
                 testID="paywall-benefits"
               >
                 {(
@@ -344,22 +345,23 @@ function StaticHero({
     );
   }, [bob, reduceMotion]);
 
+  const bobAmp = cardH < 220 ? 3 : 8;
   const centerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: reduceMotion ? 0 : (bob.value - 0.5) * -8 }],
+    transform: [{ translateY: reduceMotion ? 0 : (bob.value - 0.5) * -bobAmp }],
   }));
 
   const sideW = Math.round(cardW * 0.84);
   const sideH = Math.round(cardH * 0.84);
   const peek = Math.round(screenW * 0.08);
-  const breakoutPad = Math.round(cardH * 0.38);
+  const breakoutPad = Math.round(cardH * (cardH < 220 ? 0.18 : 0.28));
 
   return (
     <View
       style={[
         styles.hero,
         {
-          marginTop: compact ? 4 : 12,
-          minHeight: cardH + breakoutPad + (compact ? 8 : 20),
+          marginTop: compact ? 2 : 8,
+          minHeight: cardH + breakoutPad + (compact ? 4 : 12),
           paddingTop: breakoutPad,
         },
       ]}

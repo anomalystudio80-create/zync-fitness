@@ -87,16 +87,17 @@ export function CustomRoutinePaywallScreen() {
   const savePct = anchor.savePct;
   const neighbors = useMemo(() => neighborKinds(focusKind), [focusKind]);
 
-  // Keep benefits clear of the dock: flexible hero height (SE and short phones).
-  const short = height < 780;
-  const dockEstimate = compact ? 220 : 240;
-  const chrome =
-    insets.top + (compact ? 36 : 48) + 56 + 28 + (compact ? 64 : 78) + dockEstimate + 12;
-  const maxHero = Math.max(150, height - chrome);
-  const cardW = Math.min(short ? 168 : 240, Math.round(width * (short ? 0.44 : 0.62)));
+  // Keep full 2-line benefit labels clear of the dock on every height.
+  const short = height < 820;
+  const benefitsReserve = compact ? 92 : 108;
+  const dockEstimate = compact ? 230 : 255;
+  const headerBlock = insets.top + (compact ? 36 : 48) + (compact ? 56 : 72);
+  const chrome = headerBlock + benefitsReserve + dockEstimate + 24;
+  const maxHero = Math.max(140, height - chrome);
+  const cardW = Math.min(short ? 168 : 220, Math.round(width * (short ? 0.44 : 0.56)));
   const cardH = Math.min(
-    compact ? 168 : short ? 250 : 330,
-    Math.round(maxHero * (compact ? 0.7 : 0.78)),
+    compact ? 148 : short ? 210 : 250,
+    Math.round(maxHero * (compact ? 0.68 : 0.72)),
   );
 
   const close = () => router.back();
@@ -145,15 +146,18 @@ export function CustomRoutinePaywallScreen() {
         style={[
           styles.body,
           {
-            paddingTop: insets.top + (compact ? 36 : 48),
-            paddingBottom: dockH + 8,
+            paddingTop: insets.top + (compact ? 28 : 40),
+            paddingBottom: dockH + 20,
           },
         ]}
       >
-        <Heading style={[styles.title, compact && { fontSize: 24, lineHeight: 28 }]}>
+        <Heading style={[styles.title, compact && { fontSize: 22, lineHeight: 26 }]}>
           {t("paywall.customRoutineHeroTitle")}
         </Heading>
-        <Body style={[styles.sub, compact && { fontSize: 12, lineHeight: 16, marginTop: 4 }]} numberOfLines={2}>
+        <Body
+          style={[styles.sub, compact && { fontSize: 12, lineHeight: 15, marginTop: 4, marginBottom: 2 }]}
+          numberOfLines={2}
+        >
           {t("paywall.customRoutineHeroSub")}
         </Body>
 
@@ -168,7 +172,7 @@ export function CustomRoutinePaywallScreen() {
         />
 
         <View
-          style={[styles.benefits, short && { marginTop: 8, gap: 6, marginBottom: 6 }]}
+          style={[styles.benefits, { marginBottom: 14 }, short && { marginTop: 6, gap: 6 }]}
           testID="paywall-benefits"
         >
           {(
@@ -294,23 +298,24 @@ function StaticHero({
     );
   }, [bob, reduceMotion]);
 
+  const bobAmp = cardH < 220 ? 3 : 8;
   const centerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: reduceMotion ? 0 : (bob.value - 0.5) * -8 }],
+    transform: [{ translateY: reduceMotion ? 0 : (bob.value - 0.5) * -bobAmp }],
   }));
 
   const sideW = Math.round(cardW * 0.84);
   const sideH = Math.round(cardH * 0.84);
   const peek = Math.round(screenW * 0.08);
-  // Match SplitCard compact breakout so the mascot can clear the card top.
-  const breakoutPad = Math.round(cardH * 0.38);
+  // Match SplitCard compact breakout (tighter under 220 so SE clears the subtitle).
+  const breakoutPad = Math.round(cardH * (cardH < 220 ? 0.18 : 0.28));
 
   return (
     <View
       style={[
         styles.hero,
         {
-          marginTop: compact ? 4 : 12,
-          minHeight: cardH + breakoutPad + (compact ? 8 : 20),
+          marginTop: compact ? 2 : 8,
+          minHeight: cardH + breakoutPad + (compact ? 4 : 12),
           paddingTop: breakoutPad,
         },
       ]}

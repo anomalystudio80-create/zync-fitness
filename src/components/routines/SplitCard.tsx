@@ -161,11 +161,14 @@ export function SplitCard({
     .map((d) => WEEK_DAY_LETTERS[d])
     .join(", ");
 
-  const mascotW = Math.round(width * 0.95);
+  const mascotW = Math.round(width * (compact && cardH < 220 ? 0.78 : 0.95));
 
   const radius = compact ? 28 : 34;
-  // Paywall compact cards need a real breakout like the carousel / paywall-ppl mock.
-  const breakout = compact ? Math.round(cardH * 0.38) : Math.round(cardH * 0.2);
+  // Paywall: break out of the card top, but stay clear of the subtitle on short cards.
+  const tightPaywall = compact && cardH < 220;
+  const breakout = compact
+    ? Math.round(cardH * (tightPaywall ? 0.18 : 0.28))
+    : Math.round(cardH * 0.2);
   const ghostSize = Math.min(width * 0.4, (width * 1.7) / Math.max(visual.ghostWord.length, 1));
 
   return (
@@ -281,10 +284,10 @@ export function SplitCard({
         style={[
           styles.mascotWrap,
           {
-            top: Math.round(breakout * (compact ? -0.55 : 0.05)),
+            top: Math.round(breakout * (tightPaywall ? 0.08 : compact ? -0.28 : 0.05)),
             width: mascotW,
             left: (width - mascotW) / 2,
-            height: Math.round(cardH * (compact ? 0.95 : 0.62)),
+            height: Math.round(cardH * (tightPaywall ? 0.68 : compact ? 0.82 : 0.62)),
           },
           mascotParallax,
         ]}
