@@ -16,7 +16,8 @@ import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { confirmDestructive } from "@/lib/confirm";
 import { TYPE } from "@/lib/fonts";
 import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
-import { UI, ZYNC } from "@/lib/theme";
+import { MERGED } from "@/lib/mergedChrome";
+import { ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
 export default function RoutinesListScreen() {
@@ -154,5 +155,5 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 12 },
   name: { ...TYPE.clash, fontSize: 20, color: ZYNC.ink, letterSpacing: -0.4 },
   meta: { marginTop: 4, fontSize: 13, color: ZYNC.ghost },
-  rowActions: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: UI.cardBorder },
+  rowActions: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: MERGED.border },
 });

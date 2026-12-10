@@ -43,6 +43,7 @@ import {
   retargetProtocolDraft,
 } from "@/lib/protocolSession";
 import { describeStreak } from "@/lib/streaks";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import type { ProtocolDay, TrainingProtocol } from "@/services/aiCoach";
 import { createWorkout, fetchWorkoutsInRange } from "@/services/database";
@@ -447,8 +448,8 @@ function PlanSessionCard({
                   className="flex-row items-center gap-2.5 border px-3 py-3 active:opacity-80"
                   style={{
                     borderRadius: UI.radius.row,
-                    borderColor: active ? `${theme.a}73` : UI.cardBorder,
-                    backgroundColor: active ? `${theme.a}1F` : UI.sunken,
+                    borderColor: active ? `${theme.a}73` : MERGED.border,
+                    backgroundColor: active ? `${theme.a}1F` : MERGED.panel,
                     opacity: planning ? 0.45 : 1,
                   }}
                 >

@@ -18,6 +18,7 @@ import { CoachAvatar } from "@/components/chat/CoachAvatar";
 import { ProposalCard } from "@/components/chat/ProposalCard";
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
+import { MERGED } from "@/lib/mergedChrome";
 import { REWARD, UI, ZYNC } from "@/lib/theme";
 import type { ChatMessage } from "@/types/chat";
 import { t } from "@/i18n";
@@ -134,8 +135,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderTopLeftRadius: 8,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingHorizontal: 15,
     paddingVertical: 11,
   },

@@ -52,7 +52,7 @@ test("every SPLIT_OPTIONS row has level, sessionMinutes, and weekDays matching d
   }
 });
 
-test("Arnold day 1 balances push and pull lifts with Spanish labels", async () => {
+test("Arnold day 1 balances push and pull lifts with English workout names", async () => {
   await i18n.changeLanguage("es");
   const routine = generateRoutineFromSplit({
     kind: "arnold",
@@ -61,11 +61,12 @@ test("Arnold day 1 balances push and pull lifts with Spanish labels", async () =
     equipment: ["full_gym"],
   });
   const day1 = routine.days[0]!;
+  // Day labels follow UI locale; lift names stay English (Pedro).
   assert.equal(day1.name, "Pecho + espalda");
   assert.equal(splitDayLabel("arnold", "shoulders_arms"), "Hombros + brazos");
   const names = day1.exercises.map((exercise) => exercise.name).join(" ");
-  assert.match(names, /Press|Aperturas|Lagartijas/);
-  assert.match(names, /Remo|Dominadas|Jalón/);
+  assert.match(names, /Bench Press|Cable Fly|Push-Up|Overhead Press/);
+  assert.match(names, /Row|Pull-Up|Pulldown/);
   assert.match(day1.focus, /Pecho/);
   await i18n.changeLanguage("en");
   assert.equal(splitDayLabel("arnold", "chest_back"), "Chest + Back");

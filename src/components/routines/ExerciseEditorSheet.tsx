@@ -8,6 +8,7 @@ import { SheetChrome } from "@/components/ui/SheetChrome";
 import { Body, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import { libraryForEquipment, libraryLiftName, type LibraryLift } from "@/lib/routines";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import type { Equipment } from "@/types/database";
 import { t } from "@/i18n";
@@ -129,17 +130,17 @@ const styles = StyleSheet.create({
   liftRow: {
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: UI.cardBorder,
+    borderBottomColor: MERGED.border,
   },
   liftName: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
   liftMeta: { marginTop: 2, fontSize: 12, color: ZYNC.ghost },
   row: { flexDirection: "row", gap: 10 },
   input: {
     ...TYPE.satoshi,
-    borderRadius: 14,
+    borderRadius: MERGED.radius.chip,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     color: ZYNC.ink,
     paddingHorizontal: 12,
     paddingVertical: 10,

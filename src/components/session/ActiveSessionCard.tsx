@@ -42,9 +42,7 @@ import { fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
 import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
-import { UI } from "@/lib/theme";
-
-const BORDER = "#2C2E3A";
+import { MERGED } from "@/lib/mergedChrome";
 
 /**
  * In-progress session on Today. One-tap checkmarks log ghost sets from the
@@ -325,10 +323,10 @@ function sanitizeLog(log: ExerciseLog): ExerciseLog {
 
 const styles = StyleSheet.create({
   canvas: {
-    backgroundColor: "rgba(22,23,31,0.94)",
-    borderRadius: 28,
+    backgroundColor: MERGED.panel,
+    borderRadius: MERGED.radius.panel,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: MERGED.border,
     padding: 14,
     gap: 12,
   },
@@ -360,10 +358,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   exercise: {
-    backgroundColor: ZYNC.surface,
-    borderColor: BORDER,
+    backgroundColor: MERGED.panelRaised,
+    borderColor: MERGED.border,
     borderWidth: 1,
-    borderRadius: UI.radius.card,
+    borderRadius: MERGED.radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 14,
   },
@@ -418,10 +416,10 @@ const styles = StyleSheet.create({
   feelChip: {
     flex: 1,
     alignItems: "center",
-    borderRadius: 999,
+    borderRadius: MERGED.radius.pill,
     borderWidth: 1,
-    borderColor: BORDER,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.pill,
     paddingVertical: 9,
   },
   feelChipOn: {
@@ -440,10 +438,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   note: {
-    borderRadius: 18,
+    borderRadius: MERGED.radius.chip,
     borderWidth: 1,
-    borderColor: BORDER,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panelRaised,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontFamily: FONTS.satoshiMedium,

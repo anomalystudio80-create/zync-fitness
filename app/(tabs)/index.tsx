@@ -60,6 +60,7 @@ import {
   previewShortSession,
   type AdjustmentPreview,
 } from "@/lib/sessionAdjustments";
+import { MERGED } from "@/lib/mergedChrome";
 import { ZYNC } from "@/lib/theme";
 import { t, useI18n } from "@/i18n";
 import { today } from "@/lib/dates";
@@ -751,12 +752,12 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   customDayChip: {
-    borderRadius: 999,
+    borderRadius: MERGED.radius.pill,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: MERGED.pillBorder,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: ZYNC.surface,
+    backgroundColor: MERGED.pill,
     maxWidth: "100%",
   },
   customDayChipOn: {

@@ -17,6 +17,7 @@ import { TYPE } from "@/lib/fonts";
 import { SPLIT_OPTIONS, splitVisual, type SplitKind } from "@/lib/routines";
 import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
 import { DEFAULT_SESSION_MINUTES } from "@/lib/profilePrefs";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -168,11 +169,11 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
+    borderColor: MERGED.border,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 14,
-    backgroundColor: ZYNC.surface,
+    backgroundColor: MERGED.pill,
   },
   dayChipOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   dayChipText: { ...TYPE.clash, fontSize: 18, color: ZYNC.ghost },

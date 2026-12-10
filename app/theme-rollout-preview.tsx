@@ -14,7 +14,11 @@ import { RestTimer } from "@/components/session/RestTimer";
 import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal, type WorkoutCompleteInfo } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
-import { HoyMergedHero, HoyStatsRow } from "@/components/today/HoyMergedHero";
+import {
+  HoyMergedHero,
+  HoyStatsRow,
+  type HoyExploreVariant,
+} from "@/components/today/HoyMergedHero";
 import { TodayHeader, TodayReadinessRow, WeekCard } from "@/components/today/TodayHero";
 import { GlowCard } from "@/components/ui/GlowCard";
 import { IconRow } from "@/components/ui/IconRow";
@@ -89,7 +93,15 @@ const WEEK: WeekSummary = {
   })),
 };
 
-function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
+function HoyPreview({
+  title,
+  kind,
+  explore,
+}: {
+  title: string;
+  kind: SplitThemeId;
+  explore?: HoyExploreVariant | null;
+}) {
   const theme = useSplitTheme();
   const insets = useSafeAreaInsets();
   const neutral = kind === "brand";
@@ -100,6 +112,7 @@ function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
     () => ({
       ...WEEK,
       target: 3,
+      done: 2,
       days: WEEK.days.map((day, index) => ({
         ...day,
         // Mon / Wed / Fri planned for the default 3-day protocol.
@@ -125,12 +138,19 @@ function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
   const subtitle = neutral
     ? `${t("todayHero.minutes", { count: 45 })} · ${t("todayHero.exercises", { count: 6 })}`
     : `${t("todayHero.minutes", { count: 45 })} · ${t("todayHero.exercises", { count: 6 })} · ${theme.ghost}`;
-  const workoutName = neutral ? "Push · fuerza" : title;
+  // English workout name for free / explore previews (Pedro: keep lift names EN).
+  const workoutName = neutral ? "Push" : title;
 
   return (
     <View
       style={[styles.root, { paddingTop: insets.top + 8 }]}
-      testID={neutral ? "theme-rollout-hoy-free" : "theme-rollout-hoy"}
+      testID={
+        explore
+          ? `theme-rollout-hoy-explore-${explore}`
+          : neutral
+            ? "theme-rollout-hoy-free"
+            : "theme-rollout-hoy"
+      }
     >
       {neutral ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: ZYNC.obsidian }]} />
@@ -156,19 +176,24 @@ function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
           onCoach={() => undefined}
           primaryLabel={t("todayHero.startWorkout")}
           onPrimary={() => undefined}
+          exploreVariant={explore ?? undefined}
         />
-        <HoyStatsRow kcal={week.kcal} activeLabel={activeLabel} />
-        <TodayReadinessRow
-          score={93}
-          kind="clear"
-          headline={t("readinessLib.clear")}
-          onPress={() => undefined}
-        />
-        <View style={styles.quickRow}>
-          <Pill label={t("adjust.shortChip")} icon="timer-sand" tone="ghost" onPress={() => undefined} />
-          <Pill label={t("adjust.missedChip")} icon="calendar-refresh-outline" tone="ghost" onPress={() => undefined} />
-          <Pill label={t("adjust.equipChip")} icon="swap-horizontal" tone="ghost" onPress={() => undefined} />
-        </View>
+        <HoyStatsRow kcal={week.kcal} activeLabel={activeLabel} explore={Boolean(explore)} />
+        {!explore ? (
+          <>
+            <TodayReadinessRow
+              score={93}
+              kind="clear"
+              headline={t("readinessLib.clear")}
+              onPress={() => undefined}
+            />
+            <View style={styles.quickRow}>
+              <Pill label={t("adjust.shortChip")} icon="timer-sand" tone="ghost" onPress={() => undefined} />
+              <Pill label={t("adjust.missedChip")} icon="calendar-refresh-outline" tone="ghost" onPress={() => undefined} />
+              <Pill label={t("adjust.equipChip")} icon="swap-horizontal" tone="ghost" onPress={() => undefined} />
+            </View>
+          </>
+        ) : null}
       </View>
     </View>
   );
@@ -379,16 +404,26 @@ function RutinasPreview({ kind, title }: { kind: SplitThemeId; title: string }) 
   );
 }
 
+function parseExplore(value: string): HoyExploreVariant | null {
+  if (value === "v1" || value === "v2" || value === "v3" || value === "v4") return value;
+  return null;
+}
+
 export default function ThemeRolloutPreviewScreen() {
-  const params = useLocalSearchParams<{ screen?: string; kind?: string }>();
+  const params = useLocalSearchParams<{ screen?: string; kind?: string; explore?: string }>();
   const [ready, setReady] = useState(false);
   const screen = param(params.screen, "preworkout");
   const kindParam = param(params.kind, "phul");
+  const explore = parseExplore(param(params.explore, ""));
   const themeId: SplitThemeId =
-    kindParam === "brand" ? "brand" : isSplitKind(kindParam) ? (kindParam as SplitKind) : "phul";
+    kindParam === "brand" || explore
+      ? "brand"
+      : isSplitKind(kindParam)
+        ? (kindParam as SplitKind)
+        : "phul";
   const title =
     themeId === "brand"
-      ? "Push · fuerza"
+      ? "Push"
       : themeId === "full_body"
         ? "Full Body A"
         : themeId === "upper_lower"
@@ -461,7 +496,7 @@ export default function ThemeRolloutPreviewScreen() {
       return <RestDockPreview />;
     }
     if (screen === "hoy") {
-      return <HoyPreview title={title} kind={themeId} />;
+      return <HoyPreview title={title} kind={themeId} explore={explore} />;
     }
     if (screen === "rutinas") {
       return <RutinasPreview kind={themeId} title={title} />;
@@ -490,7 +525,7 @@ export default function ThemeRolloutPreviewScreen() {
         onCoach={() => undefined}
       />
     );
-  }, [completeInfo, flex, ready, screen, themeId, title]);
+  }, [completeInfo, explore, flex, ready, screen, themeId, title]);
 
   if (!ready) return <View style={styles.root} testID="theme-rollout-preview" />;
 

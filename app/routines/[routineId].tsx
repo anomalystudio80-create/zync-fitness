@@ -23,6 +23,7 @@ import {
   reorderExercises,
   updateExercise,
 } from "@/lib/routines";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -220,10 +221,10 @@ const styles = StyleSheet.create({
   nameInput: {
     ...TYPE.clash,
     marginTop: 8,
-    borderRadius: 14,
+    borderRadius: MERGED.radius.chip,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     color: ZYNC.ink,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -231,12 +232,12 @@ const styles = StyleSheet.create({
   },
   dayTabs: { marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   dayTab: {
-    borderRadius: 999,
+    borderRadius: MERGED.radius.pill,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
+    borderColor: MERGED.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: ZYNC.surface,
+    backgroundColor: MERGED.pill,
   },
   dayTabOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   dayTabText: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ghost },
@@ -249,7 +250,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: UI.cardBorder,
+    borderTopColor: MERGED.border,
   },
   exName: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
   exMeta: { marginTop: 2, fontSize: 12, color: ZYNC.ghost },

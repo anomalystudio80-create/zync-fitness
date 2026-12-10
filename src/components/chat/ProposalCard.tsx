@@ -8,6 +8,7 @@ import { Text } from "@/components/ui/ScaledText";
 
 import { formatExerciseVolume } from "@/lib/exerciseLog";
 import { TYPE } from "@/lib/fonts";
+import { MERGED } from "@/lib/mergedChrome";
 import { muscleLabel } from "@/lib/muscles";
 import { UI, ZYNC } from "@/lib/theme";
 import type { WorkoutDraft } from "@/services/backendTypes";
@@ -127,13 +128,14 @@ const styles = StyleSheet.create({
   card: {
     marginTop: 10,
     overflow: "hidden",
-    borderRadius: UI.radius.card,
+    borderRadius: MERGED.radius.panel,
     borderWidth: 1,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
   },
   header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
   title: { ...TYPE.clash, fontSize: 17, lineHeight: 22, color: ZYNC.ink, letterSpacing: -0.2 },
-  minutes: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost },
+  minutes: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: MERGED.meta },
   list: { gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   row: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   index: {
@@ -143,22 +145,22 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: UI.sunken,
+    backgroundColor: MERGED.pill,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
+    borderColor: MERGED.border,
   },
   indexLabel: { ...TYPE.satoshiBold, fontSize: 11, color: ZYNC.ghost },
   exercise: { ...TYPE.satoshiBold, flex: 1, paddingRight: 8, fontSize: 14, color: ZYNC.ink },
   volume: { ...TYPE.satoshi, fontSize: 12, color: UI.softInk },
-  muscles: { ...TYPE.satoshi, marginTop: 2, fontSize: 11, color: UI.muted },
+  muscles: { ...TYPE.satoshi, marginTop: 2, fontSize: 11, color: MERGED.muted },
   actions: { flexDirection: "row", gap: 10, paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
   footer: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    borderTopWidth: 1,
-    borderTopColor: UI.cardBorder,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: MERGED.border,
     paddingVertical: 12,
   },
   footerLabel: { ...TYPE.satoshiBold, fontSize: 12, letterSpacing: 0.4 },

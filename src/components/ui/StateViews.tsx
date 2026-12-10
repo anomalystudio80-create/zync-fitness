@@ -15,6 +15,7 @@ import Animated, {
 import { GradientButton } from "@/components/ui/GradientButton";
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -179,10 +180,10 @@ function StateShell({
 const styles = StyleSheet.create({
   card: {
     alignItems: "center",
-    borderRadius: UI.radius.card,
+    borderRadius: MERGED.radius.panel,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingHorizontal: 22,
     paddingVertical: 26,
   },

@@ -1,10 +1,10 @@
-import { t } from "@/i18n";
+import en from "@/i18n/en";
 import type { MuscleGroup } from "@/lib/muscles";
 import { liftFitsEquipment, type SwapGear } from "@/lib/liftSwaps";
 import type { Equipment } from "@/types/database";
 
 export type LibraryLift = {
-  /** Stable id → `routines.lifts.<id>` */
+  /** Stable id → English display name in `en.routines.lifts.<id>` */
   id: string;
   target_muscles: MuscleGroup[];
   gear: SwapGear;
@@ -15,7 +15,7 @@ export type LibraryLift = {
 /**
  * Curated library for the Premium routine builder.
  * Every lift maps to the 12 muscle ids so the body map / fatigue stay valid.
- * Display names live in i18n (ES LatAm default).
+ * Display names stay English (Pedro): never follow the UI locale.
  * `target_muscles[0]` is the primary muscle used by pickLiftsForFocus.
  */
 export const EXERCISE_LIBRARY: readonly LibraryLift[] = [
@@ -57,7 +57,8 @@ export const EXERCISE_LIBRARY: readonly LibraryLift[] = [
 
 export function libraryLiftName(lift: LibraryLift | string): string {
   const id = typeof lift === "string" ? lift : lift.id;
-  return t(`routines.lifts.${id}`);
+  const names = en.routines.lifts as Record<string, string>;
+  return names[id] ?? id;
 }
 
 export function libraryForEquipment(equipment: Equipment[] | undefined): LibraryLift[] {

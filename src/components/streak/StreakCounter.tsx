@@ -4,6 +4,7 @@ import { Text } from "@/components/ui/ScaledText";
 
 import { Body } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
+import { MERGED } from "@/lib/mergedChrome";
 import { describeStreak } from "@/lib/streaks";
 import { ZYNC } from "@/lib/theme";
 import type { UserProfile } from "@/types/database";
@@ -78,10 +79,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    borderRadius: 999,
+    borderRadius: MERGED.radius.pill,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingLeft: 10,
     paddingRight: 10,
   },
