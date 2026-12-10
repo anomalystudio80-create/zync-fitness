@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { HeroMascot } from "@/components/routines/HeroMascot";
 import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { ProgressRing } from "@/components/ui/ProgressRing";
@@ -29,12 +30,18 @@ import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
 import { readinessAccent, type ReadinessKind } from "@/lib/readiness";
 import { hexAlpha } from "@/lib/routines/splitVisual";
-import { hoyMascotLayout } from "@/lib/splitTheme";
+import {
+  HERO_MASCOT_BREAKOUT,
+  chromeFill,
+  chromeOn,
+  chromeRing,
+  hoyMascotLayout,
+} from "@/lib/splitTheme";
 import { UI, ZYNC } from "@/lib/theme";
 import { ringProgress, splitMinutes, type WeekSummary } from "@/lib/weekProgress";
 import { t } from "@/i18n";
 
-const PICK_BREAKOUT = 64;
+const PICK_BREAKOUT = HERO_MASCOT_BREAKOUT;
 
 /* Timings from streak-celebration.mp4 (seconds → ms). */
 const T = { ring: 220, dot: 550, flame: 700, pop: 850, banner: 950 } as const;
@@ -212,6 +219,8 @@ export function WeekCard({
     transform: [{ scale: 0.4 + 0.6 * ringPop.value }],
   }));
 
+  const ring = chromeRing(theme);
+  const fill = chromeFill(theme);
   return (
     <View style={[styles.weekCard, style]}>
       <View style={styles.weekTop}>
@@ -223,8 +232,8 @@ export function WeekCard({
             from={celebrate ? ringProgress(summary.doneBeforeToday, summary.target) : undefined}
             delayMs={celebrate ? T.ring : 0}
             durationMs={celebrate ? 1130 : 600}
-            colors={[theme.a, theme.b]}
-            glowColor={theme.a}
+            colors={ring}
+            glowColor={fill}
           >
             <Text style={styles.frac} maxFontSizeMultiplier={1.15}>
               {shownDone}
@@ -235,8 +244,8 @@ export function WeekCard({
             </Text>
           </ProgressRing>
           {doneToday && summary.done > summary.doneBeforeToday ? (
-            <Animated.View style={[styles.ringPlus, { backgroundColor: theme.a }, ringPopStyle]}>
-              <Text style={styles.plusText} maxFontSizeMultiplier={1.1}>
+            <Animated.View style={[styles.ringPlus, { backgroundColor: fill }, ringPopStyle]}>
+              <Text style={[styles.plusText, { color: chromeOn(theme) }]} maxFontSizeMultiplier={1.1}>
                 +1
               </Text>
             </Animated.View>
@@ -274,6 +283,8 @@ export function WeekCard({
 
 function DayDot({ label, done, isToday, animate }: { label: string; done: boolean; isToday: boolean; animate: boolean }) {
   const theme = useSplitTheme();
+  const muted = chromeFill(theme);
+  const on = chromeOn(theme);
   const p = useSharedValue(animate ? 0 : 1);
   useEffect(() => {
     if (!animate) {
@@ -291,23 +302,23 @@ function DayDot({ label, done, isToday, animate }: { label: string; done: boolea
       <View
         style={[
           styles.dot,
-          isToday && !done && { borderWidth: 2, borderColor: theme.a, backgroundColor: `${theme.a}1F` },
-          done && { borderColor: theme.a, backgroundColor: theme.a, shadowColor: theme.a },
+          isToday && !done && { borderWidth: 2, borderColor: muted, backgroundColor: hexAlpha(muted, 0.18) },
+          done && { borderColor: muted, backgroundColor: muted, shadowColor: muted },
           done && isToday && styles.dotTodayDone,
         ]}
       >
         {done ? (
           <>
             {animate ? (
-              <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.a }, fill]} />
+              <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: muted }, fill]} />
             ) : null}
             <Animated.View style={check}>
-              <MaterialCommunityIcons name="check" size={18} color={theme.on} />
+              <MaterialCommunityIcons name="check" size={18} color={on} />
             </Animated.View>
           </>
         ) : null}
       </View>
-      <Text style={[styles.dow, isToday && { color: theme.hi }]} maxFontSizeMultiplier={1.1}>
+      <Text style={[styles.dow, isToday && { color: muted }]} maxFontSizeMultiplier={1.1}>
         {label}
       </Text>
     </View>
@@ -431,39 +442,7 @@ export function TodayPickCard({
           </View>
         </LinearGradient>
       </View>
-      <View
-        pointerEvents="none"
-        style={[
-          styles.pickMascot,
-          {
-            width: mascotFit.width,
-            height: mascotFit.height,
-            right: mascotFit.right,
-            top: mascotFit.top,
-          },
-        ]}
-      >
-        {(() => {
-          const crop = Math.min(0.45, Math.max(0, mascotFit.cropLeft ?? 0));
-          // Asset aspect from mascot-splits/* (560×747). Draw at full frame height, then
-          // translate so `crop` of the left is clipped by overflow:hidden.
-          const drawW = Math.round(mascotFit.height * (560 / 747));
-          return (
-            <Image
-              source={theme.mascot}
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                width: drawW,
-                height: mascotFit.height,
-                transform: crop > 0 ? [{ translateX: Math.round(drawW * crop) }] : undefined,
-              }}
-              resizeMode="contain"
-            />
-          );
-        })()}
-      </View>
+      <HeroMascot theme={theme} fit={mascotFit} />
     </View>
   );
 }
@@ -736,15 +715,6 @@ const styles = StyleSheet.create({
   pickGhost: {
     top: "8%",
     left: "12%",
-  },
-  pickMascot: {
-    position: "absolute",
-    zIndex: 3,
-    overflow: "hidden",
-  },
-  pickMascotImg: {
-    width: "100%",
-    height: "100%",
   },
   doneCard: { borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
   doneMascot: {

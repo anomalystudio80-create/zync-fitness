@@ -1,17 +1,18 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
+import { HeroMascot } from "@/components/routines/HeroMascot";
 import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
 import { isSplitKind, type CustomRoutine } from "@/lib/routines";
-import { hoyMascotLayout, makeTheme } from "@/lib/splitTheme";
+import { HERO_MASCOT_BREAKOUT, hoyMascotLayout, makeTheme } from "@/lib/splitTheme";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
-const BREAKOUT = 56;
+const BREAKOUT = HERO_MASCOT_BREAKOUT;
 
 type Props = {
   routine: CustomRoutine;
@@ -92,37 +93,7 @@ export function ActiveRoutineCard({ routine, onPress, onOpenEditor }: Props) {
           </View>
         </LinearGradient>
       </View>
-      <View
-        pointerEvents="none"
-        style={[
-          styles.mascot,
-          {
-            width: mascotFit.width,
-            height: mascotFit.height,
-            right: mascotFit.right,
-            top: mascotFit.top,
-          },
-        ]}
-      >
-        {(() => {
-          const crop = Math.min(0.45, Math.max(0, mascotFit.cropLeft ?? 0));
-          const drawW = Math.round(mascotFit.height * (560 / 747));
-          return (
-            <Image
-              source={theme.mascot}
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                width: drawW,
-                height: mascotFit.height,
-                transform: crop > 0 ? [{ translateX: Math.round(drawW * crop) }] : undefined,
-              }}
-              resizeMode="contain"
-            />
-          );
-        })()}
-      </View>
+      <HeroMascot theme={theme} fit={mascotFit} />
     </View>
   );
 }
@@ -192,5 +163,4 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   primaryText: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
-  mascot: { position: "absolute", zIndex: 3, overflow: "hidden" },
 });
