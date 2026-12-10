@@ -1,7 +1,8 @@
 /**
  * Unauthenticated preview for v5 split-theme rollout screenshots.
- * ?screen=preworkout|workout|rest|hoy|rutinas|bodymap|complete  &kind=phul|full_body
+ * ?screen=preworkout|workout|rest|hoy|rutinas|progress|profile|bodymap|complete  &kind=phul|full_body
  */
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -14,11 +15,15 @@ import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal, type WorkoutCompleteInfo } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
 import { HoyMergedHero, HoyStatsRow } from "@/components/today/HoyMergedHero";
-import { TodayHeader, TodayReadinessRow } from "@/components/today/TodayHero";
+import { TodayHeader, TodayReadinessRow, WeekCard } from "@/components/today/TodayHero";
+import { GlowCard } from "@/components/ui/GlowCard";
+import { IconRow } from "@/components/ui/IconRow";
 import { Pill } from "@/components/ui/Pill";
-import { PageHeader } from "@/components/ui/SectionHeading";
+import { PageHeader, SectionHeading } from "@/components/ui/SectionHeading";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { Text } from "@/components/ui/ScaledText";
+import { ThemePanel } from "@/components/ui/ThemePanel";
+import { Body, Heading } from "@/components/ui/Typography";
 import { ForceSplitTheme, useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { setLanguage, t } from "@/i18n";
 import type { FlexCardData } from "@/lib/flexCard";
@@ -32,7 +37,7 @@ import {
 } from "@/lib/routines";
 import type { SplitThemeId } from "@/lib/splitTheme";
 import { makeTheme } from "@/lib/splitTheme";
-import { ZYNC } from "@/lib/theme";
+import { UI, ZYNC } from "@/lib/theme";
 import { splitMinutes, type WeekSummary } from "@/lib/weekProgress";
 import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
 
@@ -193,6 +198,87 @@ function RestDockPreview() {
   );
 }
 
+function ProgressPreview() {
+  const theme = useSplitTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + 8 }]} testID="theme-rollout-progress">
+      <ScreenBackground color={theme.a} secondary={theme.b} variant="data" style={StyleSheet.absoluteFill} />
+      <View style={{ paddingHorizontal: 20 }}>
+        <PageHeader kicker={t("tabs.progress")} title={t("progress.history")} />
+        <WeekCard summary={WEEK} celebrate={false} style={{ marginTop: 16 }} />
+        <View style={{ marginTop: 12, flexDirection: "row", gap: 10 }}>
+          {[
+            { label: t("streak.label"), value: "6", hint: "Racha" },
+            { label: t("progress.trained"), value: "2", hint: t("progress.thisWeek") },
+            { label: t("streak.rest"), value: "1", hint: t("progress.checkIns") },
+          ].map((chip) => (
+            <View key={chip.label} style={styles.progressChip}>
+              <Text style={styles.progressChipValue}>{chip.value}</Text>
+              <Text style={styles.progressChipLabel}>{chip.label}</Text>
+              <Text style={styles.progressChipHint}>{chip.hint}</Text>
+            </View>
+          ))}
+        </View>
+        <ThemePanel style={{ marginTop: 12 }}>
+          <Text style={styles.progressKicker}>{t("recap.thisWeek")}</Text>
+          <Heading style={{ marginTop: 8, fontSize: 20 }}>
+            {t("recap.weekCounts", { sessions: 2, training: 2, rest: 0 })}
+          </Heading>
+          <Body style={{ marginTop: 10, fontSize: 13, color: ZYNC.ghost }}>
+            Listo para el siguiente bloque.
+          </Body>
+        </ThemePanel>
+        <GlowCard style={{ marginTop: 12 }} contentStyle={{ paddingVertical: 8, paddingHorizontal: 12 }}>
+          <IconRow icon="dumbbell" title="Press banca" subtitle="4×8 · 60 kg" />
+        </GlowCard>
+      </View>
+    </View>
+  );
+}
+
+function ProfilePreview() {
+  const theme = useSplitTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + 8 }]} testID="theme-rollout-profile">
+      <ScreenBackground color={theme.a} secondary={theme.b} variant="data" style={StyleSheet.absoluteFill} />
+      <View style={{ paddingHorizontal: 20 }}>
+        <PageHeader kicker={t("profile.label")} title={t("profileUi.title")} />
+        <View style={styles.profileHero}>
+          <View style={styles.profileIdentity}>
+            <View style={[styles.profileAvatar, { backgroundColor: theme.a }]}>
+              <Text style={styles.profileAvatarLetter}>P</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Heading style={{ fontSize: 22 }}>Pedro</Heading>
+              <Body style={{ marginTop: 2, fontSize: 13, color: ZYNC.ghost }}>pedro@zync.app</Body>
+            </View>
+          </View>
+        </View>
+        <SectionHeading label={t("routines.listTitle")} style={{ marginTop: 22 }} />
+        <GlowCard style={{ marginTop: 10 }} contentStyle={{ paddingVertical: 4, paddingHorizontal: 8 }}>
+          <IconRow
+            icon="view-grid-outline"
+            title={t("routines.pickSplit")}
+            subtitle={t("routines.pickSplitHint")}
+          />
+        </GlowCard>
+        <GlowCard style={{ marginTop: 10 }} contentStyle={{ paddingVertical: 4, paddingHorizontal: 8 }}>
+          <IconRow icon="account-cog-outline" title={t("profile.equipment")} subtitle="Full gym" />
+        </GlowCard>
+        <View style={styles.coachBanner}>
+          <MaterialCommunityIcons name="lightning-bolt" size={18} color={theme.hi} />
+          <Text style={{ flex: 1, ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ink }}>
+            {t("paywall.coachRemaining", { count: 3 })}
+          </Text>
+          <Pill label={t("paywall.upgrade")} tone="solid" />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 function previewRoutineName(kind: SplitThemeId): string {
   // Mock-v2 titles: "PHUL de Pedro", "PPL de Pedro", "Arnold de Pedro"…
   if (kind === "ppl_3" || kind === "ppl_6") return "PPL de Pedro";
@@ -349,6 +435,12 @@ export default function ThemeRolloutPreviewScreen() {
     if (screen === "rutinas") {
       return <RutinasPreview kind={themeId} title={title} />;
     }
+    if (screen === "progress") {
+      return <ProgressPreview />;
+    }
+    if (screen === "profile") {
+      return <ProfilePreview />;
+    }
     if (screen === "bodymap") {
       return <BodyMapPreview />;
     }
@@ -398,5 +490,53 @@ const styles = StyleSheet.create({
     letterSpacing: 1.1,
     textTransform: "uppercase",
     color: ZYNC.ghost,
+  },
+  progressChip: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(28,30,38,0.92)",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  progressChipValue: { ...TYPE.clash, fontSize: 24, letterSpacing: -0.5, color: ZYNC.ink },
+  progressChipLabel: { ...TYPE.satoshiBold, marginTop: 4, fontSize: 12, color: UI.softInk },
+  progressChipHint: { ...TYPE.satoshi, marginTop: 2, fontSize: 11, color: ZYNC.ghost },
+  progressKicker: {
+    ...TYPE.satoshiBold,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: ZYNC.ghost,
+  },
+  profileHero: {
+    marginTop: 16,
+    borderRadius: UI.radius.hero,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(28,30,38,0.92)",
+    padding: 18,
+  },
+  profileIdentity: { flexDirection: "row", alignItems: "center", gap: 14 },
+  profileAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  profileAvatarLetter: { ...TYPE.clash, fontSize: 22, color: ZYNC.ink },
+  coachBanner: {
+    marginTop: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(28,30,38,0.92)",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
 });

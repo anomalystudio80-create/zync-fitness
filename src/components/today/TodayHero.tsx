@@ -26,8 +26,10 @@ import { HeroMascot } from "@/components/routines/HeroMascot";
 import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { ProgressRing } from "@/components/ui/ProgressRing";
+import { ThemePanel } from "@/components/ui/ThemePanel";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
+import { MERGED } from "@/lib/mergedChrome";
 import { readinessAccent, type ReadinessKind } from "@/lib/readiness";
 import { hexAlpha } from "@/lib/routines/splitVisual";
 import {
@@ -221,12 +223,16 @@ export function WeekCard({
   const ring = chromeRing(theme);
   const fill = chromeFill(theme);
   return (
-    <View style={[styles.weekCard, style]}>
+    <ThemePanel
+      testID="week-card"
+      style={[{ marginTop: 18 }, style]}
+      contentStyle={styles.weekInner}
+    >
       <View style={styles.weekTop}>
         <View>
           <ProgressRing
-            size={118}
-            stroke={12}
+            size={104}
+            stroke={11}
             progress={ringProgress(summary.done, summary.target)}
             from={celebrate ? ringProgress(summary.doneBeforeToday, summary.target) : undefined}
             delayMs={celebrate ? T.ring : 0}
@@ -276,7 +282,7 @@ export function WeekCard({
           />
         ))}
       </View>
-    </View>
+    </ThemePanel>
   );
 }
 
@@ -302,9 +308,11 @@ function DayDot({ label, done, isToday, animate }: { label: string; done: boolea
       <View
         style={[
           styles.dot,
-          isToday && !done && { borderWidth: 2, borderColor: muted, backgroundColor: hexAlpha(muted, 0.18) },
+          isToday && !done && styles.dotTodayRing,
+          isToday && !done && { borderColor: "#FFFFFF" },
           done && { borderColor: muted, backgroundColor: muted, shadowColor: muted },
           done && isToday && styles.dotTodayDone,
+          !done && !isToday && { borderColor: hexAlpha(muted, 0.55), borderStyle: "dashed" as const },
         ]}
       >
         {done ? (
@@ -313,7 +321,7 @@ function DayDot({ label, done, isToday, animate }: { label: string; done: boolea
               <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: muted }, fill]} />
             ) : null}
             <Animated.View style={check}>
-              <MaterialCommunityIcons name="check" size={18} color={on} />
+              <MaterialCommunityIcons name="check" size={12} color={on} />
             </Animated.View>
           </>
         ) : null}
@@ -531,13 +539,16 @@ export function TodayDoneCard({
         <Text style={[styles.pickMeta, { color: ZYNC.ghost }]}>{meta}</Text>
         {note ? <Text style={[styles.doneNote, { color: theme.hi }]}>{note}</Text> : null}
         <View style={{ height: 22 }} />
-        <Pressable accessibilityRole="button" onPress={onCoach} style={[styles.pickCoach, styles.doneCoach]}>
+        <Pressable accessibilityRole="button" onPress={onCoach} style={styles.pickCoach}>
           <MaterialCommunityIcons name="message-text-outline" size={17} color={ZYNC.ink} />
           <Text style={[styles.pickCoachText, { color: ZYNC.ink }]}>{t("todayHero.coachAboutWorkout")}</Text>
         </Pressable>
-        <View style={styles.doneRow} accessibilityRole="text">
-          <View style={styles.checkLg}>
-            <MaterialCommunityIcons name="check" size={18} color={ZYNC.ink} />
+        <View
+          style={[styles.doneRow, { borderColor: hexAlpha(theme.a, 0.35), backgroundColor: hexAlpha(theme.a, 0.14) }]}
+          accessibilityRole="text"
+        >
+          <View style={[styles.checkLg, { backgroundColor: theme.a, shadowColor: theme.a }]}>
+            <MaterialCommunityIcons name="check" size={18} color={chromeOn(theme)} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.doneTxt}>{t("todayHero.logged")}</Text>
@@ -622,19 +633,10 @@ const styles = StyleSheet.create({
   },
   bannerStrong: { ...TYPE.clash, fontSize: 15, letterSpacing: -0.3, color: ZYNC.ink },
   bannerSub: { ...TYPE.satoshi, fontSize: 12, color: ZYNC.ghost },
-  weekCard: {
-    marginTop: 18,
-    borderRadius: UI.radius.card,
-    borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
-    paddingTop: 18,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  weekTop: { flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 4 },
-  frac: { ...TYPE.clash, fontSize: 28, letterSpacing: -0.8, color: ZYNC.ink },
-  fracOf: { ...TYPE.clash, fontSize: 16, color: ZYNC.ghost },
+  weekInner: { paddingTop: 16, paddingHorizontal: 14, paddingBottom: 14 },
+  weekTop: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 2 },
+  frac: { ...TYPE.clash, fontSize: 26, letterSpacing: -0.8, color: ZYNC.ink },
+  fracOf: { ...TYPE.clash, fontSize: 15, color: ZYNC.ghost },
   ringCap: { ...TYPE.satoshiBold, marginTop: 4, fontSize: 9, letterSpacing: 0.7, textTransform: "uppercase", color: ZYNC.ghost },
   ringPlus: {
     position: "absolute",
@@ -645,21 +647,27 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     backgroundColor: ZYNC.orange,
   },
-  stats: { flex: 1, gap: 14, paddingLeft: 4 },
-  statVal: { ...TYPE.clash, fontSize: 26, letterSpacing: -0.8, color: ZYNC.ink },
-  statLbl: { ...TYPE.satoshi, marginTop: 4, fontSize: 12, color: ZYNC.ghost },
-  days: { marginTop: 16, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 2 },
-  day: { width: 40, alignItems: "center", gap: 5 },
+  stats: { flex: 1, gap: 12, paddingLeft: 2 },
+  statVal: { ...TYPE.clash, fontSize: 22, letterSpacing: -0.6, color: ZYNC.ink },
+  statLbl: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost },
+  days: { marginTop: 14, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 2 },
+  day: { width: 22, alignItems: "center", gap: 4 },
   dot: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: MERGED.dot,
+    height: MERGED.dot,
+    borderRadius: MERGED.dot / 2,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
     borderWidth: 1.5,
-    borderColor: ZYNC.line,
-    backgroundColor: UI.sunken,
+    borderColor: "transparent",
+    backgroundColor: "transparent",
+  },
+  dotTodayRing: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
   },
   dotToday: { borderWidth: 2, borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   dotDone: {
@@ -670,9 +678,9 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 4 },
   },
-  dotTodayDone: { shadowOpacity: 0.55, shadowRadius: 10 },
+  dotTodayDone: { shadowOpacity: 0.45, shadowRadius: 8 },
   dotFill: { backgroundColor: ZYNC.orange },
-  dow: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 0.4, color: UI.muted },
+  dow: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 0.2, color: MERGED.muted },
   dowOn: { color: ZYNC.orange },
   pickWrap: {
     marginTop: 8,
@@ -771,20 +779,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  doneCoach: { borderColor: UI.orangeLine, backgroundColor: "transparent" },
   pickCoachText: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
   pickCta: {
     height: 54,
     borderRadius: 27,
-    backgroundColor: ZYNC.obsidian,
+    backgroundColor: ZYNC.orange,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    shadowColor: ZYNC.obsidian,
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 8 },
   },
   pickCtaText: { ...TYPE.satoshiBold, fontSize: 16, color: ZYNC.ink },
   readinessRow: {
@@ -792,10 +795,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    borderRadius: UI.radius.card,
+    borderRadius: MERGED.radius.panel,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: "rgba(28,30,38,0.88)",
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
@@ -816,15 +819,13 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
   },
   readinessHeadline: { ...TYPE.satoshi, marginTop: 3, fontSize: 13, lineHeight: 17, color: "rgba(255,255,255,0.82)" },
-  doneNote: { ...TYPE.satoshi, marginTop: 10, fontSize: 13, lineHeight: 18, color: ZYNC.orange },
+  doneNote: { ...TYPE.satoshi, marginTop: 10, fontSize: 13, lineHeight: 18, color: MERGED.meta },
   doneRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.28)",
-    backgroundColor: "rgba(255,92,0,0.12)",
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
@@ -832,11 +833,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: ZYNC.orange,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: ZYNC.orange,
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.45,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 0 },
   },

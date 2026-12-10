@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n";
 import { TYPE } from "@/lib/fonts";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
 import { FREE_COACH_MESSAGES, useSubscription } from "@/lib/subscription";
-import { UI, ZYNC } from "@/lib/theme";
+import { ZYNC } from "@/lib/theme";
 import type { ChatController } from "@/types/chat";
 
 export default function CoachScreen() {
@@ -54,11 +54,11 @@ export default function CoachScreen() {
               marginBottom: 2,
               paddingLeft: 8,
               paddingRight: 6,
-              paddingVertical: 6,
-              borderRadius: 999,
+              paddingVertical: 8,
+              borderRadius: 18,
               borderWidth: 1,
-              borderColor: UI.orangeLine,
-              backgroundColor: UI.orangeTint,
+              borderColor: "rgba(255,255,255,0.1)",
+              backgroundColor: "rgba(28,30,38,0.92)",
             }}
           >
             <IconTile icon="lightning-bolt" size={28} />
