@@ -33,6 +33,10 @@ type Props = {
 
 function assetUri(source: RasterAsset): string | null {
   try {
+    if (source && typeof source === "object" && "uri" in (source as object)) {
+      const uri = (source as { uri?: string }).uri;
+      if (uri) return uri;
+    }
     const resolved = Image.resolveAssetSource(source as number);
     if (resolved?.uri) return resolved.uri;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -44,21 +48,11 @@ function assetUri(source: RasterAsset): string | null {
   }
 }
 
-const maskStyle = (uri: string): Record<string, string> => ({
-  WebkitMaskImage: `url(${uri})`,
-  maskImage: `url(${uri})`,
-  WebkitMaskMode: "luminance",
-  maskMode: "luminance",
-  WebkitMaskSize: "100% 100%",
-  maskSize: "100% 100%",
-  WebkitMaskRepeat: "no-repeat",
-  maskRepeat: "no-repeat",
-});
-
 /**
  * Kit compositor: ceramic base + exclusive greyscale masks.
- * Each zone is isolated + clipped to its own mask so adjacent glows never
- * screen-stack into a combined wash (Pedro thigh-overlap bug).
+ * Uses the proven minimal ImageStackBody path (per-tint CSS luminance mask +
+ * screen blend). Exclusive masks already prevent thigh wash — do not wrap
+ * zones in isolation (that killed all glow on RN-web).
  */
 export function KitImageStack({ base, zones, width, height, active }: Props) {
   const reduceMotion = useReducedMotion();
@@ -80,90 +74,134 @@ export function KitImageStack({ base, zones, width, height, active }: Props) {
   const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
 
   const entries = useMemo(
-    () => zones.map((zone) => ({ zone, uri: assetUri(zone.source) })).filter((e) => Boolean(e.uri)),
+    () =>
+      zones
+        .map((zone) => ({ zone, uri: assetUri(zone.source) }))
+        .filter((e): e is { zone: KitZonePaint; uri: string } => Boolean(e.uri) && e.zone.opacity > 0),
     [zones],
   );
+
+  const glowGroups = useMemo(() => {
+    const groups = new Map<string, { zone: KitZonePaint; uri: string }[]>();
+    for (const entry of entries) {
+      if (entry.zone.glowSigmaPt <= 0 || entry.zone.glowAlpha <= 0) continue;
+      const key = `${entry.zone.glowSigmaPt}:${entry.zone.glowAlpha}`;
+      const list = groups.get(key) ?? [];
+      list.push(entry);
+      groups.set(key, list);
+    }
+    return [...groups.entries()];
+  }, [entries]);
 
   return (
     <View style={{ width, height, backgroundColor: "#12131A" }} testID="kit-body-stack">
       <Image source={base} style={styles.fill} resizeMode="stretch" />
 
-      {entries.map(({ zone, uri }) => {
-        if (!uri || zone.opacity <= 0) return null;
-
-        if (Platform.OS === "web") {
-          const glow =
-            zone.glowSigmaPt > 0
-              ? createElement("div", {
-                  key: `glow-${zone.id}`,
-                  style: {
-                    position: "absolute",
-                    inset: 0,
-                    backgroundColor: zone.color,
-                    opacity: zone.glowAlpha,
-                    filter: `blur(${zone.glowSigmaPt}px)`,
-                    pointerEvents: "none",
-                  },
-                })
-              : null;
-
-          const fill = createElement("div", {
-            key: `fill-${zone.id}`,
-            style: {
-              position: "absolute",
-              inset: 0,
-              backgroundColor: zone.color,
-              opacity: zone.opacity,
-              pointerEvents: "none",
-            },
-          });
-
-          // Parent mask clips blur; isolation keeps screen blend from stacking
-          // with neighbour zones into a muddy wash.
-          const layer = createElement(
-            "div",
-            {
-              key: zone.id,
-              "data-kit-zone": zone.id,
-              style: {
-                position: "absolute",
-                inset: 0,
-                pointerEvents: "none",
-                isolation: "isolate",
-                mixBlendMode: "screen",
-                ...maskStyle(uri),
-              },
-            },
-            glow,
-            fill,
-          );
-
-          if (zone.selected) {
+      {Platform.OS === "web"
+        ? glowGroups.map(([key, group]) => {
+            const sample = group[0]!.zone;
             return (
-              <Animated.View key={zone.id} style={[styles.fill, pulseStyle]} pointerEvents="none">
-                {layer}
-              </Animated.View>
+              <View
+                key={`glow-${key}`}
+                pointerEvents="none"
+                style={[
+                  styles.fill,
+                  {
+                    filter: `blur(${sample.glowSigmaPt}px)`,
+                    opacity: sample.glowAlpha,
+                    // Soft halo only — exclusive masks keep neighbours from stacking fills.
+                    mixBlendMode: "plus-lighter",
+                  } as object,
+                ]}
+              >
+                {group.map(({ zone, uri }) => (
+                  <KitMaskTint
+                    key={`glow-${zone.id}`}
+                    uri={uri}
+                    color={zone.color}
+                    opacity={Math.min(1, zone.opacity * 0.9)}
+                  />
+                ))}
+              </View>
             );
-          }
-          return layer;
-        }
+          })
+        : null}
 
-        const fill = (
-          <Image
-            key={`fill-${zone.id}`}
+      {entries.map(({ zone, uri }) => {
+        const pulsing = (zone.selected || zone.status === "good") && !reduceMotion && active;
+        const tint = (
+          <KitMaskTint
+            uri={uri}
+            color={zone.color}
+            opacity={Math.min(1, zone.opacity * 0.92)}
+            blend="screen"
             source={zone.source}
-            style={[styles.fill, { tintColor: zone.color, opacity: zone.opacity * 0.85 }]}
-            resizeMode="stretch"
           />
         );
-
+        if (pulsing) {
+          return (
+            <Animated.View key={zone.id} style={[styles.fill, pulseStyle]} pointerEvents="none">
+              {tint}
+            </Animated.View>
+          );
+        }
         return (
-          <View key={zone.id} pointerEvents="none" style={styles.fill}>
-            {zone.selected ? <Animated.View style={[styles.fill, pulseStyle]}>{fill}</Animated.View> : fill}
+          <View key={zone.id} style={styles.fill} pointerEvents="none">
+            {tint}
           </View>
         );
       })}
     </View>
+  );
+}
+
+function KitMaskTint({
+  uri,
+  color,
+  opacity,
+  blend,
+  source,
+}: {
+  uri: string;
+  color: string;
+  opacity: number;
+  blend?: string;
+  source?: RasterAsset;
+}) {
+  if (Platform.OS === "web") {
+    return createElement("div", {
+      "aria-hidden": true,
+      "data-kit-mask": true,
+      style: {
+        position: "absolute",
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+        width: "100%",
+        height: "100%",
+        backgroundColor: color,
+        opacity,
+        maskImage: `url("${uri}")`,
+        WebkitMaskImage: `url("${uri}")`,
+        maskSize: "100% 100%",
+        WebkitMaskSize: "100% 100%",
+        maskRepeat: "no-repeat",
+        WebkitMaskRepeat: "no-repeat",
+        maskMode: "luminance",
+        WebkitMaskMode: "luminance",
+        mixBlendMode: blend ?? "normal",
+        pointerEvents: "none",
+      },
+    });
+  }
+
+  return (
+    <Image
+      source={source ?? { uri }}
+      style={[styles.fill, { tintColor: color, opacity }]}
+      resizeMode="stretch"
+    />
   );
 }
 

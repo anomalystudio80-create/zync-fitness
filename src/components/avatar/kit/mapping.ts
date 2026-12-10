@@ -98,13 +98,14 @@ export function kitGlowStyle(status: KitStatus): {
 } {
   switch (status) {
     case "good":
-      return { opacity: 0.72, glowSigmaPt: 3.2, glowAlpha: 0.55 };
+      // Vivid ember — readable on ceramic graphite without neighbour wash.
+      return { opacity: 0.82, glowSigmaPt: 2.4, glowAlpha: 0.48 };
     case "moderate":
-      return { opacity: 0.48, glowSigmaPt: 2.6, glowAlpha: 0.36 };
+      return { opacity: 0.58, glowSigmaPt: 2.0, glowAlpha: 0.34 };
     case "light":
-      return { opacity: 0.28, glowSigmaPt: 2.0, glowAlpha: 0.22 };
+      return { opacity: 0.32, glowSigmaPt: 1.6, glowAlpha: 0.2 };
     case "blue":
-      return { opacity: 0.32, glowSigmaPt: 2.2, glowAlpha: 0.26 };
+      return { opacity: 0.38, glowSigmaPt: 1.8, glowAlpha: 0.24 };
     case "none":
     default:
       return { opacity: 0, glowSigmaPt: 0, glowAlpha: 0 };

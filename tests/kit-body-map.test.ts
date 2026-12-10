@@ -138,8 +138,9 @@ test("AnatomyAvatar defaults to kit body map with rollback flag", () => {
   assert.match(web, /USE_KIT_BODY_MAP/);
   assert.match(web, /KitImageStack/);
   assert.match(web, /MinimalAnatomyAvatar/);
-  assert.match(stack, /isolation:\s*"isolate"/);
   assert.match(stack, /maskImage/);
+  assert.match(stack, /mixBlendMode:\s*"screen"|blend="screen"/);
+  assert.doesNotMatch(stack, /isolation:\s*"isolate"/);
 });
 
 test("kit-legs preview scenario lights quads adductors glutes hamstrings", () => {

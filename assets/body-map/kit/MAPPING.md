@@ -34,8 +34,9 @@ The ChatGPT ceramic kit exposes **16 visual groups**. Zync stores fatigue on **1
 ## Hit / paint exclusivity
 
 Masks are mutually exclusive within a view (priority claim; zero shared lit pixels).  
-`KitImageStack` isolates each zone and clips glow blur to that mask so adjacent
-actives never screen-stack into a thigh wash.
+`KitImageStack` paints each zone with a CSS luminance mask + screen blend (same
+path as minimal `ImageStackBody`). Exclusive masks prevent thigh wash — do not
+wrap zones in `isolation` (that made every glow invisible on RN-web).
 
 Hit priority (top wins):  
 `adductors → calves → forearms → obliques → biceps → triceps → shoulders → glutes → abs → lats → lower_back → upper_back → traps → hamstrings → quads → chest`.

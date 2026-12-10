@@ -73,7 +73,8 @@ export function useKitBodyMap({
       const isSelected = selectedSet.has(appMuscle);
       let opacity = glow.opacity;
       if (hasSelection) {
-        opacity = isSelected ? Math.min(1, opacity + 0.18) : opacity * 0.3;
+        // Selected muscle pops; others stay readable but quieter.
+        opacity = isSelected ? Math.min(1, opacity + 0.22) : opacity * 0.42;
       }
       out.push({
         id: `${facing}-${group}`,
