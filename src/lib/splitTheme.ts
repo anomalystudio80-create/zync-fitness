@@ -1,0 +1,163 @@
+import type { ImageSourcePropType } from "react-native";
+
+import { SPLIT_VISUAL, hexAlpha, type SplitVisual } from "@/lib/routines/splitVisual";
+import type { SplitKind } from "@/lib/routines/types";
+import { ZYNC } from "@/lib/theme";
+
+import fullBodyMascot from "../../assets/mascot-splits/full_body.webp";
+
+/** Theme id: a real split, or brand fallback when no active split. */
+export type SplitThemeId = SplitKind | "brand";
+
+export type SplitTheme = {
+  id: SplitThemeId;
+  a: string;
+  b: string;
+  deep: string;
+  /** Accent lightened for text/outlines on obsidian. */
+  hi: string;
+  /** Text/icon on solid a→b fills. */
+  on: string;
+  mid: string;
+  /** 6-step single-hue ramp for charts (bright → dark/neutral). */
+  ramp: string[];
+  mascot: ImageSourcePropType;
+  ghost: string;
+  heroGradient: [string, string, string];
+  bgMesh: [string, string, string];
+};
+
+/** Brand orange stays for high-level CTAs only (Hoy start, paywall, onboarding). */
+export const V5 = {
+  cta: ["#FF7A1A", ZYNC.orange, ZYNC.ember] as const,
+  ctaOnHero: ZYNC.obsidian,
+  /**
+   * In-session CTAs (Serie hecha, Listo siguiente serie): neutral glass/graphite
+   * so they never clash with warm split themes. Optional accent border via `hi`.
+   */
+  ctaNeutral: {
+    fill: "rgba(255,255,255,0.10)",
+    fillStrong: "rgba(255,255,255,0.14)",
+    border: "rgba(255,255,255,0.22)",
+    label: "#FFFFFF",
+  },
+  glass: {
+    fill: "rgba(255,255,255,0.10)",
+    border: "rgba(255,255,255,0.18)",
+  },
+  panel: "rgba(28,30,38,0.86)",
+  dock: ["transparent", "rgba(18,19,26,0.92)"] as const,
+  muted: "#5C6478",
+} as const;
+
+/** Single source of truth: cleaned v5 split-card tokens (+ brand fallback). */
+export const SPLIT_THEMES: Record<SplitThemeId, SplitTheme> = {
+  brand: makeThemeFromVisual("brand", {
+    a: ZYNC.orange,
+    b: "#FF9E2C",
+    deep: "#3A1400",
+    ghostWord: "ZYNC",
+    mascot: fullBodyMascot,
+  }),
+  full_body: makeThemeFromVisual("full_body", SPLIT_VISUAL.full_body),
+  upper_lower: makeThemeFromVisual("upper_lower", SPLIT_VISUAL.upper_lower),
+  ppl_3: makeThemeFromVisual("ppl_3", SPLIT_VISUAL.ppl_3),
+  ppl_6: makeThemeFromVisual("ppl_6", SPLIT_VISUAL.ppl_6),
+  arnold: makeThemeFromVisual("arnold", SPLIT_VISUAL.arnold),
+  bro: makeThemeFromVisual("bro", SPLIT_VISUAL.bro),
+  phul: makeThemeFromVisual("phul", SPLIT_VISUAL.phul),
+};
+
+export function makeTheme(id: SplitThemeId | null | undefined): SplitTheme {
+  if (!id || id === "brand") return SPLIT_THEMES.brand;
+  return SPLIT_THEMES[id] ?? SPLIT_THEMES.brand;
+}
+
+/** Resolve theme for an active routine splitKind (`custom` → brand). */
+export function themeForSplitKind(kind: SplitKind | "custom" | null | undefined): SplitTheme {
+  if (!kind || kind === "custom") return SPLIT_THEMES.brand;
+  return makeTheme(kind);
+}
+
+function makeThemeFromVisual(id: SplitThemeId, visual: SplitVisual): SplitTheme {
+  const mid = mixHex(visual.a, visual.b, 0.5);
+  let hi = mixHex(visual.a, "#FFFFFF", 0.22);
+  if (contrastRatio(hi, ZYNC.obsidian) < 4.5) {
+    hi = mixHex(visual.a, "#FFFFFF", 0.32);
+  }
+  if (contrastRatio(hi, ZYNC.obsidian) < 4.5) {
+    hi = mixHex(visual.a, "#FFFFFF", 0.45);
+  }
+  const candidates = ["#FFFFFF", "#0B1F1D", "#000000"] as const;
+  let on: string = candidates[0];
+  let best = 0;
+  for (const c of candidates) {
+    const ratio = contrastRatio(c, mid);
+    if (ratio > best) {
+      best = ratio;
+      on = c;
+    }
+  }
+  const ramp = [
+    mixHex(visual.b, "#FFFFFF", 0.18),
+    visual.b,
+    mid,
+    visual.a,
+    mixHex(visual.a, visual.deep, 0.35),
+    mixHex(visual.a, "#8F9BB3", 0.5),
+  ];
+  return {
+    id,
+    a: visual.a,
+    b: visual.b,
+    deep: visual.deep,
+    hi,
+    on,
+    mid,
+    ramp,
+    mascot: visual.mascot,
+    ghost: visual.ghostWord,
+    heroGradient: [visual.a, visual.b, visual.deep],
+    bgMesh: [visual.a, visual.b, visual.a],
+  };
+}
+
+export function mixHex(a: string, b: string, t: number): string {
+  const A = parseRgb(a);
+  const B = parseRgb(b);
+  const u = Math.min(1, Math.max(0, t));
+  const r = Math.round(A.r + (B.r - A.r) * u);
+  const g = Math.round(A.g + (B.g - A.g) * u);
+  const bl = Math.round(A.b + (B.b - A.b) * u);
+  return `#${toHex(r)}${toHex(g)}${toHex(bl)}`;
+}
+
+export function relativeLuminance(hex: string): number {
+  const { r, g, b } = parseRgb(hex);
+  const lin = [r, g, b].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!;
+}
+
+export function contrastRatio(fg: string, bg: string): number {
+  const L1 = relativeLuminance(fg);
+  const L2 = relativeLuminance(bg);
+  const light = Math.max(L1, L2);
+  const dark = Math.min(L1, L2);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+export { hexAlpha };
+
+function parseRgb(hex: string): { r: number; g: number; b: number } {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const n = Number.parseInt(full, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function toHex(n: number): string {
+  return Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0");
+}

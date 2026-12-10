@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { RoutinesProvider } from "@/hooks/RoutinesProvider";
+import { SplitThemeProvider } from "@/hooks/SplitThemeProvider";
 import { UserProfileProvider } from "@/hooks/UserProfileProvider";
 import { SubscriptionProvider } from "@/lib/subscription";
 import { useZyncFonts } from "@/lib/fonts";
@@ -16,8 +17,10 @@ export default function RootLayout() {
       <SubscriptionProvider>
         <UserProfileProvider>
           <RoutinesProvider>
-            <StatusBar style="light" />
-            <RootNavigator />
+            <SplitThemeProvider>
+              <StatusBar style="light" />
+              <RootNavigator />
+            </SplitThemeProvider>
           </RoutinesProvider>
         </UserProfileProvider>
       </SubscriptionProvider>

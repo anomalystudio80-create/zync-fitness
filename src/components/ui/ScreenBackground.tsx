@@ -22,8 +22,12 @@ import Svg, {
 
 import { ZYNC } from "@/lib/theme";
 
-import grainTile from "../../../assets/textures/grain.png";
-import circuitTile from "../../../assets/textures/brand-circuit.png";
+import floorGlow from "../../../assets/bg/floor-glow.png";
+import raysPng from "../../../assets/bg/rays-780x1000.png";
+import circuitTile from "../../../assets/bg/pattern-circuit-1170.png";
+import grainTile from "../../../assets/bg/grain-256.png";
+
+export type ScreenBackgroundVariant = "stage" | "focus" | "celebrate" | "data" | "heat";
 
 type Props = {
   /** Focused split accent (mesh + floor glow). */
@@ -34,18 +38,19 @@ type Props = {
   nextColor?: string;
   nextSecondary?: string;
   /**
-   * 0 = `color`, 1 = `nextColor`. Pass a Reanimated shared value while swiping;
-   * omit for a static screen.
+   * 0 = `color`, 1 = `nextColor`. Pass a Reanimated shared value while swiping
+   * or during a SplitThemeProvider crossfade.
    */
   blend?: SharedValue<number>;
+  /** Intensity / layer preset. Default `stage`. */
+  variant?: ScreenBackgroundVariant;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 };
 
 /**
- * Soft diffuse backdrop: SVG ellipses run through feGaussianBlur so edges
- * never read as shapes, plus top spotlight, light-ray cones, floor glow,
- * grain, and brand circuit tile.
+ * Soft diffuse backdrop: SVG feGaussianBlur mesh (no hard edges), static ray /
+ * floor / grain / circuit textures. No full-screen live blur.
  */
 export function ScreenBackground({
   color,
@@ -53,6 +58,7 @@ export function ScreenBackground({
   nextColor,
   nextSecondary,
   blend,
+  variant = "stage",
   style,
   children,
 }: Props) {
@@ -60,6 +66,9 @@ export function ScreenBackground({
   const nextA = nextColor ?? color;
   const nextB = nextSecondary ?? nextA;
   const { width, height } = useWindowDimensions();
+  const intensity = variant === "celebrate" ? 1.15 : variant === "data" ? 0.85 : variant === "heat" ? 0.8 : variant === "focus" ? 0.9 : 1;
+  const showRays = variant !== "data" && variant !== "heat";
+  const showFloor = variant === "stage" || variant === "celebrate" || variant === "heat";
 
   const meshA = useAnimatedStyle(() => {
     if (!blend) return { opacity: 1 };
@@ -77,23 +86,57 @@ export function ScreenBackground({
         <View style={[StyleSheet.absoluteFill, { backgroundColor: ZYNC.obsidian }]} />
 
         <Animated.View style={[StyleSheet.absoluteFill, meshA]}>
-          <MeshBlobs a={color} b={mid} width={width} height={height} />
+          <View style={{ flex: 1, opacity: intensity }}>
+            <MeshBlobs a={color} b={mid} width={width} height={height} />
+            {showFloor ? (
+              <Image
+                source={floorGlow}
+                tintColor={mid}
+                style={[styles.floor, { width: width * 1.2, left: -width * 0.1 }]}
+                resizeMode="contain"
+              />
+            ) : null}
+          </View>
         </Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, meshB]}>
-          <MeshBlobs a={nextA} b={nextB} width={width} height={height} />
+          <View style={{ flex: 1, opacity: intensity }}>
+            <MeshBlobs a={nextA} b={nextB} width={width} height={height} />
+            {showFloor ? (
+              <Image
+                source={floorGlow}
+                tintColor={nextB}
+                style={[styles.floor, { width: width * 1.2, left: -width * 0.1 }]}
+                resizeMode="contain"
+              />
+            ) : null}
+          </View>
         </Animated.View>
 
-        <LinearGradient
-          colors={["rgba(255,255,255,0.5)", "rgba(255,255,255,0.16)", "transparent"]}
-          locations={[0, 0.14, 0.7]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={styles.spotlight}
-        />
-        <LightRays width={width} height={height} />
+        {showRays ? (
+          <>
+            <LinearGradient
+              colors={["rgba(255,255,255,0.42)", "rgba(255,255,255,0.12)", "transparent"]}
+              locations={[0, 0.14, 0.7]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.spotlight}
+            />
+            <Image
+              source={raysPng}
+              style={[styles.raysImg, { width, height: height * 0.62, opacity: 0.28 * intensity }]}
+              resizeMode="cover"
+            />
+            <LightRays width={width} height={height} />
+          </>
+        ) : null}
 
         <Image source={grainTile} style={styles.grain} resizeMode="repeat" />
-        <Image source={circuitTile} style={styles.circuit} resizeMode="repeat" />
+        <Image source={circuitTile} style={[styles.circuit, { opacity: 0.055 }]} resizeMode="repeat" />
+        <LinearGradient
+          colors={["transparent", "rgba(10,10,14,0.45)"]}
+          locations={[0.55, 1]}
+          style={StyleSheet.absoluteFill}
+        />
       </View>
       {children}
     </View>
@@ -193,9 +236,20 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
   },
+  raysImg: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  floor: {
+    position: "absolute",
+    bottom: -20,
+    height: 220,
+    opacity: 0.55,
+  },
   grain: {
     ...StyleSheet.absoluteFill,
-    opacity: 0.45,
+    opacity: 0.08,
   },
   circuit: {
     ...StyleSheet.absoluteFill,
