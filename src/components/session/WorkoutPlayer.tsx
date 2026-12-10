@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Text, TextInput } from "@/components/ui/ScaledText";
+import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
 import { shouldEnterRestAfterSet } from "@/lib/workoutPrefs";
@@ -73,6 +74,8 @@ type Props = {
   logging: boolean;
   onMinimize: () => void;
   onFinish: (logs: ExerciseLog[], feedback: string | null) => void | Promise<void>;
+  /** Preview/screenshot helper — pin starting phase. */
+  previewPhase?: Phase;
 };
 
 /**
@@ -81,7 +84,7 @@ type Props = {
  * Storage is unchanged: per-set SetDrafts fold into one exercise row on finish,
  * exactly like the previous inline logger.
  */
-export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, onFinish }: Props) {
+export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, onFinish, previewPhase }: Props) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const theme = useSplitTheme();
@@ -94,8 +97,10 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
   const [unit, setUnit] = useState<WeightUnit>("kg");
   const [index, setIndex] = useState(0);
   const [reps, setReps] = useState(0);
-  const [phase, setPhase] = useState<Phase>("work");
-  const [clock, setClock] = useState<Countdown | null>(null);
+  const [phase, setPhase] = useState<Phase>(previewPhase ?? "work");
+  const [clock, setClock] = useState<Countdown | null>(() =>
+    previewPhase === "rest" ? startCountdown(REST_SECONDS, Date.now()) : null,
+  );
   const [paused, setPaused] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
@@ -384,7 +389,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
           return (
             <View key={exercise.id} style={styles.segment}>
               {fill > 0 ? (
-                <LinearGradient colors={[ZYNC.orange, UI.amber]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.segmentFill, { width: `${Math.round(fill * 100)}%` }]} />
+                <LinearGradient colors={[theme.a, theme.b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.segmentFill, { width: `${Math.round(fill * 100)}%` }]} />
               ) : null}
             </View>
           );
@@ -404,7 +409,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
         />
       ) : current ? (
         <>
-          <Text style={styles.kicker}>
+          <Text style={[styles.kicker, { color: theme.hi }]}>
             {phase === "rest" ? t("player.restKicker") : t("player.exerciseOf", { current: index + 1, total: exercises.length })}
           </Text>
           <Text style={[styles.name, expanded && styles.nameCompact]} numberOfLines={2}>
@@ -430,18 +435,27 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
               onPress={() => setReps((n) => bumpRep(n))}
               onLongPress={() => setReps((n) => Math.max(0, n - 1))}
             >
-              <ProgressRing size={expanded ? 56 : 184} stroke={expanded ? 7 : 16} progress={ringValue} durationMs={reduceMotion ? 0 : 260}>
+              <ProgressRing
+                size={expanded ? 56 : 184}
+                stroke={expanded ? 7 : 16}
+                progress={ringValue}
+                durationMs={reduceMotion ? 0 : 260}
+                colors={[theme.a, theme.b]}
+                glow
+                glowColor={theme.a}
+              >
                 {expanded ? null : phase === "rest" ? (
-                  <RingCenter label={t("player.rest")} big={formatClock(left)} sub={nextSetLabel(rows, openSet)} small />
+                  <RingCenter accent={theme.hi} label={t("player.rest")} big={formatClock(left)} sub={nextSetLabel(rows, openSet)} small />
                 ) : isTimed ? (
                   <RingCenter
+                    accent={theme.hi}
                     label={t("player.time")}
                     big={formatClock(clock ? left : (current.time_minutes ?? 0) * 60)}
                     sub={t("player.ofMinutes", { count: current.time_minutes ?? 0 })}
                     small
                   />
                 ) : (
-                  <RingCenter label={t("player.reps")} big={String(reps)} sub={goal ? t("player.ofGoal", { goal }) : " "} />
+                  <RingCenter accent={theme.hi} label={t("player.reps")} big={String(reps)} sub={goal ? t("player.ofGoal", { goal }) : " "} />
                 )}
               </ProgressRing>
             </Pressable>
@@ -543,14 +557,29 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
                   goTo(i);
                   toggleExpanded(false);
                 }}
-                style={[styles.ex, done && !active && styles.exDone, active && styles.exNow]}
+                style={[
+                  styles.ex,
+                  done && !active && styles.exDone,
+                  active && {
+                    opacity: 1,
+                    backgroundColor: `${theme.a}1F`,
+                    borderWidth: 1,
+                    borderColor: `${theme.a}47`,
+                  },
+                ]}
               >
                 <View style={styles.exHead}>
-                  <View style={[styles.exIco, done && styles.exIcoDone, active && styles.exIcoNow]}>
+                  <View
+                    style={[
+                      styles.exIco,
+                      done && { backgroundColor: theme.a, borderColor: theme.a },
+                      active && { backgroundColor: `${theme.a}2E`, borderColor: theme.a },
+                    ]}
+                  >
                     {done ? (
-                      <MaterialCommunityIcons name="check" size={14} color={ZYNC.ink} />
+                      <MaterialCommunityIcons name="check" size={14} color={theme.on} />
                     ) : active ? (
-                      <View style={styles.exNowDot} />
+                      <View style={[styles.exNowDot, { backgroundColor: theme.a }]} />
                     ) : (
                       <View style={styles.exIdleDot} />
                     )}
@@ -591,14 +620,19 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
           })}
           {phase !== "finish" ? (
             <Pressable accessibilityRole="button" onPress={() => goTo(null)} style={styles.finishEarly}>
-              <MaterialCommunityIcons name="flag-checkered" size={16} color={ZYNC.orange} />
-              <Text style={styles.finishEarlyText}>{t("player.finishNow")}</Text>
+              <MaterialCommunityIcons name="flag-checkered" size={16} color={theme.hi} />
+              <Text style={[styles.finishEarlyText, { color: theme.hi }]}>{t("player.finishNow")}</Text>
             </Pressable>
           ) : null}
         </ScrollView>
       ) : nextExercise && phase !== "finish" ? (
-        <View style={styles.nextCard}>
-          <Text style={styles.nextTag}>{t("player.next")}</Text>
+        <View
+          style={[
+            styles.nextCard,
+            { backgroundColor: `${theme.a}1A`, borderColor: `${theme.a}73` },
+          ]}
+        >
+          <Text style={[styles.nextTag, { color: theme.hi }]}>{t("player.next")}</Text>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={styles.nextName}>
               {nextExercise.exercise_name}
@@ -607,8 +641,13 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
           </View>
         </View>
       ) : (
-        <View style={styles.nextCard}>
-          <Text style={styles.nextTag}>{t("player.next")}</Text>
+        <View
+          style={[
+            styles.nextCard,
+            { backgroundColor: `${theme.a}1A`, borderColor: `${theme.a}73` },
+          ]}
+        >
+          <Text style={[styles.nextTag, { color: theme.hi }]}>{t("player.next")}</Text>
           <Text style={styles.nextName}>{t("player.lastOne")}</Text>
         </View>
       )}
@@ -624,11 +663,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
       onRequestClose={onMinimize}
     >
       <View style={[styles.root, { paddingTop: insets.top + 6 }]}>
-        <LinearGradient
-          colors={["rgba(255,92,0,0.10)", "rgba(255,92,0,0)"]}
-          style={[StyleSheet.absoluteFill, { height: 420 }]}
-          pointerEvents="none"
-        />
+        <ScreenBackground color={theme.a} secondary={theme.b} variant="focus" style={StyleSheet.absoluteFill} />
         {phase === "finish" && !expanded ? (
           <ScrollView
             style={{ flex: 1 }}
@@ -647,10 +682,22 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
   );
 }
 
-function RingCenter({ label, big, sub, small }: { label: string; big: string; sub: string; small?: boolean }) {
+function RingCenter({
+  label,
+  big,
+  sub,
+  small,
+  accent = ZYNC.orange,
+}: {
+  label: string;
+  big: string;
+  sub: string;
+  small?: boolean;
+  accent?: string;
+}) {
   return (
     <View style={{ alignItems: "center" }}>
-      <Text style={styles.ringLabel} maxFontSizeMultiplier={1.1}>
+      <Text style={[styles.ringLabel, { color: accent }]} maxFontSizeMultiplier={1.1}>
         {label}
       </Text>
       <Text
@@ -688,6 +735,7 @@ function FinishPanel({
   onFinish: () => void;
   compact: boolean;
 }) {
+  const theme = useSplitTheme();
   if (compact) {
     return (
       <GradientButton label={t("player.finish")} leadingIcon="flag-checkered" size="md" loading={logging} onPress={onFinish} style={{ marginTop: 8 }} />
@@ -695,7 +743,7 @@ function FinishPanel({
   }
   return (
     <View style={{ paddingTop: 8 }}>
-      <Text style={styles.kicker}>{t("player.allDoneKicker")}</Text>
+      <Text style={[styles.kicker, { color: theme.hi }]}>{t("player.allDoneKicker")}</Text>
       <Text style={styles.name}>{t("player.allDone")}</Text>
       <Text style={[styles.quiet, { textAlign: "left", marginTop: 0 }]}>{t("session.feel")}</Text>
       <View style={styles.feelRow}>
@@ -707,9 +755,14 @@ function FinishPanel({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onFeel(chip)}
-              style={[styles.feelChip, selected && styles.feelChipOn]}
+              style={[
+                styles.feelChip,
+                selected && { borderColor: theme.a, backgroundColor: `${theme.a}1F` },
+              ]}
             >
-              <Text style={[styles.feelText, selected && styles.feelTextOn]}>{t(FEEL_LABEL_KEY[chip])}</Text>
+              <Text style={[styles.feelText, selected && { ...TYPE.satoshiBold, color: theme.hi }]}>
+                {t(FEEL_LABEL_KEY[chip])}
+              </Text>
             </Pressable>
           );
         })}
@@ -719,7 +772,7 @@ function FinishPanel({
         onChangeText={onNote}
         placeholder={t("session.optionalNote")}
         placeholderTextColor={ZYNC.ghost}
-        selectionColor={ZYNC.orange}
+        selectionColor={theme.a}
         accessibilityLabel={t("session.feltA11y")}
         returnKeyType="done"
         blurOnSubmit
@@ -727,7 +780,7 @@ function FinishPanel({
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <GradientButton label={t("player.finish")} leadingIcon="flag-checkered" loading={logging} onPress={onFinish} style={{ marginTop: 18 }} />
-      {logging ? <ActivityIndicator color={ZYNC.orange} style={{ marginTop: 10 }} /> : null}
+      {logging ? <ActivityIndicator color={theme.hi} style={{ marginTop: 10 }} /> : null}
     </View>
   );
 }

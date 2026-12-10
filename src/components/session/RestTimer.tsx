@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/ScaledText";
 import Animated, {
   Easing,
@@ -9,9 +9,12 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
+
+import stopwatchMascot from "../../../assets/mascot-poses/stopwatch.webp";
 
 const REST_DEFAULT = 90;
 const PULSE_MS = 900;
@@ -26,6 +29,7 @@ type RestTimerProps = {
  * and the interval is cleared — it never stays alive across tabs.
  */
 export function RestTimer({ onDismiss }: RestTimerProps) {
+  const theme = useSplitTheme();
   const [left, setLeft] = useState(REST_DEFAULT);
   const [closing, setClosing] = useState(false);
   const dismissed = useRef(false);
@@ -88,8 +92,17 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
   };
 
   return (
-    <View pointerEvents="box-none" style={styles.dock}>
-      <View style={styles.bar}>
+    <View pointerEvents="box-none" style={styles.dock} testID="rest-timer">
+      <Image source={stopwatchMascot} style={styles.mascot} resizeMode="contain" />
+      <View
+        style={[
+          styles.bar,
+          {
+            borderColor: `${theme.a}4D`,
+            shadowColor: theme.a,
+          },
+        ]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("rest.minus30")}
@@ -99,9 +112,19 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
           <Text style={styles.nudgeLabel}>−30s</Text>
         </Pressable>
 
-        <Animated.View style={[styles.ring, ringStyle]}>
+        <Animated.View
+          style={[
+            styles.ring,
+            ringStyle,
+            {
+              borderColor: theme.a,
+              backgroundColor: `${theme.a}14`,
+              shadowColor: theme.a,
+            },
+          ]}
+        >
           <Text style={styles.clock}>{formatClock(left)}</Text>
-          <Text style={styles.caption}>{left === 0 ? t("rest.go") : t("rest.rest")}</Text>
+          <Text style={[styles.caption, { color: theme.hi }]}>{left === 0 ? t("rest.go") : t("rest.rest")}</Text>
         </Animated.View>
 
         <Pressable
@@ -143,6 +166,12 @@ const styles = StyleSheet.create({
     zIndex: 40,
     elevation: 20,
   },
+  mascot: {
+    width: 72,
+    height: 72,
+    marginBottom: -10,
+    zIndex: 1,
+  },
   bar: {
     flexDirection: "row",
     alignItems: "center",
@@ -151,9 +180,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.30)",
     backgroundColor: "rgba(22,23,31,0.96)",
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.25,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
@@ -165,9 +192,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 44,
     borderWidth: 3,
-    borderColor: ZYNC.orange,
-    backgroundColor: "rgba(255,92,0,0.08)",
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.45,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 0 },
@@ -185,7 +209,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     letterSpacing: 1.4,
     textTransform: "uppercase",
-    color: ZYNC.ghost,
   },
   nudge: {
     minWidth: 56,

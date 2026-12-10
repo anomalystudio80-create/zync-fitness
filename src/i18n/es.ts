@@ -870,7 +870,7 @@ const es: DeepString<Translation> = {
     dow: {
       "0": "L",
       "1": "M",
-      "2": "M",
+      "2": "X",
       "3": "J",
       "4": "V",
       "5": "S",

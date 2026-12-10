@@ -76,7 +76,7 @@ export function WorkoutCompleteModal({
         </View>
       }
     >
-      <Text style={styles.woLine}>{name}</Text>
+      <Text style={[styles.woLine, { color: theme.hi }]}>{name}</Text>
       <View style={styles.highlightWrap}>
         <View
           style={[
@@ -160,7 +160,7 @@ function Fact({ label, accent = ZYNC.orange }: { label: string; accent?: string 
 }
 
 const styles = StyleSheet.create({
-  woLine: { ...TYPE.satoshi, marginTop: 8, textAlign: "center", fontSize: 15, color: ZYNC.ghost },
+  woLine: { ...TYPE.satoshiBold, marginTop: 8, textAlign: "center", fontSize: 16, letterSpacing: 0.2 },
   highlightWrap: { alignItems: "center" },
   highlight: {
     marginTop: 14,
