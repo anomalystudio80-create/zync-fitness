@@ -125,9 +125,9 @@ export function WorkoutPlayer({
     setTimedLogs(toTimedMap(workout));
     setTimedDone({});
     setIndex(0);
-    setReps(0);
-    setPhase("work");
-    setClock(null);
+    setReps(previewReps ?? 0);
+    setPhase(previewPhase ?? "work");
+    setClock(previewPhase === "rest" ? startCountdown(REST_SECONDS, Date.now()) : null);
     setPaused(false);
     setFeel(null);
     setNote("");
