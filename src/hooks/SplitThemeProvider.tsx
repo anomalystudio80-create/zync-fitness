@@ -95,6 +95,28 @@ export function useSplitTheme(overrideId?: SplitThemeId | null): SplitTheme {
   return ctx.theme;
 }
 
+/** Preview / screenshot helper: pin the theme regardless of active routine. */
+export function ForceSplitTheme({
+  id,
+  children,
+}: {
+  id: SplitThemeId;
+  children: ReactNode;
+}) {
+  const theme = useMemo(() => makeTheme(id), [id]);
+  const blend = useSharedValue(0);
+  const value = useMemo<SplitThemeContextValue>(
+    () => ({
+      theme,
+      previous: theme,
+      blend,
+      themeFor: (next) => makeTheme(next ?? "brand"),
+    }),
+    [blend, theme],
+  );
+  return <SplitThemeContext.Provider value={value}>{children}</SplitThemeContext.Provider>;
+}
+
 export function useSplitThemeTransition(): SplitThemeContextValue {
   const ctx = useContext(SplitThemeContext);
   if (!ctx) {

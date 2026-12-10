@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GradientButton } from "@/components/ui/GradientButton";
 import { Text } from "@/components/ui/ScaledText";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
 import { TYPE } from "@/lib/fonts";
 import { pepTalkIndex, previewRows, type PreviewRow } from "@/lib/preWorkout";
@@ -36,6 +37,7 @@ type PreWorkoutSheetProps = {
 export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClose, onReady, onCoach }: PreWorkoutSheetProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const theme = useSplitTheme();
   const { restTimerEnabled, setRestTimerEnabled } = useWorkoutPrefs();
   const rows = useMemo(() => previewRows(workout?.exercises ?? []), [workout]);
   const pep = t(`preWorkout.pep.${pepTalkIndex(`${seed}:${workout?.id ?? ""}`)}`);
@@ -57,7 +59,7 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
     >
       <View style={[styles.root, { paddingTop: insets.top + 6, paddingBottom: insets.bottom + 12 }]}>
         <LinearGradient
-          colors={["rgba(255,92,0,0.14)", "rgba(255,92,0,0)"]}
+          colors={[`${theme.a}24`, `${theme.a}00`]}
           style={[StyleSheet.absoluteFill, { height: 380 }]}
           pointerEvents="none"
         />
@@ -74,7 +76,7 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <Text style={styles.kicker}>{t("preWorkout.kicker")}</Text>
+          <Text style={[styles.kicker, { color: theme.hi }]}>{t("preWorkout.kicker")}</Text>
           <Text style={styles.pep} accessibilityRole="header">
             {pep}
           </Text>
@@ -91,7 +93,7 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
               ) : (
                 rows.map((row, index) => (
                   <View key={row.id} style={[styles.row, index > 0 && styles.rowLine]}>
-                    <Text style={styles.rowIndex}>{index + 1}</Text>
+                    <Text style={[styles.rowIndex, { color: theme.hi }]}>{index + 1}</Text>
                     <Text style={styles.rowName} numberOfLines={2}>
                       {row.name}
                     </Text>
@@ -111,8 +113,8 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
               accessibilityLabel={t("preWorkout.restTimer")}
               value={restTimerEnabled}
               onValueChange={(next) => void setRestTimerEnabled(next)}
-              trackColor={{ false: ZYNC.line, true: "rgba(255,92,0,0.55)" }}
-              thumbColor={restTimerEnabled ? ZYNC.orange : ZYNC.ghost}
+              trackColor={{ false: ZYNC.line, true: `${theme.a}8C` }}
+              thumbColor={restTimerEnabled ? theme.a : ZYNC.ghost}
             />
           </View>
         </ScrollView>

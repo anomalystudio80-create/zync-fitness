@@ -71,6 +71,7 @@ function RootNavigator() {
         />
       </Stack.Protected>
       <Stack.Screen name="routines-preview" />
+      <Stack.Screen name="theme-rollout-preview" />
       <Stack.Screen name="privacy" />
       <Stack.Screen name="terms" />
     </Stack>
