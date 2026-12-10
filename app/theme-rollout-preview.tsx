@@ -1,20 +1,26 @@
 /**
  * Unauthenticated preview for v5 split-theme rollout screenshots.
- * ?screen=preworkout|workout|complete  &kind=phul|full_body
+ * ?screen=preworkout|workout|rest|hoy|bodymap|complete  &kind=phul|full_body
  */
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AvatarStage } from "@/components/avatar/AvatarStage";
+import { RestTimer } from "@/components/session/RestTimer";
 import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal, type WorkoutCompleteInfo } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
-import { ForceSplitTheme } from "@/hooks/SplitThemeProvider";
-import { setLanguage } from "@/i18n";
+import { TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
+import { ScreenBackground } from "@/components/ui/ScreenBackground";
+import { ForceSplitTheme, useSplitTheme } from "@/hooks/SplitThemeProvider";
+import { setLanguage, t } from "@/i18n";
 import type { FlexCardData } from "@/lib/flexCard";
 import { isSplitKind, type SplitKind } from "@/lib/routines";
 import type { SplitThemeId } from "@/lib/splitTheme";
 import { ZYNC } from "@/lib/theme";
+import type { WeekSummary } from "@/lib/weekProgress";
 import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
 
 function param(value: string | string[] | undefined, fallback: string): string {
@@ -50,25 +56,102 @@ const PREVIEW_WORKOUT: WorkoutWithExercises = {
   ],
 };
 
-const FLEX: FlexCardData = {
-  title: "Power Upper",
-  volumeKg: 4200,
-  durationMin: 48,
-  streak: 6,
-  readinessBefore: 72,
-  readinessAfter: 58,
-  frontMuscles: ["chest", "shoulders"],
-  backMuscles: ["lats"],
-  insight: "Subiste carga en press banca.",
-  isRecovery: false,
-  recapLines: ["Serie estrella: press banca 4×8", "Descanso promedio 90s"],
+const WEEK: WeekSummary = {
+  done: 2,
+  target: 4,
+  doneBeforeToday: 2,
+  completedToday: false,
+  kcal: 840,
+  activeMinutes: 95,
+  days: Array.from({ length: 7 }, (_, index) => ({
+    date: `2026-12-0${index + 1}`,
+    done: index < 2,
+    isToday: index === 1,
+    future: index > 1,
+  })),
 };
 
-const COMPLETE_INFO: WorkoutCompleteInfo = {
-  name: "Power Upper",
-  kcal: 312,
-  exerciseCount: 3,
-};
+function HoyPreview({ title }: { title: string }) {
+  const theme = useSplitTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + 8 }]} testID="theme-rollout-hoy">
+      <ScreenBackground color={theme.a} secondary={theme.b} variant="stage" style={StyleSheet.absoluteFill} />
+      <View style={{ paddingHorizontal: 20 }}>
+        <TodayHeader
+          greeting="Buenos días"
+          title="Listo para entrenar"
+          streak={6}
+          checkedIn={false}
+          celebrate={false}
+          celebrated={false}
+          onStreakPress={() => undefined}
+        />
+        <WeekCard summary={WEEK} celebrate={false} />
+        <TodayPickCard
+          name={title}
+          meta="≈ 45 min · 312 kcal"
+          coachLabel={t("todayHero.talkCoach")}
+          onCoach={() => undefined}
+          primaryLabel={t("todayHero.startWorkout")}
+          onPrimary={() => undefined}
+        />
+      </View>
+    </View>
+  );
+}
+
+function BodyMapPreview() {
+  const theme = useSplitTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + 12, paddingHorizontal: 20 }]} testID="theme-rollout-bodymap">
+      <ScreenBackground color={theme.a} secondary={theme.b} variant="heat" style={StyleSheet.absoluteFill} />
+      <AvatarStage
+        states={{
+          chest: {
+            id: "c",
+            user_id: "preview",
+            muscle_group: "chest",
+            fatigue_level: 62,
+            growth_level: 1,
+            last_updated: "2026-12-10T12:00:00Z",
+          },
+          shoulders: {
+            id: "s",
+            user_id: "preview",
+            muscle_group: "shoulders",
+            fatigue_level: 28,
+            growth_level: 1,
+            last_updated: "2026-12-10T12:00:00Z",
+          },
+          quads: {
+            id: "q",
+            user_id: "preview",
+            muscle_group: "quads",
+            fatigue_level: 12,
+            growth_level: 1,
+            last_updated: "2026-12-10T12:00:00Z",
+          },
+        }}
+        caption="Hoy: pecho y hombros"
+        targetMuscles={["chest", "shoulders"]}
+        height={420}
+        forceModel="male"
+      />
+    </View>
+  );
+}
+
+function RestDockPreview() {
+  const theme = useSplitTheme();
+  return (
+    <View style={styles.root} testID="theme-rollout-rest">
+      <ScreenBackground color={theme.a} secondary={theme.b} variant="focus" style={StyleSheet.absoluteFill} />
+      <RestTimer onDismiss={() => undefined} />
+    </View>
+  );
+}
 
 export default function ThemeRolloutPreviewScreen() {
   const params = useLocalSearchParams<{ screen?: string; kind?: string }>();
@@ -81,6 +164,28 @@ export default function ThemeRolloutPreviewScreen() {
   useEffect(() => {
     void setLanguage("es").then(() => setReady(true));
   }, []);
+
+  const flex: FlexCardData = useMemo(
+    () => ({
+      title,
+      volumeKg: 4200,
+      durationMin: 48,
+      streak: 6,
+      readinessBefore: 72,
+      readinessAfter: 58,
+      frontMuscles: ["chest", "shoulders"],
+      backMuscles: ["lats"],
+      insight: "Subiste carga en press banca.",
+      isRecovery: false,
+      recapLines: ["Serie estrella: press banca 4×8", "Descanso promedio 90s"],
+    }),
+    [title],
+  );
+
+  const completeInfo: WorkoutCompleteInfo = useMemo(
+    () => ({ name: title, kcal: 312, exerciseCount: 3 }),
+    [title],
+  );
 
   const body = useMemo(() => {
     if (!ready) return null;
@@ -96,8 +201,30 @@ export default function ThemeRolloutPreviewScreen() {
         />
       );
     }
+    if (screen === "rest") {
+      return (
+        <WorkoutPlayer
+          workout={PREVIEW_WORKOUT}
+          title={title}
+          visible
+          logging={false}
+          previewPhase="rest"
+          onMinimize={() => undefined}
+          onFinish={() => undefined}
+        />
+      );
+    }
+    if (screen === "rest-dock") {
+      return <RestDockPreview />;
+    }
+    if (screen === "hoy") {
+      return <HoyPreview title={title} />;
+    }
+    if (screen === "bodymap") {
+      return <BodyMapPreview />;
+    }
     if (screen === "complete") {
-      return <WorkoutCompleteModal data={FLEX} info={COMPLETE_INFO} onClose={() => undefined} />;
+      return <WorkoutCompleteModal data={flex} info={completeInfo} onClose={() => undefined} />;
     }
     return (
       <PreWorkoutSheet
@@ -111,7 +238,7 @@ export default function ThemeRolloutPreviewScreen() {
         onCoach={() => undefined}
       />
     );
-  }, [ready, screen, title]);
+  }, [completeInfo, flex, ready, screen, title]);
 
   if (!ready) return <View style={styles.root} testID="theme-rollout-preview" />;
 
