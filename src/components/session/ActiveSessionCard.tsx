@@ -12,6 +12,8 @@ import { GradientButton } from "@/components/ui/GradientButton";
 import { ZYNC } from "@/components/FlexCard";
 import { GhostSetRow, SetLogHeader } from "@/components/session/GhostSetRow";
 import { LogStat } from "@/components/session/LogStat";
+import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
+import { shouldEnterRestAfterSet } from "@/lib/workoutPrefs";
 import {
   clampExerciseValue,
   EXERCISE_LIMITS,
@@ -60,6 +62,7 @@ export function ActiveSessionCard({
   logging?: boolean;
 }) {
   const isRecovery = workout.type === "Active Recovery";
+  const { restTimerEnabled } = useWorkoutPrefs();
   const [drafts, setDrafts] = useState(() => toDrafts(workout));
   const [setsByExercise, setSetsByExercise] = useState(() => toSetMap(workout));
   const [ghosts, setGhosts] = useState<Record<string, GhostLoad>>({});
@@ -150,7 +153,7 @@ export function ActiveSessionCard({
         ),
       };
     });
-    onSetLogged?.();
+    if (shouldEnterRestAfterSet(restTimerEnabled)) onSetLogged?.();
   };
 
   const finish = async () => {

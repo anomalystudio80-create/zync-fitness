@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GradientButton } from "@/components/ui/GradientButton";
 import { Text } from "@/components/ui/ScaledText";
+import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
 import { TYPE } from "@/lib/fonts";
 import { pepTalkIndex, previewRows, type PreviewRow } from "@/lib/preWorkout";
 import { UI, ZYNC } from "@/lib/theme";
@@ -35,6 +36,7 @@ type PreWorkoutSheetProps = {
 export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClose, onReady, onCoach }: PreWorkoutSheetProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const { restTimerEnabled, setRestTimerEnabled } = useWorkoutPrefs();
   const rows = useMemo(() => previewRows(workout?.exercises ?? []), [workout]);
   const pep = t(`preWorkout.pep.${pepTalkIndex(`${seed}:${workout?.id ?? ""}`)}`);
 
@@ -99,6 +101,20 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
               )}
             </View>
           </View>
+
+          <View style={styles.prefRow} testID="rest-timer-pref">
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.prefTitle}>{t("preWorkout.restTimer")}</Text>
+              <Text style={styles.prefHint}>{t("preWorkout.restTimerHint")}</Text>
+            </View>
+            <Switch
+              accessibilityLabel={t("preWorkout.restTimer")}
+              value={restTimerEnabled}
+              onValueChange={(next) => void setRestTimerEnabled(next)}
+              trackColor={{ false: ZYNC.line, true: "rgba(255,92,0,0.55)" }}
+              thumbColor={restTimerEnabled ? ZYNC.orange : ZYNC.ghost}
+            />
+          </View>
         </ScrollView>
 
         <View style={styles.actions}>
@@ -156,6 +172,20 @@ const styles = StyleSheet.create({
   rowName: { ...TYPE.satoshiBold, flex: 1, fontSize: 15, color: ZYNC.ink },
   rowPlan: { ...TYPE.satoshi, fontSize: 14, color: ZYNC.ghost, fontVariant: ["tabular-nums"] },
   empty: { ...TYPE.satoshi, paddingVertical: 12, fontSize: 14, color: ZYNC.ghost },
+  prefRow: {
+    marginTop: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: UI.radius.row,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+  },
+  prefTitle: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
+  prefHint: { ...TYPE.satoshi, marginTop: 4, fontSize: 12, lineHeight: 16, color: ZYNC.ghost },
   actions: { paddingHorizontal: 20, paddingTop: 8, alignItems: "stretch" },
   coach: { marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 6 },
   coachText: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ghost },

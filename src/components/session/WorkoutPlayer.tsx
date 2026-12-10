@@ -10,6 +10,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -18,6 +19,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Text, TextInput } from "@/components/ui/ScaledText";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
+import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
+import { shouldEnterRestAfterSet } from "@/lib/workoutPrefs";
 import {
   clampExerciseValue,
   EXERCISE_LIMITS,
@@ -80,6 +84,8 @@ type Props = {
 export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, onFinish }: Props) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const theme = useSplitTheme();
+  const { restTimerEnabled, setRestTimerEnabled } = useWorkoutPrefs();
   const exercises = workout.exercises;
   const [sets, setSets] = useState<Record<string, SetDraft[]>>(() => toSetMap(workout));
   const [timedLogs, setTimedLogs] = useState<Record<string, ExerciseLog>>(() => toTimedMap(workout));
@@ -226,7 +232,15 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
     const nextRows = rows.map((row, i) => (i === open ? confirmWithReps(row, ghostOf(current), reps) : row));
     setSets((all) => ({ ...all, [current.id]: nextRows }));
     if (firstOpenSet(nextRows) !== -1) {
-      startRest();
+      if (shouldEnterRestAfterSet(restTimerEnabled)) startRest();
+      else {
+        // Stay on work phase — next open set is ready immediately.
+        setReps(0);
+        setAdjusting(false);
+        setPaused(false);
+        setPhase("work");
+        setClock(null);
+      }
       return;
     }
     const flags = completeFlags.slice();
@@ -457,15 +471,14 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
               <Text style={styles.quiet}>{t("player.restHint")}</Text>
             ) : null}
 
-            <Pressable
-              accessibilityRole="button"
+            <GradientButton
+              label={primaryLabel}
+              variant="neutral"
+              accent={theme.hi}
+              leadingIcon="check"
               onPress={phase === "rest" ? endRest : setDone}
-              style={({ pressed }) => [styles.doneShadow, expanded && styles.doneShadowCompact, pressed && { transform: [{ scale: 0.98 }] }]}
-            >
-              <LinearGradient colors={["#FF7A1A", ZYNC.orange, ZYNC.ember]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.doneBtn, expanded && styles.doneBtnCompact]}>
-                <Text style={[styles.doneText, expanded && { fontSize: 14 }]}>{primaryLabel}</Text>
-              </LinearGradient>
-            </Pressable>
+              style={[styles.doneShadow, expanded && styles.doneShadowCompact]}
+            />
           </View>
 
           <View style={[styles.actions, expanded && styles.actionsCompact]}>
@@ -478,7 +491,24 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
               <MaterialCommunityIcons name="skip-next-outline" size={16} color={ZYNC.ink} />
             </Pressable>
           </View>
-          {paused && !expanded ? <Text style={styles.pausedNote}>{t("player.pausedNote")}</Text> : null}
+          {paused && !expanded ? (
+            <View style={styles.pauseMenu} testID="player-pause-menu">
+              <Text style={styles.pausedNote}>{t("player.pausedNote")}</Text>
+              <View style={styles.pausePref}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.pausePrefTitle}>{t("player.restTimer")}</Text>
+                  <Text style={styles.pausePrefHint}>{t("player.restTimerHint")}</Text>
+                </View>
+                <Switch
+                  accessibilityLabel={t("player.restTimer")}
+                  value={restTimerEnabled}
+                  onValueChange={(next) => void setRestTimerEnabled(next)}
+                  trackColor={{ false: ZYNC.line, true: hexAlphaTrack(theme.a) }}
+                  thumbColor={restTimerEnabled ? theme.a : ZYNC.ghost}
+                />
+              </View>
+            </View>
+          ) : null}
         </>
       ) : null}
     </View>
@@ -780,18 +810,27 @@ const styles = StyleSheet.create({
   adjustVal: { ...TYPE.satoshiBold, minWidth: 70, textAlign: "center", fontSize: 15, color: ZYNC.ink },
   doneShadow: {
     marginTop: 20,
-    borderRadius: 999,
-    shadowColor: ZYNC.orange,
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 8 },
+    alignSelf: "stretch",
+    maxWidth: 320,
+    width: "100%",
   },
-  doneShadowCompact: { marginTop: 10, shadowRadius: 6, shadowOffset: { width: 0, height: 4 } },
-  doneBtn: { height: 52, minWidth: 220, paddingHorizontal: 28, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  doneBtnCompact: { height: 36, minWidth: 0, paddingHorizontal: 16 },
-  doneText: { ...TYPE.clash, fontSize: 18, letterSpacing: 0.4, color: ZYNC.ink },
+  doneShadowCompact: { marginTop: 10 },
   actions: { marginTop: "auto", flexDirection: "row", justifyContent: "center", gap: 12, paddingTop: 8, paddingBottom: 18 },
   actionsCompact: { marginTop: 8, paddingBottom: 10 },
+  pauseMenu: { marginTop: -4, marginBottom: 10, paddingHorizontal: 12, gap: 10 },
+  pausePref: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: UI.radius.row,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+  },
+  pausePrefTitle: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ink },
+  pausePrefHint: { ...TYPE.satoshi, marginTop: 2, fontSize: 11, lineHeight: 14, color: ZYNC.ghost },
   ghostBtn: {
     height: 44,
     minWidth: 120,
@@ -807,7 +846,7 @@ const styles = StyleSheet.create({
   },
   ghostBtnCompact: { height: 36, minWidth: 0, paddingHorizontal: 14 },
   ghostText: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
-  pausedNote: { ...TYPE.satoshi, textAlign: "center", fontSize: 12, color: ZYNC.ghost, marginTop: -8, marginBottom: 8 },
+  pausedNote: { ...TYPE.satoshi, textAlign: "center", fontSize: 12, color: ZYNC.ghost },
   panel: {
     backgroundColor: UI.panel,
     borderTopLeftRadius: 22,
@@ -894,3 +933,13 @@ const styles = StyleSheet.create({
   },
   error: { ...TYPE.satoshi, marginTop: 10, fontSize: 12, color: ZYNC.ember },
 });
+
+function hexAlphaTrack(hex: string): string {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const n = Number.parseInt(full, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r},${g},${b},0.55)`;
+}

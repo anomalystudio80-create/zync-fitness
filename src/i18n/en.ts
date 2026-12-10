@@ -904,6 +904,8 @@ const en = {
     ready: "I'm ready",
     coach: "Talk to the coach",
     close: "Close",
+    restTimer: "Rest timer",
+    restTimerHint: "After each set, show the countdown. Turn it off to go straight to the next set.",
   },
   player: {
     minimize: "Minimize workout",
@@ -932,6 +934,8 @@ const en = {
     skip: "Skip",
     skipRest: "Skip rest",
     pausedNote: "Paused",
+    restTimer: "Rest timer",
+    restTimerHint: "When off, Set done advances straight to the next set.",
     collapse: "Collapse routine",
     swipeHint: "Swipe up for the full routine",
     routine: "Routine",

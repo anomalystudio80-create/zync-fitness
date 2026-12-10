@@ -908,6 +908,8 @@ const es: DeepString<Translation> = {
     ready: "Estoy listo",
     coach: "Habla con el coach",
     close: "Cerrar",
+    restTimer: "Temporizador de descanso",
+    restTimerHint: "Tras cada serie, muestra la cuenta atrás. Si lo apagas, pasas directo a la siguiente.",
   },
   player: {
     minimize: "Minimizar entreno",
@@ -936,6 +938,8 @@ const es: DeepString<Translation> = {
     skip: "Saltar",
     skipRest: "Saltar descanso",
     pausedNote: "En pausa",
+    restTimer: "Temporizador de descanso",
+    restTimerHint: "Si está apagado, Serie hecha pasa directo a la siguiente serie.",
     collapse: "Ocultar rutina",
     swipeHint: "Desliza para ver la rutina completa",
     routine: "Rutina",
