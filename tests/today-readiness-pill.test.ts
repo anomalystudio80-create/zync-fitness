@@ -15,24 +15,26 @@ test("readinessAccent maps each verdict to a distinct state colour", () => {
   assert.equal(readinessAccent("loading"), ZYNC.ghost);
 });
 
-test("Hoy puts readiness under the pick card with a themed row", () => {
+test("Hoy puts readiness under the merged hero with a themed row", () => {
   const today = read("app/(tabs)/index.tsx");
   const hero = read("src/components/today/TodayHero.tsx");
+  const merged = read("src/components/today/HoyMergedHero.tsx");
   const pill = read("src/components/today/ReadinessPill.tsx");
 
   assert.match(today, /TodayReadinessRow/);
   assert.match(today, /readinessView\.headline/);
-  assert.match(today, /chips=\{sessionChips\}/);
+  assert.match(today, /HoyMergedHero/);
+  assert.match(today, /mergedSubtitle/);
   assert.doesNotMatch(today, /variant="onOrange"/);
   assert.doesNotMatch(today, /function Chip\(/);
 
   assert.match(hero, /export function TodayReadinessRow/);
   assert.match(hero, /testID="today-readiness-row"/);
-  assert.match(hero, /pickScrim/);
-  assert.match(hero, /HeroMascot/);
-  assert.match(hero, /numberOfLines=\{3\}/);
-  assert.doesNotMatch(hero, /adjustsFontSizeToFit/);
-  assert.match(hero, /testID="today-pick-card"/);
+
+  assert.match(merged, /fitMascotAboveActions/);
+  assert.match(merged, /HeroMascot/);
+  assert.match(merged, /testID="hoy-merged-hero"/);
+  assert.match(merged, /weekPill/);
 
   // Done card still hosts the compact pill.
   assert.match(today, /ReadinessPill/);

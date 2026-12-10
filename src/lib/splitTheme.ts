@@ -159,6 +159,34 @@ export function rutinasMascotLayout(id: SplitThemeId | null | undefined): HoyMas
 }
 
 /**
+ * Hoy merged hero — same right-half language as Rutinas, but shorter so
+ * fitMascotAboveActions can clear Habla on every pose (PHUL barbell especially).
+ */
+const HOY_MERGED_MASCOT_DEFAULT: HoyMascotLayout = {
+  width: 168,
+  height: 196,
+  right: -14,
+  top: 8,
+  textInset: 156,
+};
+
+export const HOY_MERGED_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
+  brand: HOY_MERGED_MASCOT_DEFAULT,
+  full_body: { width: 172, height: 200, right: -16, top: 6, textInset: 158 },
+  upper_lower: { width: 158, height: 192, right: -8, top: 8, textInset: 148, cropLeft: 0.06 },
+  ppl_3: { width: 160, height: 190, right: -10, top: 10, textInset: 156, cropLeft: 0.08 },
+  ppl_6: { width: 160, height: 190, right: -10, top: 10, textInset: 156, cropLeft: 0.08 },
+  arnold: { width: 168, height: 198, right: -14, top: 4, textInset: 156 },
+  bro: { width: 164, height: 194, right: -14, top: 6, textInset: 152 },
+  phul: { width: 152, height: 186, right: -6, top: 10, textInset: 160, cropLeft: 0.22 },
+};
+
+export function hoyMergedMascotLayout(id: SplitThemeId | null | undefined): HoyMascotLayout {
+  if (!id) return HOY_MERGED_MASCOT_DEFAULT;
+  return HOY_MERGED_MASCOT_LAYOUT[id] ?? HOY_MERGED_MASCOT_DEFAULT;
+}
+
+/**
  * Shrink / tuck a mascot frame so its bottom stays `gap` px above the first
  * action row. `actionsTop` is the row's Y inside the card (from onLayout).
  */

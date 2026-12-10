@@ -1,6 +1,6 @@
 /**
  * Unauthenticated preview for v5 split-theme rollout screenshots.
- * ?screen=preworkout|workout|rest|hoy|bodymap|complete  &kind=phul|full_body
+ * ?screen=preworkout|workout|rest|hoy|rutinas|bodymap|complete  &kind=phul|full_body
  */
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -13,7 +13,8 @@ import { RestTimer } from "@/components/session/RestTimer";
 import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal, type WorkoutCompleteInfo } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
-import { TodayHeader, TodayPickCard, TodayReadinessRow, WeekCard } from "@/components/today/TodayHero";
+import { HoyMergedHero, HoyStatsRow } from "@/components/today/HoyMergedHero";
+import { TodayHeader, TodayReadinessRow } from "@/components/today/TodayHero";
 import { Pill } from "@/components/ui/Pill";
 import { PageHeader } from "@/components/ui/SectionHeading";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
@@ -32,7 +33,7 @@ import {
 import type { SplitThemeId } from "@/lib/splitTheme";
 import { makeTheme } from "@/lib/splitTheme";
 import { ZYNC } from "@/lib/theme";
-import type { WeekSummary } from "@/lib/weekProgress";
+import { splitMinutes, type WeekSummary } from "@/lib/weekProgress";
 import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
 
 function param(value: string | string[] | undefined, fallback: string): string {
@@ -83,9 +84,20 @@ const WEEK: WeekSummary = {
   })),
 };
 
-function HoyPreview({ title }: { title: string }) {
+function HoyPreview({ title, kind }: { title: string; kind: SplitThemeId }) {
   const theme = useSplitTheme();
   const insets = useSafeAreaInsets();
+  const { hours, minutes } = splitMinutes(WEEK.activeMinutes);
+  const activeLabel = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+  const weekDays = useMemo(() => {
+    const split = kind === "brand" ? null : (kind as SplitKind);
+    const planned = [...(SPLIT_OPTIONS.find((row) => row.kind === split)?.weekDays ?? [0, 2, 4])];
+    const todayIndex = planned[Math.min(2, planned.length - 1)] ?? 3;
+    const doneIndexes = planned.filter((d) => d < todayIndex).slice(0, 2);
+    return buildActiveWeekDays(split, { todayIndex, doneIndexes });
+  }, [kind]);
+  const subtitle = `${t("todayHero.minutes", { count: 45 })} · ${t("todayHero.exercises", { count: 6 })} · ${theme.ghost}`;
+
   return (
     <View style={[styles.root, { paddingTop: insets.top + 8 }]} testID="theme-rollout-hoy">
       <ScreenBackground color={theme.a} secondary={theme.b} variant="stage" style={StyleSheet.absoluteFill} />
@@ -99,15 +111,17 @@ function HoyPreview({ title }: { title: string }) {
           celebrated={false}
           onStreakPress={() => undefined}
         />
-        <WeekCard summary={WEEK} celebrate={false} />
-        <TodayPickCard
+        <HoyMergedHero
           name={title}
-          chips={[t("todayHero.minutes", { count: 45 }), t("todayHero.exercises", { count: 6 })]}
+          subtitle={subtitle}
+          week={WEEK}
+          weekDays={weekDays}
           coachLabel={t("todayHero.talkCoach")}
           onCoach={() => undefined}
           primaryLabel={t("todayHero.startWorkout")}
           onPrimary={() => undefined}
         />
+        <HoyStatsRow kcal={WEEK.kcal} activeLabel={activeLabel} />
         <TodayReadinessRow
           score={93}
           kind="clear"
@@ -324,7 +338,7 @@ export default function ThemeRolloutPreviewScreen() {
       return <RestDockPreview />;
     }
     if (screen === "hoy") {
-      return <HoyPreview title={title} />;
+      return <HoyPreview title={title} kind={themeId} />;
     }
     if (screen === "rutinas") {
       return <RutinasPreview kind={themeId} title={title} />;

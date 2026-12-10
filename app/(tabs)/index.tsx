@@ -14,11 +14,11 @@ import { WorkoutCompleteModal } from "@/components/session/WorkoutCompleteModal"
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
 import { Confetti } from "@/components/reward/RewardBackdrop";
 import { ReadinessPill } from "@/components/today/ReadinessPill";
+import { HoyMergedHero, HoyStatsRow } from "@/components/today/HoyMergedHero";
 import {
   StreakBanner,
   TodayDoneCard,
   TodayHeader,
-  TodayPickCard,
   TodayReadinessRow,
   WeekCard,
 } from "@/components/today/TodayHero";
@@ -44,7 +44,13 @@ import { matchingRoutineDay, routineDayMuscleGroups } from "@/lib/routines";
 import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
 import { estimateWorkoutDuration } from "@/lib/sessionDuration";
 import { describeStreak } from "@/lib/streaks";
-import { greetingFor, shouldCelebrate, summarizeWeek, workoutKcal } from "@/lib/weekProgress";
+import {
+  greetingFor,
+  shouldCelebrate,
+  splitMinutes,
+  summarizeWeek,
+  workoutKcal,
+} from "@/lib/weekProgress";
 import type { WorkoutWithExercises } from "@/types/database";
 import { easePendingWorkout } from "@/lib/easePlan";
 import { describeReadiness } from "@/lib/readiness";
@@ -263,6 +269,12 @@ export default function TodayScreen() {
       ? t("todayHero.exercises", { count: shownSession.exercises.length })
       : null,
   ].filter((chip): chip is string => Boolean(chip));
+  const mergedSubtitle = [...sessionChips, theme.ghost !== "ZYNC" ? theme.ghost : null]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
+  const weekActive = splitMinutes(week.activeMinutes);
+  const weekActiveLabel =
+    weekActive.hours > 0 ? `${weekActive.hours}h ${weekActive.minutes}m` : `${weekActive.minutes}m`;
 
   // First view after today's check-in: play the streak celebration once (per local day).
   useEffect(() => {
@@ -378,46 +390,52 @@ export default function TodayScreen() {
             onStreakPress={() => setStreakOpen(true)}
           />
           {loggedToday && streakView.count > 0 ? <StreakBanner count={streakView.count} celebrate={celebrating} /> : null}
-          <WeekCard summary={week} celebrate={celebrating} />
 
           {shownSession && !protocolError ? (
             loggedToday ? (
-              <TodayDoneCard
-                name={workoutName(shownSession)}
-                meta={sessionMeta}
-                streak={streakView.count}
-                note={sessionRecap ? t(sessionRecap.nextStepKey, sessionRecap.nextStepParams) : null}
-                onCoach={() => router.push("/coach")}
-                readiness={
-                  <ReadinessPill
-                    score={readiness}
-                    kind={readinessView.kind}
-                    variant="surface"
-                    onPress={() => setReadinessOpen(true)}
-                  />
-                }
-              />
+              <>
+                <WeekCard summary={week} celebrate={celebrating} />
+                <TodayDoneCard
+                  name={workoutName(shownSession)}
+                  meta={sessionMeta}
+                  streak={streakView.count}
+                  note={sessionRecap ? t(sessionRecap.nextStepKey, sessionRecap.nextStepParams) : null}
+                  onCoach={() => router.push("/coach")}
+                  readiness={
+                    <ReadinessPill
+                      score={readiness}
+                      kind={readinessView.kind}
+                      variant="surface"
+                      onPress={() => setReadinessOpen(true)}
+                    />
+                  }
+                />
+              </>
             ) : (
-              <TodayPickCard
-                name={workoutName(shownSession)}
-                meta={sessionMeta}
-                chips={sessionChips}
-                coachLabel={t("todayHero.talkCoach")}
-                onCoach={() => router.push("/coach")}
-                primaryLabel={
-                  isRecoveryPlan
-                    ? t("session.checkInRestCaps")
-                    : sessionStarted
-                      ? t("todayHero.continueWorkout")
-                      : t("todayHero.startWorkout")
-                }
-                primaryIcon={isRecoveryPlan ? "spa-outline" : "play"}
-                primaryDisabled={isRecoveryPlan && sessionStarted}
-                onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
-              />
+              <>
+                <HoyMergedHero
+                  name={workoutName(shownSession)}
+                  subtitle={mergedSubtitle}
+                  week={week}
+                  coachLabel={t("todayHero.talkCoach")}
+                  onCoach={() => router.push("/coach")}
+                  primaryLabel={
+                    isRecoveryPlan
+                      ? t("session.checkInRestCaps")
+                      : sessionStarted
+                        ? t("todayHero.continueWorkout")
+                        : t("todayHero.startWorkout")
+                  }
+                  primaryIcon={isRecoveryPlan ? "spa-outline" : "play"}
+                  primaryDisabled={isRecoveryPlan && sessionStarted}
+                  onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
+                />
+                <HoyStatsRow kcal={week.kcal} activeLabel={weekActiveLabel} />
+              </>
             )
           ) : (
             <View className="mt-4">
+              <WeekCard summary={week} celebrate={celebrating} />
               <TodayPrimaryCard
                 pending={pending}
                 todaySession={todaySession}
