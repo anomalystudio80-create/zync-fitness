@@ -1,5 +1,5 @@
 /**
- * Capture carousel + dedicated paywall previews.
+ * Capture carousel + dedicated paywall previews (Pedro polish).
  * Usage: node scripts/capture-routines-carousel.mjs
  */
 import { chromium } from "playwright";
@@ -15,7 +15,11 @@ const shots = [
   { name: "carousel-full-body", path: "/routines-preview?screen=split" },
   { name: "carousel-arnold", path: "/routines-preview?screen=split-arnold" },
   { name: "carousel-ppl", path: "/routines-preview?screen=split-mid" },
+  { name: "carousel-bg-full-body", path: "/routines-preview?screen=split" },
+  { name: "carousel-bg-arnold", path: "/routines-preview?screen=split-arnold" },
   { name: "carousel-mid-swipe", path: "/routines-preview?screen=split-swipe" },
+  { name: "paywall-arnold", path: "/routines-preview?screen=paywall&kind=arnold" },
+  { name: "paywall-ppl", path: "/routines-preview?screen=paywall&kind=ppl_3" },
   { name: "carousel-paywall-static", path: "/routines-preview?screen=paywall&kind=arnold" },
 ];
 
@@ -40,8 +44,7 @@ for (const shot of shots) {
     await page.goto(url, { waitUntil: "load", timeout: 120000 });
   });
   await page.getByTestId("routines-preview").waitFor({ state: "visible", timeout: 90000 }).catch(() => null);
-  // Day 0 glow (~0.8s). Mid-swipe uses the dedicated split-swipe offset.
-  await page.waitForTimeout(shot.name.includes("mid-swipe") ? 700 : 900);
+  await page.waitForTimeout(shot.name.includes("mid-swipe") ? 700 : 1100);
 
   const file = path.join(OUT, `${shot.name}.png`);
   await page.screenshot({ path: file, fullPage: false });

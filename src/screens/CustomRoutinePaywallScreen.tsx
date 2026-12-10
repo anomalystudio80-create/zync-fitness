@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SplitAtmosphere } from "@/components/routines/SplitAtmosphere";
 import { SplitMusclePreview } from "@/components/routines/SplitMusclePreview";
 import { Text } from "@/components/ui/ScaledText";
 import { GradientButton } from "@/components/ui/GradientButton";
@@ -83,7 +85,8 @@ export function CustomRoutinePaywallScreen() {
   const savePct = anchor.savePct;
 
   const neighbors = useMemo(() => neighborKinds(focusKind), [focusKind]);
-  const cardW = Math.min(260, Math.round(width * 0.62));
+  // Bigger hero — ~70% width so the side peeks stay intentional clips.
+  const cardW = Math.min(318, Math.round(width * 0.74));
 
   const close = () => router.back();
 
@@ -123,10 +126,17 @@ export function CustomRoutinePaywallScreen() {
 
   return (
     <View style={styles.root} testID="custom-routine-paywall">
+      <SplitAtmosphere kind={focusKind} />
+
       <ScrollView
         bounces={false}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40, paddingTop: insets.top + 48 }}
+        style={styles.scroll}
+        contentContainerStyle={{
+          paddingTop: insets.top + 52,
+          paddingBottom: 16,
+          flexGrow: 1,
+        }}
       >
         <Heading style={styles.title}>{t("paywall.customRoutineHeroTitle")}</Heading>
         <Body style={styles.sub}>{t("paywall.customRoutineHeroSub")}</Body>
@@ -153,10 +163,19 @@ export function CustomRoutinePaywallScreen() {
             </View>
           ))}
         </View>
+      </ScrollView>
 
+      {/* Pedro box 1 — plan + CTA + restore anchored to the bottom */}
+      <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12) }]} testID="paywall-dock">
+        <LinearGradient
+          colors={["rgba(18,19,26,0)", "rgba(18,19,26,0.94)", ZYNC.obsidian]}
+          locations={[0, 0.28, 1]}
+          style={styles.dockFade}
+          pointerEvents="none"
+        />
         <View style={styles.plans}>
           {isLoading ? (
-            <ActivityIndicator color={ZYNC.orange} style={{ marginVertical: 20 }} />
+            <ActivityIndicator color={ZYNC.orange} style={{ marginVertical: 12 }} />
           ) : packages.length === 0 ? (
             <Body style={styles.sub}>
               {isEnabled ? t("paywall.unavailable") : t("paywall.notConfigured")}
@@ -196,10 +215,7 @@ export function CustomRoutinePaywallScreen() {
             })
           )}
         </View>
-      </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 8 }]}>
-        <LinearGradient colors={["rgba(18,19,26,0)", ZYNC.obsidian]} style={styles.fade} pointerEvents="none" />
         {packages.length > 0 ? (
           <>
             <GradientButton
@@ -211,6 +227,7 @@ export function CustomRoutinePaywallScreen() {
               onPress={() => void buy()}
               disabled={ctaDisabled}
               loading={busy === "buy"}
+              style={{ marginTop: 10 }}
             />
             {chosen ? (
               <Text style={styles.reassure}>{renewLine(t as TFn, chosen, chosenOffer)}</Text>
@@ -263,32 +280,54 @@ function StaticCarousel({
   useEffect(() => {
     if (reduceMotion) return;
     float.value = withRepeat(
-      withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
+      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.sin) }),
       -1,
       true,
     );
   }, [float, reduceMotion]);
 
   const centerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolateFloat(float.value, -4, 4) }],
+    transform: [
+      { translateY: interpolateFloat(float.value, -6, 5) },
+      { rotateZ: `${interpolateFloat(float.value, -0.6, 0.6)}deg` },
+      { perspective: 900 },
+      { rotateY: "0deg" },
+      { scale: 1 },
+    ],
   }));
-  const sideStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolateFloat(float.value, 3, -2) }, { scale: 0.9 }],
-    opacity: 0.5,
+  const leftStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolateFloat(float.value, 4, -2) },
+      { perspective: 900 },
+      { rotateY: "14deg" },
+      { scale: 0.9 },
+    ],
+    opacity: 0.55,
+  }));
+  const rightStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolateFloat(float.value, 3, -3) },
+      { perspective: 900 },
+      { rotateY: "-14deg" },
+      { scale: 0.9 },
+    ],
+    opacity: 0.55,
   }));
 
-  // Side peeks ~18% of screen; cards intentionally clipped by the row (no ellipsis).
-  const sideW = Math.round(screenW * 0.42);
-  const overlap = Math.round(sideW * 0.42);
+  const sideW = Math.round(screenW * 0.44);
+  const overlap = Math.round(sideW * 0.4);
+  const previewW = Math.round(cardW - 40);
+  const previewH = Math.round(previewW * 1.22);
+
   return (
     <View style={styles.carousel} testID="static-split-carousel">
-      <Animated.View style={[{ width: sideW, marginRight: -overlap }, sideStyle]}>
+      <Animated.View style={[{ width: sideW, marginRight: -overlap }, leftStyle]}>
         <MiniCard kind={left} compact />
       </Animated.View>
       <Animated.View style={[{ width: cardW, zIndex: 2 }, centerStyle]}>
-        <MiniCard kind={center} hero />
+        <MiniCard kind={center} hero previewW={previewW} previewH={previewH} />
       </Animated.View>
-      <Animated.View style={[{ width: sideW, marginLeft: -overlap }, sideStyle]}>
+      <Animated.View style={[{ width: sideW, marginLeft: -overlap }, rightStyle]}>
         <MiniCard kind={right} compact />
       </Animated.View>
     </View>
@@ -299,15 +338,32 @@ function MiniCard({
   kind,
   hero,
   compact,
+  previewW,
+  previewH,
 }: {
   kind: SplitKind;
   hero?: boolean;
   compact?: boolean;
+  previewW?: number;
+  previewH?: number;
 }) {
   const { t } = useI18n();
   const option = SPLIT_OPTIONS.find((row) => row.kind === kind)!;
   return (
     <View style={[styles.mini, hero && styles.miniHero, compact && styles.miniCompact]}>
+      {hero ? (
+        <LinearGradient
+          colors={["rgba(255,92,0,0.22)", "rgba(28,30,38,0.96)", "#12131A"]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : (
+        <View style={styles.glassFill} />
+      )}
+      {hero ? <View style={styles.heroGlow} pointerEvents="none" /> : null}
+      {hero ? <View style={styles.innerShadow} pointerEvents="none" /> : null}
+
       {/* No numberOfLines on side titles — parent overflow clips them as partial peeks. */}
       <Text style={[styles.miniTitle, compact && styles.miniTitleSide]}>
         {t(`routines.splits.${kind}`)}
@@ -320,9 +376,10 @@ function MiniCard({
       <SplitMusclePreview
         kind={kind}
         active={Boolean(hero)}
-        width={hero ? 132 : 78}
-        height={hero ? 168 : 100}
+        width={hero ? previewW ?? 160 : 86}
+        height={hero ? previewH ?? 196 : 110}
       />
+      {hero ? <View style={styles.rimLight} pointerEvents="none" /> : null}
     </View>
   );
 }
@@ -341,6 +398,7 @@ function interpolateFloat(value: number, a: number, b: number): number {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ZYNC.obsidian },
+  scroll: { flex: 1, zIndex: 1 },
   title: {
     ...TYPE.clash,
     fontSize: 30,
@@ -357,38 +415,98 @@ const styles = StyleSheet.create({
     color: ZYNC.ghost,
   },
   carousel: {
-    marginTop: 22,
+    marginTop: 32,
+    marginBottom: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    minHeight: 300,
+    minHeight: 390,
   },
   mini: {
-    borderRadius: UI.radius.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
-    padding: 12,
+    borderColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "transparent",
+    padding: 14,
     alignItems: "center",
+    overflow: "hidden",
   },
   miniHero: {
-    borderColor: UI.orangeLine,
-    backgroundColor: UI.orangeTint,
-    paddingVertical: 16,
+    borderColor: "rgba(255,92,0,0.55)",
+    paddingVertical: 18,
+    paddingHorizontal: 16,
     shadowColor: ZYNC.orange,
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.45,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
   },
-  miniCompact: { opacity: 1 },
-  miniTitle: { ...TYPE.clash, fontSize: 16, color: ZYNC.ink, textAlign: "center" },
-  miniTitleSide: { fontSize: 14 },
-  miniSub: { marginTop: 4, marginBottom: 8, fontSize: 12, color: ZYNC.ghost, textAlign: "center" },
-  bullets: { marginTop: 22, paddingHorizontal: 24, gap: 10 },
+  miniCompact: {
+    borderColor: "rgba(255,255,255,0.12)",
+    ...(Platform.OS === "web"
+      ? ({ backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } as object)
+      : null),
+  },
+  glassFill: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(28,30,38,0.55)",
+  },
+  heroGlow: {
+    position: "absolute",
+    left: "10%",
+    right: "10%",
+    bottom: -20,
+    height: "42%",
+    borderRadius: 999,
+    backgroundColor: "rgba(255,92,0,0.28)",
+    ...(Platform.OS === "web" ? ({ filter: "blur(22px)" } as object) : null),
+  },
+  innerShadow: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.06)",
+    shadowColor: "#000",
+    shadowOpacity: 0.55,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  rimLight: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,92,0,0.35)",
+  },
+  miniTitle: { ...TYPE.clash, fontSize: 18, color: ZYNC.ink, textAlign: "center", zIndex: 1 },
+  miniTitleSide: { fontSize: 15 },
+  miniSub: {
+    marginTop: 4,
+    marginBottom: 10,
+    fontSize: 12,
+    color: ZYNC.ghost,
+    textAlign: "center",
+    zIndex: 1,
+  },
+  bullets: { marginTop: 18, paddingHorizontal: 24, gap: 8, paddingBottom: 4 },
   bulletRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   bulletText: { flex: 1, fontSize: 14, lineHeight: 20, color: ZYNC.ink },
-  plans: { marginTop: 22, paddingHorizontal: 20, gap: 10 },
+  dock: {
+    zIndex: 2,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    backgroundColor: ZYNC.obsidian,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255,255,255,0.06)",
+  },
+  dockFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: -40,
+    height: 40,
+  },
+  plans: { gap: 8 },
   plan: {
     borderRadius: UI.radius.row,
     borderWidth: 1,
@@ -404,8 +522,6 @@ const styles = StyleSheet.create({
   planTitle: { ...TYPE.satoshiBold, fontSize: 16, color: ZYNC.ink },
   saveLine: { marginTop: 2, fontSize: 12, color: ZYNC.ghost },
   price: { ...TYPE.clash, fontSize: 15, color: ZYNC.ink, textAlign: "right", maxWidth: 130 },
-  footer: { paddingHorizontal: 20, paddingTop: 8, backgroundColor: ZYNC.obsidian },
-  fade: { position: "absolute", left: 0, right: 0, top: -28, height: 28 },
   reassure: {
     marginTop: 8,
     textAlign: "center",
@@ -432,4 +548,3 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.08)",
   },
 });
-

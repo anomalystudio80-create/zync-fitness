@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui/ScaledText";
+import { SplitAtmosphere } from "@/components/routines/SplitAtmosphere";
 import { SplitCarousel } from "@/components/routines/SplitCarousel";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { PageHeader } from "@/components/ui/SectionHeading";
@@ -63,6 +64,7 @@ export default function SplitPickerScreen() {
 
   return (
     <Screen edges={{ bottom: false }}>
+      <SplitAtmosphere kind={kind} />
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
         testID="split-picker"
