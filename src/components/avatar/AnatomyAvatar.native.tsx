@@ -22,6 +22,9 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { USE_KIT_BODY_MAP } from "@/components/avatar/kit/assets";
+import { useKitBodyMap } from "@/components/avatar/kit/bodyMapRuntime";
+import { KitImageStack } from "@/components/avatar/kit/KitImageStack";
 import {
   PULSE_MS,
   useMinimalBodyMap,
@@ -61,10 +64,75 @@ function hexToRgb01(hex: string): [number, number, number] {
 }
 
 /**
- * Native body map: Skia canvas with form-preserving (luma-scaled) screen tints
- * per INTEGRATION.md v3, band-specific glow, cooked pulse.
+ * Native body map. Kit ceramic path is the 1.2 default; USE_KIT_BODY_MAP=false
+ * restores the Skia minimal v3 compositor.
  */
-export function AnatomyAvatar({
+export function AnatomyAvatar(props: AnatomyAvatarProps) {
+  return USE_KIT_BODY_MAP ? <KitNativeAvatar {...props} /> : <MinimalSkiaAvatar {...props} />;
+}
+
+function KitNativeAvatar({
+  states = {},
+  facing = "front",
+  targeted = [],
+  selected = null,
+  onSelectMuscle,
+  compact = false,
+  sex = "male",
+  active = true,
+}: AnatomyAvatarProps) {
+  void compact;
+  const { layout, setLayout, artBox, onTap, zones, baseSource } = useKitBodyMap({
+    states,
+    facing,
+    targeted,
+    selected,
+    onSelectMuscle,
+    sex,
+    active,
+    preferPngBase: true,
+  });
+
+  return (
+    <View
+      style={styles.root}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setLayout((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+      }}
+      accessibilityLabel={t("avatar.bodyMap")}
+      testID="anatomy-avatar-kit"
+    >
+      {artBox && layout.width > 0 ? (
+        <Pressable
+          disabled={!onSelectMuscle}
+          onPress={(event) => onTap(event.nativeEvent.locationX, event.nativeEvent.locationY)}
+          style={StyleSheet.absoluteFill}
+          hitSlop={8}
+          accessibilityRole={onSelectMuscle ? "button" : undefined}
+          accessibilityLabel={onSelectMuscle ? t("avatar.pickMuscle") : undefined}
+        >
+          <View
+            style={[
+              styles.art,
+              { left: artBox.x, top: artBox.y, width: artBox.width, height: artBox.height },
+            ]}
+          >
+            <KitImageStack
+              base={baseSource}
+              zones={zones}
+              width={artBox.width}
+              height={artBox.height}
+              active={active}
+            />
+          </View>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function MinimalSkiaAvatar({
   states = {},
   facing = "front",
   targeted = [],
@@ -109,6 +177,7 @@ export function AnatomyAvatar({
         setLayout((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
       }}
       accessibilityLabel={t("avatar.bodyMap")}
+      testID="anatomy-avatar-minimal"
     >
       {artBox && layout.width > 0 ? (
         <Pressable

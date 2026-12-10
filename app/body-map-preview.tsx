@@ -74,6 +74,27 @@ function recoveringEightStates(): Partial<MuscleStateMap> {
   return out;
 }
 
+/** Kit QA: chest+triceps good, shoulders moderate, everything else none. */
+function kitSampleStates(): Partial<MuscleStateMap> {
+  const out: Partial<MuscleStateMap> = {};
+  for (const muscle of MUSCLE_GROUPS) out[muscle] = row(muscle, 8);
+  out.chest = row("chest", 78);
+  out.triceps = row("triceps", 72);
+  out.shoulders = row("shoulders", 44);
+  return out;
+}
+
+/** Kit QA: adjacent leg groups all active (exclusive masks / no wash stack). */
+function kitLegsStates(): Partial<MuscleStateMap> {
+  const out: Partial<MuscleStateMap> = {};
+  for (const muscle of MUSCLE_GROUPS) out[muscle] = row(muscle, 8);
+  out.quads = row("quads", 70);
+  out.glutes = row("glutes", 68);
+  out.hamstrings = row("hamstrings", 55);
+  out.calves = row("calves", 42);
+  return out;
+}
+
 function param(value: string | string[] | undefined, fallback: string): string {
   if (Array.isArray(value)) return value[0] ?? fallback;
   return value ?? fallback;
@@ -94,10 +115,12 @@ export default function BodyMapPreviewScreen() {
   const select = param(params.select, "arms");
   const shell = param(params.shell, "today");
   const scenario = param(params.scenario, "mixed");
-  const states = useMemo(
-    () => (scenario === "recovering8" ? recoveringEightStates() : sampleStates()),
-    [scenario],
-  );
+  const states = useMemo(() => {
+    if (scenario === "recovering8") return recoveringEightStates();
+    if (scenario === "kit") return kitSampleStates();
+    if (scenario === "kit-legs") return kitLegsStates();
+    return sampleStates();
+  }, [scenario]);
 
   const initialSelection: MuscleGroup[] | null =
     select === "arms"
@@ -106,9 +129,13 @@ export default function BodyMapPreviewScreen() {
         ? ["glutes"]
         : select === "back"
           ? ["back"]
-          : select === "none"
-            ? null
-            : null;
+          : select === "chest"
+            ? ["chest"]
+            : select === "quads"
+              ? ["quads"]
+              : select === "none"
+                ? null
+                : null;
 
   useEffect(() => {
     void setLanguage("es").finally(() => setReady(true));
