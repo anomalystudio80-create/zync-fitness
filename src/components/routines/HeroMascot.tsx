@@ -11,11 +11,12 @@ type Props = {
 };
 
 /** Extra SVG canvas so Gaussian blur can fade before hitting a hard viewport edge. */
-const BLOOM_PAD = 48;
+const BLOOM_PAD = 36;
 
 /**
- * Hoy / Rutinas hero mascot. Rim + floor are soft SVG radial ellipses on an
- * oversized canvas (blur must not be scissored into a rectangle by the viewBox).
+ * Hoy / Rutinas hero mascot. Rim + floor are soft SVG radial ellipses.
+ * Wrap clips blooms so feet / floor glow never paint over the CTA stack
+ * (callers also raise button z-order and fit height via onLayout).
  */
 export function HeroMascot({ theme, fit, style }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -48,32 +49,33 @@ export function HeroMascot({ theme, fit, style }: Props) {
       >
         <Defs>
           <Filter id={`soft${uid}`} x="-50%" y="-50%" width="200%" height="200%">
-            <FeGaussianBlur stdDeviation="18" />
+            <FeGaussianBlur stdDeviation="14" />
           </Filter>
           <RadialGradient id={`rim${uid}`} cx="50%" cy="45%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor={theme.b} stopOpacity={0.32} />
-            <Stop offset="0.55" stopColor={theme.a} stopOpacity={0.12} />
+            <Stop offset="0" stopColor={theme.b} stopOpacity={0.3} />
+            <Stop offset="0.55" stopColor={theme.a} stopOpacity={0.11} />
             <Stop offset="1" stopColor={theme.a} stopOpacity={0} />
           </RadialGradient>
           <RadialGradient id={`floor${uid}`} cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0" stopColor={theme.a} stopOpacity={0.3} />
+            <Stop offset="0" stopColor={theme.a} stopOpacity={0.28} />
             <Stop offset="0.6" stopColor={theme.b} stopOpacity={0.1} />
             <Stop offset="1" stopColor={theme.a} stopOpacity={0} />
           </RadialGradient>
         </Defs>
         <Ellipse
           cx={BLOOM_PAD + w * 0.5}
-          cy={BLOOM_PAD + h * 0.4}
+          cy={BLOOM_PAD + h * 0.38}
           rx={w * 0.34}
           ry={h * 0.32}
           fill={`url(#rim${uid})`}
           filter={`url(#soft${uid})`}
         />
+        {/* Keep floor glow inside the frame — wrap clips any soft spill. */}
         <Ellipse
           cx={BLOOM_PAD + w * 0.5}
-          cy={BLOOM_PAD + h * 0.9}
+          cy={BLOOM_PAD + h * 0.86}
           rx={w * 0.28}
-          ry={h * 0.09}
+          ry={h * 0.08}
           fill={`url(#floor${uid})`}
           filter={`url(#soft${uid})`}
         />
@@ -97,7 +99,8 @@ export function HeroMascot({ theme, fit, style }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     position: "absolute",
+    // Below titles (5) and actions (8); clip blooms so they can't cover CTAs.
     zIndex: 3,
-    overflow: "visible",
+    overflow: "hidden",
   },
 });

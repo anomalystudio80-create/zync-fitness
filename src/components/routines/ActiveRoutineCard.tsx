@@ -8,7 +8,7 @@ import { SplitGhostWord } from "@/components/routines/SplitGhostWord";
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
 import { isSplitKind, type CustomRoutine } from "@/lib/routines";
-import { hoyMascotLayout, makeTheme } from "@/lib/splitTheme";
+import { fitMascotAboveActions, hoyMascotLayout, makeTheme } from "@/lib/splitTheme";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -25,8 +25,10 @@ type Props = {
 export function ActiveRoutineCard({ routine, onPress, onOpenEditor }: Props) {
   const kind = isSplitKind(routine.splitKind) ? routine.splitKind : null;
   const theme = makeTheme(kind);
-  const mascotFit = hoyMascotLayout(theme.id);
+  const baseFit = hoyMascotLayout(theme.id);
   const [cardW, setCardW] = useState(0);
+  const [actionsTop, setActionsTop] = useState<number | null>(null);
+  const mascotFit = fitMascotAboveActions(baseFit, actionsTop);
 
   return (
     <View style={[styles.wrap, { shadowColor: theme.a }]} testID="active-routine-card">
@@ -72,7 +74,11 @@ export function ActiveRoutineCard({ routine, onPress, onOpenEditor }: Props) {
             {kind ? ` · ${theme.ghost}` : ""}
           </Text>
         </View>
-        <View style={styles.actions}>
+        <View
+          style={styles.actions}
+          onLayout={(event) => setActionsTop(event.nativeEvent.layout.y)}
+          testID="active-routine-actions"
+        >
           {onOpenEditor ? (
             <Pressable accessibilityRole="button" onPress={onOpenEditor} style={styles.secondary}>
               <MaterialCommunityIcons name="pencil-outline" size={16} color={ZYNC.ink} />
@@ -136,7 +142,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "rgba(255,255,255,0.78)",
   },
-  actions: { marginTop: 22, gap: 10, zIndex: 5 },
+  // Above the mascot (z3) so Editar / Ver never sit under feet or props.
+  actions: { marginTop: 22, gap: 10, zIndex: 8 },
   secondary: {
     height: 44,
     borderRadius: 22,

@@ -105,26 +105,60 @@ export type HoyMascotLayout = {
   cropLeft?: number;
 };
 
+/** Clearance between mascot bottom (feet / floor glow) and the first CTA. */
+export const HERO_MASCOT_BUTTON_GAP = 10;
+
 const HOY_MASCOT_DEFAULT: HoyMascotLayout = {
-  width: 118,
-  height: 130,
+  width: 112,
+  height: 108,
   right: 14,
-  top: 44,
-  textInset: 118,
+  top: 28,
+  textInset: 116,
 };
 
 export const HOY_MASCOT_LAYOUT: Record<SplitThemeId, HoyMascotLayout> = {
   brand: HOY_MASCOT_DEFAULT,
-  // Mid-right, fully inside the card — right inset leaves room for props + soft blooms.
-  full_body: { width: 118, height: 132, right: 14, top: 42, textInset: 120 },
-  upper_lower: { width: 110, height: 124, right: 16, top: 46, textInset: 128, cropLeft: 0.08 },
-  ppl_3: { width: 106, height: 118, right: 18, top: 50, textInset: 132, cropLeft: 0.14 },
-  ppl_6: { width: 106, height: 118, right: 18, top: 50, textInset: 132, cropLeft: 0.14 },
-  arnold: { width: 114, height: 128, right: 16, top: 44, textInset: 128 },
-  bro: { width: 112, height: 126, right: 14, top: 42, textInset: 114 },
+  // Mid-right in the title/chips band — short enough to clear the first CTA.
+  full_body: { width: 112, height: 108, right: 14, top: 28, textInset: 118 },
+  upper_lower: { width: 104, height: 100, right: 16, top: 30, textInset: 124, cropLeft: 0.08 },
+  ppl_3: { width: 100, height: 96, right: 18, top: 32, textInset: 128, cropLeft: 0.14 },
+  ppl_6: { width: 100, height: 96, right: 18, top: 32, textInset: 128, cropLeft: 0.14 },
+  arnold: { width: 108, height: 104, right: 16, top: 28, textInset: 124 },
+  bro: { width: 106, height: 102, right: 14, top: 28, textInset: 112 },
   // Smaller frame + stronger left crop so the right plate clears the card edge.
-  phul: { width: 100, height: 116, right: 34, top: 50, textInset: 150, cropLeft: 0.4 },
+  phul: { width: 96, height: 96, right: 28, top: 30, textInset: 148, cropLeft: 0.4 },
 };
+
+/**
+ * Shrink / tuck a mascot frame so its bottom stays `gap` px above the first
+ * action row. `actionsTop` is the row's Y inside the card (from onLayout).
+ */
+export function fitMascotAboveActions(
+  fit: HoyMascotLayout,
+  actionsTop: number | null | undefined,
+  gap: number = HERO_MASCOT_BUTTON_GAP,
+): HoyMascotLayout {
+  if (actionsTop == null || !Number.isFinite(actionsTop) || actionsTop <= 0) {
+    return fit;
+  }
+  const maxBottom = actionsTop - gap;
+  if (maxBottom <= 24) return fit;
+
+  let { top, height, width } = fit;
+  // Keep the figure in the upper info band; shrink before sliding up.
+  if (top + height > maxBottom) {
+    const avail = Math.max(56, maxBottom - top);
+    if (avail < height) {
+      const scale = avail / height;
+      height = Math.floor(avail);
+      width = Math.max(72, Math.round(width * scale));
+    }
+  }
+  if (top + height > maxBottom) {
+    top = Math.max(8, maxBottom - height);
+  }
+  return { ...fit, top, height, width };
+}
 
 /** Deeper muted fill for week dots / chrome — neon accents read as disconnected. */
 export function chromeFill(theme: SplitTheme): string {

@@ -35,6 +35,7 @@ import {
   chromeLabel,
   chromeOn,
   chromeRing,
+  fitMascotAboveActions,
   hoyMascotLayout,
 } from "@/lib/splitTheme";
 import { UI, ZYNC } from "@/lib/theme";
@@ -355,8 +356,10 @@ export function TodayPickCard({
   children,
 }: PickProps) {
   const theme = useSplitTheme();
-  const mascotFit = hoyMascotLayout(theme.id);
+  const baseFit = hoyMascotLayout(theme.id);
   const [cardW, setCardW] = useState(0);
+  const [actionsTop, setActionsTop] = useState<number | null>(null);
+  const mascotFit = fitMascotAboveActions(baseFit, actionsTop);
   return (
     <View style={[styles.pickWrap, { shadowColor: theme.a }]} testID="today-pick-card">
       <LinearGradient
@@ -392,7 +395,7 @@ export function TodayPickCard({
         />
         {/* Ghost behind mascot, under title (z1 < titles z5). Clipped by pick overflow. */}
         <SplitGhostWord word={theme.ghost} width={cardW} opacity={0.18} style={styles.pickGhost} />
-        {/* Inside the clipped card so props never leave the right edge. */}
+        {/* Mid-right in the title band; height capped above the first CTA via onLayout. */}
         <HeroMascot theme={theme} fit={mascotFit} />
         <View style={[styles.pickTitles, { paddingRight: mascotFit.textInset }]}>
           <Text style={styles.pickKicker}>{t("todayHero.todayWorkout")}</Text>
@@ -413,7 +416,11 @@ export function TodayPickCard({
         </View>
         {children}
         <View style={{ height: 22 }} />
-        <View style={styles.pickActions}>
+        <View
+          style={styles.pickActions}
+          onLayout={(event) => setActionsTop(event.nativeEvent.layout.y)}
+          testID="today-pick-actions"
+        >
           <Pressable accessibilityRole="button" onPress={onCoach} style={styles.pickCoach}>
             <MaterialCommunityIcons name="message-text-outline" size={16} color={ZYNC.ink} />
             <Text style={styles.pickCoachText}>{coachLabel}</Text>
@@ -751,7 +758,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   pickChipText: { ...TYPE.satoshiBold, fontSize: 12, color: "rgba(255,255,255,0.88)" },
-  pickActions: { gap: 10, zIndex: 2 },
+  // Above the mascot (z3) so CTAs stay tappable and never paint under feet/props.
+  pickActions: { gap: 10, zIndex: 8 },
   pickCoach: {
     height: 46,
     borderRadius: 23,
