@@ -24,7 +24,7 @@ import {
 
 import { USE_KIT_BODY_MAP } from "@/components/avatar/kit/assets";
 import { useKitBodyMap } from "@/components/avatar/kit/bodyMapRuntime";
-import { KitImageStack } from "@/components/avatar/kit/KitImageStack";
+import { KitSkiaStack } from "@/components/avatar/kit/KitSkiaStack";
 import {
   PULSE_MS,
   useMinimalBodyMap,
@@ -82,7 +82,7 @@ function KitNativeAvatar({
   active = true,
 }: AnatomyAvatarProps) {
   void compact;
-  const { layout, setLayout, artBox, onTap, zones, baseSource } = useKitBodyMap({
+  const { layout, setLayout, artBox, onTap, zones, baseSource, contentOffset } = useKitBodyMap({
     states,
     facing,
     targeted,
@@ -118,13 +118,21 @@ function KitNativeAvatar({
               { left: artBox.x, top: artBox.y, width: artBox.width, height: artBox.height },
             ]}
           >
-            <KitImageStack
-              base={baseSource}
-              zones={zones}
-              width={artBox.width}
-              height={artBox.height}
-              active={active}
-            />
+            <View
+              style={{
+                width: artBox.width,
+                height: artBox.height,
+                transform: [{ translateX: contentOffset.dx * artBox.scale }, { translateY: contentOffset.dy * artBox.scale }],
+              }}
+            >
+              <KitSkiaStack
+                base={baseSource}
+                zones={zones}
+                width={artBox.width}
+                height={artBox.height}
+                active={active}
+              />
+            </View>
           </View>
         </Pressable>
       ) : null}

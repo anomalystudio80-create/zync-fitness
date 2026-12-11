@@ -56,6 +56,7 @@ import fbHamstrings from "../../../../assets/body-map/kit/female/masks/back/hams
 import fbCalves from "../../../../assets/body-map/kit/female/masks/back/calves.png";
 
 import hitPathsJson from "../../../../assets/body-map/kit/hitPaths.json";
+import contentOffsetJson from "../../../../assets/body-map/kit/contentOffset.json";
 
 export type KitMaterial = "ceramic" | "glass";
 export type RasterAsset = number;
@@ -70,6 +71,22 @@ export const KIT_ART = {
   sourceWidth: 768,
   sourceHeight: 1024,
 } as const;
+
+/**
+ * Kit silhouettes sit ~70px off-center in the 640-wide crop (front right,
+ * back left). Translate content so the figure is stage-centered; hit tests
+ * and callouts apply the same offset.
+ */
+export type KitContentOffset = { dx: number; dy: number };
+
+const CONTENT_OFFSET = contentOffsetJson as Record<
+  BodyModelChoice,
+  Record<AnatomyFacing, KitContentOffset>
+>;
+
+export function kitContentOffset(sex: BodyModelChoice, facing: AnatomyFacing): KitContentOffset {
+  return CONTENT_OFFSET[sex]?.[facing] ?? { dx: 0, dy: 0 };
+}
 
 const BASES: Record<BodyModelChoice, Record<AnatomyFacing, { webp: RasterAsset; png: RasterAsset }>> = {
   male: {

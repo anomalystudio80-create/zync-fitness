@@ -196,13 +196,12 @@ function KitMaskTint({
     });
   }
 
-  return (
-    <Image
-      source={source ?? { uri }}
-      style={[styles.fill, { tintColor: color, opacity }]}
-      resizeMode="stretch"
-    />
-  );
+  // Native must not tint opaque greyscale masks (iOS paints a solid rectangle).
+  // AnatomyAvatar.native uses KitSkiaStack (luminance→alpha) instead.
+  void source;
+  void color;
+  void opacity;
+  return null;
 }
 
 const styles = StyleSheet.create({

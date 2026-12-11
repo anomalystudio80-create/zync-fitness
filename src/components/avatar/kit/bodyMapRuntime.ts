@@ -4,6 +4,7 @@ import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
 import {
   KIT_ART,
   kitBaseAsset,
+  kitContentOffset,
   kitMaskAsset,
   type RasterAsset,
 } from "@/components/avatar/kit/assets";
@@ -91,10 +92,12 @@ export function useKitBodyMap({
   }, [facing, hasSelection, model, selectedSet, states, targetedSet]);
 
   const baseSource: RasterAsset = kitBaseAsset(model, facing, preferPngBase);
+  const contentOffset = useMemo(() => kitContentOffset(model, facing), [facing, model]);
 
   const onTap = useCallback(
     (locationX: number, locationY: number) => {
       if (!onSelectMuscle || !artBox) return;
+      // art-local coords already include contentOffset in compiled hit paths.
       const x = (locationX - artBox.x) / artBox.scale;
       const y = (locationY - artBox.y) / artBox.scale;
       const muscle = hitKitMuscle(model, facing, x, y);
@@ -105,7 +108,7 @@ export function useKitBodyMap({
     [artBox, facing, model, onSelectMuscle],
   );
 
-  return { layout, setLayout, artBox, onTap, zones, baseSource, active };
+  return { layout, setLayout, artBox, onTap, zones, baseSource, active, contentOffset };
 }
 
 /** Expand an app muscle selection into kit groups (for tests / callouts). */

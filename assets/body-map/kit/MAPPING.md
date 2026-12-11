@@ -34,9 +34,12 @@ The ChatGPT ceramic kit exposes **16 visual groups**. Zync stores fatigue on **1
 ## Hit / paint exclusivity
 
 Masks are mutually exclusive within a view (priority claim; zero shared lit pixels).  
-`KitImageStack` paints each zone with a CSS luminance mask + screen blend (same
-path as minimal `ImageStackBody`). Exclusive masks prevent thigh wash — do not
-wrap zones in `isolation` (that made every glow invisible on RN-web).
+Web: `KitImageStack` uses CSS luminance masks + screen blend.  
+iOS: `KitSkiaStack` reads mask luma as alpha via RuntimeEffect — never
+`Image tintColor` on opaque greyscale PNGs (that painted a solid rectangle).  
+`kitContentOffset` recenters the ~70px off-center kit crop; hit tests and
+`kitCalloutAnchor` use the same offset. Callouts frame with `KIT_ART` 640×853,
+not the minimal 720×1280 layout.
 
 Hit priority (top wins):  
 `adductors → calves → forearms → obliques → biceps → triceps → shoulders → glutes → abs → lats → lower_back → upper_back → traps → hamstrings → quads → chest`.

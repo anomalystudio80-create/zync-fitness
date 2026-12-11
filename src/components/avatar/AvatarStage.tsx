@@ -15,6 +15,8 @@ import Svg, { Circle, Defs, Ellipse, Line, RadialGradient, Stop } from "react-na
 import { AnatomyAvatar } from "@/components/avatar/AnatomyAvatar";
 import { MuscleSheet } from "@/components/avatar/MuscleSheet";
 import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
+import { USE_KIT_BODY_MAP } from "@/components/avatar/kit/assets";
+import { framedKitCalloutLayout, kitCalloutAnchor } from "@/components/avatar/kit/callout";
 import {
   framedCalloutLayout,
   minimalCalloutAnchor,
@@ -116,6 +118,17 @@ export function AvatarStage({
 
   const callout = useMemo(() => {
     if (!selection) return null;
+    if (USE_KIT_BODY_MAP) {
+      const anchor = kitCalloutAnchor(model, facing, selection);
+      if (!anchor) return null;
+      return framedKitCalloutLayout({
+        stageWidth,
+        stageHeight: bodyHeight,
+        model,
+        facing,
+        anchor,
+      });
+    }
     const anchor = minimalCalloutAnchor(model, facing, selection);
     if (!anchor) return null;
     return framedCalloutLayout({

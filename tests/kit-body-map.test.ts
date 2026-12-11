@@ -14,6 +14,8 @@ import {
   KIT_TO_APP,
   type KitGroup,
 } from "../src/components/avatar/kit/mapping.ts";
+import { kitContentOffset, KIT_ART } from "../src/components/avatar/kit/assets.ts";
+import { kitCalloutAnchor, kitBodySpan } from "../src/components/avatar/kit/callout.ts";
 import {
   hitKitGroup,
   hitKitMuscle,
@@ -133,14 +135,63 @@ test("raw path kiss is allowed; exclusive priority still picks one winner", () =
 test("AnatomyAvatar defaults to kit body map with rollback flag", () => {
   const assets = read("src/components/avatar/kit/assets.ts");
   const web = read("src/components/avatar/AnatomyAvatar.tsx");
+  const native = read("src/components/avatar/AnatomyAvatar.native.tsx");
   const stack = read("src/components/avatar/kit/KitImageStack.tsx");
+  const skia = read("src/components/avatar/kit/KitSkiaStack.tsx");
   assert.match(assets, /USE_KIT_BODY_MAP = true/);
   assert.match(web, /USE_KIT_BODY_MAP/);
   assert.match(web, /KitImageStack/);
   assert.match(web, /MinimalAnatomyAvatar/);
+  assert.match(web, /contentOffset/);
+  assert.match(native, /KitSkiaStack/);
+  assert.match(native, /contentOffset/);
+  assert.doesNotMatch(native, /tintColor/);
   assert.match(stack, /maskImage/);
   assert.match(stack, /mixBlendMode:\s*"screen"|blend="screen"/);
   assert.doesNotMatch(stack, /isolation:\s*"isolate"/);
+  assert.doesNotMatch(stack, /tintColor:\s*color/);
+  assert.match(skia, /mask\.eval\(p\)\.r/);
+});
+
+test("kit content offsets center front/back silhouettes", () => {
+  // Front crops sit ~70px right; back ~70px left — offsets cancel that.
+  assert.ok(kitContentOffset("male", "front").dx < -40);
+  assert.ok(kitContentOffset("male", "back").dx > 40);
+  assert.ok(kitContentOffset("female", "front").dx < -40);
+  assert.ok(kitContentOffset("female", "back").dx > 40);
+});
+
+test("kit callout pins land on chest/quads (not abs/ribs)", () => {
+  const chest = kitCalloutAnchor("male", "front", ["chest"]);
+  assert.ok(chest);
+  // Pecs sit in the upper third of the 853-tall kit canvas.
+  assert.ok(chest!.y < KIT_ART.height * 0.42, `chest y=${chest!.y}`);
+  assert.ok(chest!.y > KIT_ART.height * 0.18, `chest y=${chest!.y}`);
+
+  const quads = kitCalloutAnchor("male", "front", ["quads"]);
+  assert.ok(quads);
+  assert.ok(quads!.y > KIT_ART.height * 0.45, `quads y=${quads!.y}`);
+
+  const glutes = kitCalloutAnchor("male", "back", ["glutes"]);
+  assert.ok(glutes);
+  assert.ok(glutes!.y > KIT_ART.height * 0.35 && glutes!.y < KIT_ART.height * 0.65);
+
+  const stage = read("src/components/avatar/AvatarStage.tsx");
+  assert.match(stage, /kitCalloutAnchor/);
+  assert.match(stage, /framedKitCalloutLayout/);
+});
+
+test("kit body span stays inside the centered art box", () => {
+  for (const sex of ["male", "female"] as const) {
+    for (const facing of ["front", "back"] as const) {
+      const span = kitBodySpan(sex, facing);
+      assert.ok(span.left >= 0 && span.right <= KIT_ART.width, `${sex}/${facing}`);
+      assert.ok(span.right - span.left > KIT_ART.width * 0.25, `${sex}/${facing} span`);
+      // Centered figure: midpoint near canvas center after offset.
+      const mid = (span.left + span.right) / 2;
+      assert.ok(Math.abs(mid - KIT_ART.width / 2) < 40, `${sex}/${facing} mid=${mid}`);
+    }
+  }
 });
 
 test("kit-legs preview scenario lights quads adductors glutes hamstrings", () => {

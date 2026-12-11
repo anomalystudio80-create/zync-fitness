@@ -32,7 +32,7 @@ function KitAnatomyAvatar({
   active = true,
 }: AnatomyAvatarProps) {
   void compact;
-  const { layout, setLayout, artBox, onTap, zones, baseSource } = useKitBodyMap({
+  const { layout, setLayout, artBox, onTap, zones, baseSource, contentOffset } = useKitBodyMap({
     states,
     facing,
     targeted,
@@ -63,13 +63,24 @@ function KitAnatomyAvatar({
           accessibilityLabel={onSelectMuscle ? t("avatar.pickMuscle") : undefined}
         >
           <View style={[styles.art, { left: artBox.x, top: artBox.y, width: artBox.width, height: artBox.height }]}>
-            <KitImageStack
-              base={baseSource}
-              zones={zones}
-              width={artBox.width}
-              height={artBox.height}
-              active={active}
-            />
+            <View
+              style={{
+                width: artBox.width,
+                height: artBox.height,
+                transform: [
+                  { translateX: contentOffset.dx * artBox.scale },
+                  { translateY: contentOffset.dy * artBox.scale },
+                ],
+              }}
+            >
+              <KitImageStack
+                base={baseSource}
+                zones={zones}
+                width={artBox.width}
+                height={artBox.height}
+                active={active}
+              />
+            </View>
           </View>
         </Pressable>
       ) : null}

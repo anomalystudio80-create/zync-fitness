@@ -8,6 +8,7 @@ import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
 import {
   KIT_HIT_PATHS,
   KIT_ART,
+  kitContentOffset,
   type KitHitGroup,
 } from "@/components/avatar/kit/assets";
 import {
@@ -129,13 +130,15 @@ function compile(sex: BodyModelChoice, facing: AnatomyFacing): Compiled[] {
   const scaleY = KIT_ART.height / KIT_ART.sourceHeight;
   const xOffset = facing === "back" ? KIT_ART.sourceWidth : 0;
 
+  const offset = kitContentOffset(sex, facing);
   const byGroup = new Map<KitGroup, Pt[][]>();
   for (const entry of groups as KitHitGroup[]) {
     if (entry.view !== facing) continue;
     const polys = entry.paths.map((d) =>
       parsePath(d).map((p) => ({
-        x: (p.x - xOffset) * scaleX,
-        y: p.y * scaleY,
+        // Match rendered content centering (kitContentOffset).
+        x: (p.x - xOffset) * scaleX + offset.dx,
+        y: p.y * scaleY + offset.dy,
       })),
     );
     byGroup.set(entry.group, [...(byGroup.get(entry.group) ?? []), ...polys]);
