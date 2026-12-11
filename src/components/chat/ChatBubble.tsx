@@ -17,9 +17,11 @@ import Animated, {
 import { CoachAvatar } from "@/components/chat/CoachAvatar";
 import { ProposalCard } from "@/components/chat/ProposalCard";
 import { Text } from "@/components/ui/ScaledText";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
 import { MERGED } from "@/lib/mergedChrome";
-import { REWARD, UI, ZYNC } from "@/lib/theme";
+import { splitAccentGradient } from "@/lib/splitTheme";
+import { UI, ZYNC } from "@/lib/theme";
 import type { ChatMessage } from "@/types/chat";
 import { t } from "@/i18n";
 
@@ -34,12 +36,18 @@ export function ChatBubble({
   onDeclineProposal?: () => void;
   replace?: boolean;
 }) {
+  const theme = useSplitTheme();
   const isUser = message.role === "user";
 
   if (isUser) {
     return (
       <View className="mb-3 flex-row justify-end pl-12">
-        <LinearGradient colors={REWARD.pick} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.userBubble}>
+        <LinearGradient
+          colors={[...splitAccentGradient(theme)]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.userBubble, { shadowColor: theme.a }]}
+        >
           <Text style={styles.userText}>{message.text}</Text>
         </LinearGradient>
       </View>
@@ -75,6 +83,7 @@ export function ChatBubble({
 /** Typing state: three bouncing dots + "Coach is typing…" (static dots with Reduce Motion). */
 export function ThinkingBubble() {
   const reduceMotion = useReducedMotion();
+  const theme = useSplitTheme();
   return (
     <Animated.View
       entering={reduceMotion ? undefined : FadeInDown.duration(220)}
@@ -86,7 +95,7 @@ export function ThinkingBubble() {
       <CoachAvatar size={28} />
       <View style={[styles.coachBubble, styles.thinking]}>
         {[0, 1, 2].map((index) => (
-          <Dot key={index} index={index} still={reduceMotion} />
+          <Dot key={index} index={index} still={reduceMotion} color={theme.a} />
         ))}
       </View>
       <Text style={styles.typingLabel}>{t("coachUi.typing")}</Text>
@@ -94,7 +103,7 @@ export function ThinkingBubble() {
   );
 }
 
-function Dot({ index, still }: { index: number; still: boolean }) {
+function Dot({ index, still, color }: { index: number; still: boolean; color: string }) {
   const lift = useSharedValue(0);
   useEffect(() => {
     if (still) return;
@@ -115,7 +124,15 @@ function Dot({ index, still }: { index: number; still: boolean }) {
     opacity: 0.45 + lift.value * 0.55,
     transform: [{ translateY: -3 * lift.value }],
   }));
-  return <Animated.View style={[styles.dot, still && { opacity: 0.45 + index * 0.25 }, style]} />;
+  return (
+    <Animated.View
+      style={[
+        { height: 7, width: 7, borderRadius: 3.5, backgroundColor: color },
+        still && { opacity: 0.45 + index * 0.25 },
+        style,
+      ]}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -124,7 +141,6 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 8,
     paddingHorizontal: 15,
     paddingVertical: 11,
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.28,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
@@ -145,6 +161,5 @@ const styles = StyleSheet.create({
   errorBubble: { borderColor: "rgba(255,69,58,0.45)", backgroundColor: "rgba(255,69,58,0.10)" },
   errorText: { color: ZYNC.ember },
   thinking: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 16, paddingVertical: 15 },
-  dot: { height: 7, width: 7, borderRadius: 3.5, backgroundColor: ZYNC.orange },
   typingLabel: { ...TYPE.satoshi, fontSize: 12, color: UI.muted },
 });

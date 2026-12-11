@@ -423,7 +423,12 @@ export function WorkoutPlayer({
           <Text style={[styles.kicker, { color: theme.hi }]}>
             {phase === "rest" ? t("player.restKicker") : t("player.exerciseOf", { current: index + 1, total: exercises.length })}
           </Text>
-          <Text style={[styles.name, expanded && styles.nameCompact]} numberOfLines={2}>
+          <Text
+            style={[styles.name, expanded && styles.nameCompact]}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
+          >
             {current.exercise_name}
           </Text>
 
@@ -452,8 +457,6 @@ export function WorkoutPlayer({
                 progress={ringValue}
                 durationMs={reduceMotion ? 0 : 260}
                 colors={[theme.a, theme.b]}
-                glow
-                glowColor={theme.a}
               >
                 {expanded ? null : phase === "rest" ? (
                   <RingCenter label={t("player.rest")} big={formatClock(left)} sub={nextSetLabel(rows, openSet)} small />
@@ -598,7 +601,7 @@ export function WorkoutPlayer({
                     <Text numberOfLines={1} style={styles.exName}>
                       {exercise.exercise_name}
                     </Text>
-                    <Text style={[styles.exLine, active && { color: UI.peach }]}>
+                    <Text style={[styles.exLine, active && { color: theme.hi }]}>
                       {active ? `${t("player.inProgress")} · ${planLine(exercise)}` : planLine(exercise)}
                     </Text>
                   </View>
@@ -610,10 +613,22 @@ export function WorkoutPlayer({
                       const goalReps = targetReps(ghostOf(exercise).reps, exercise.reps);
                       return (
                         <View key={s} style={styles.setLine}>
-                          <Text style={[styles.setText, row.confirmed && styles.setOk, live && styles.setLive]}>
+                          <Text
+                            style={[
+                              styles.setText,
+                              row.confirmed && styles.setOk,
+                              live && [styles.setLive, { color: theme.hi }],
+                            ]}
+                          >
                             {t("player.setN", { n: s + 1 })}
                           </Text>
-                          <Text style={[styles.setText, row.confirmed && styles.setOk, live && styles.setLive]}>
+                          <Text
+                            style={[
+                              styles.setText,
+                              row.confirmed && styles.setOk,
+                              live && [styles.setLive, { color: theme.hi }],
+                            ]}
+                          >
                             {row.confirmed
                               ? t("player.repsCount", { count: row.reps ?? 0 })
                               : live
@@ -828,7 +843,7 @@ function sanitizeLog(log: ExerciseLog): ExerciseLog {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ZYNC.obsidian },
-  top: { flex: 1, paddingHorizontal: 20 },
+  top: { flex: 1, paddingHorizontal: 22 },
   topCompact: { flex: 0 },
   nav: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   iconBtn: {
@@ -841,12 +856,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: UI.cardBorder,
   },
-  navTitle: { ...TYPE.satoshiBold, flex: 1, textAlign: "center", fontSize: 15, color: ZYNC.ink },
+  navTitle: { ...TYPE.satoshiBold, flex: 1, textAlign: "center", fontSize: 15, color: ZYNC.ink, paddingHorizontal: 8 },
   segments: { flexDirection: "row", gap: 6, marginTop: 8, marginBottom: 14 },
   segment: { flex: 1, height: 5, borderRadius: 3, backgroundColor: ZYNC.line, overflow: "hidden" },
   segmentFill: { height: 5, borderRadius: 3 },
   kicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: ZYNC.orange },
-  name: { ...TYPE.clash, marginTop: 4, marginBottom: 14, fontSize: 30, lineHeight: 33, letterSpacing: -0.9, color: ZYNC.ink },
+  name: {
+    ...TYPE.clash,
+    marginTop: 4,
+    marginBottom: 14,
+    marginRight: 2,
+    paddingRight: 4,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.7,
+    color: ZYNC.ink,
+  },
   nameCompact: { fontSize: 20, lineHeight: 23, marginBottom: 8 },
   stage: { alignItems: "center" },
   // Ring copy stays near-white (70–85%) so REPS / de N / DESCANSO read on the dark center.
@@ -924,7 +949,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
     paddingTop: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     shadowColor: "#000",
     shadowOpacity: 0.28,
     shadowRadius: 16,
@@ -938,19 +963,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: UI.radius.row,
-    backgroundColor: UI.orangeTint,
     borderWidth: 1.5,
-    borderColor: UI.orangeLine,
   },
-  nextTag: { ...TYPE.satoshiBold, width: 72, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", color: ZYNC.orange },
-  nextName: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
-  nextLine: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost },
-  ex: { borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8, opacity: 0.7 },
+  nextTag: { ...TYPE.satoshiBold, width: 72, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase" },
+  nextName: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink, paddingRight: 2 },
+  nextLine: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost, paddingRight: 2 },
+  ex: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, opacity: 0.7 },
   exDone: { opacity: 1, backgroundColor: ZYNC.surface },
-  exNow: { opacity: 1, backgroundColor: "rgba(255,92,0,0.12)", borderWidth: 1, borderColor: "rgba(255,92,0,0.28)" },
   exHead: { flexDirection: "row", alignItems: "center", gap: 10 },
   exIco: {
     width: 26,
@@ -962,19 +984,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: ZYNC.line,
   },
-  exIcoDone: { backgroundColor: ZYNC.orange, borderColor: ZYNC.orange },
-  exIcoNow: { backgroundColor: "rgba(255,92,0,0.18)", borderColor: ZYNC.orange },
-  exNowDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: ZYNC.orange },
+  exNowDot: { width: 10, height: 10, borderRadius: 5 },
   exIdleDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: UI.muted },
-  exName: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
-  exLine: { ...TYPE.satoshi, marginTop: 1, fontSize: 11, color: ZYNC.ghost },
+  exName: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink, paddingRight: 2 },
+  exLine: { ...TYPE.satoshi, marginTop: 1, fontSize: 11, color: ZYNC.ghost, paddingRight: 2 },
   setsDetail: { marginTop: 6, marginLeft: 36, gap: 1 },
-  setLine: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2, paddingRight: 10 },
-  setText: { ...TYPE.satoshi, fontSize: 12, color: ZYNC.ghost },
+  setLine: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2, paddingRight: 4 },
+  setText: { ...TYPE.satoshi, fontSize: 12, color: ZYNC.ghost, fontVariant: ["tabular-nums"] },
   setOk: { color: UI.softInk },
-  setLive: { ...TYPE.satoshiBold, color: UI.peach },
+  setLive: { ...TYPE.satoshiBold },
   finishEarly: { marginTop: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12 },
-  finishEarlyText: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.orange },
+  finishEarlyText: { ...TYPE.satoshiBold, fontSize: 14 },
   feelRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   feelChip: {
     flex: 1,
@@ -985,9 +1005,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI.glassFill,
     paddingVertical: 10,
   },
-  feelChipOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   feelText: { ...TYPE.satoshi, fontSize: 12, color: ZYNC.ghost },
-  feelTextOn: { ...TYPE.satoshiBold, color: ZYNC.orange },
   note: {
     ...TYPE.satoshi,
     marginTop: 12,

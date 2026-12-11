@@ -79,6 +79,11 @@ export function themeForSplitKind(kind: SplitKind | "custom" | null | undefined)
   return makeTheme(kind);
 }
 
+/** Three-stop accent gradient for bubbles, coach mark, send button (split-driven). */
+export function splitAccentGradient(theme: SplitTheme): readonly [string, string, string] {
+  return [mixHex(theme.a, "#FFFFFF", 0.18), theme.a, mixHex(theme.a, theme.deep, 0.35)];
+}
+
 /**
  * Legacy peek allowance — heroes now keep the full figure inside the card
  * (`overflow: "hidden"`). Kept at 0 so callers that still reference it don't

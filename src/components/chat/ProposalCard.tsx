@@ -6,10 +6,12 @@ import { GradientButton } from "@/components/ui/GradientButton";
 import { IconTile } from "@/components/ui/IconRow";
 import { Text } from "@/components/ui/ScaledText";
 
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { formatExerciseVolume } from "@/lib/exerciseLog";
 import { TYPE } from "@/lib/fonts";
 import { MERGED } from "@/lib/mergedChrome";
 import { muscleLabel } from "@/lib/muscles";
+import { hexAlpha } from "@/lib/routines/splitVisual";
 import { UI, ZYNC } from "@/lib/theme";
 import type { WorkoutDraft } from "@/services/backendTypes";
 import type { ProposalState } from "@/types/chat";
@@ -37,14 +39,20 @@ export function ProposalCard({
     0,
   );
 
+  const theme = useSplitTheme();
   const isRecovery = proposal.type === "Active Recovery";
-  const tint = isRecovery ? ZYNC.steel : ZYNC.orange;
+  const tint = isRecovery ? ZYNC.steel : theme.a;
 
   return (
-    <View style={[styles.card, { borderColor: isRecovery ? "rgba(10,132,255,0.32)" : UI.orangeLine }]}>
+    <View
+      style={[
+        styles.card,
+        { borderColor: isRecovery ? "rgba(10,132,255,0.32)" : hexAlpha(theme.a, 0.4) },
+      ]}
+    >
       <LinearGradient
         pointerEvents="none"
-        colors={[isRecovery ? "rgba(10,132,255,0.12)" : "rgba(255,92,0,0.14)", "rgba(28,30,38,0)"]}
+        colors={[isRecovery ? "rgba(10,132,255,0.12)" : hexAlpha(theme.a, 0.14), "rgba(28,30,38,0)"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.6, y: 0.7 }}
         style={StyleSheet.absoluteFill}
@@ -105,15 +113,16 @@ export function ProposalCard({
 }
 
 function StatusFooter({ label, tone }: { label: string; tone: "hot" | "muted" }) {
+  const theme = useSplitTheme();
   const hot = tone === "hot";
   return (
     <View style={styles.footer}>
       <MaterialCommunityIcons
         name={hot ? "check-circle" : "clock-outline"}
         size={15}
-        color={hot ? ZYNC.orange : ZYNC.ghost}
+        color={hot ? theme.a : ZYNC.ghost}
       />
-      <Text style={[styles.footerLabel, { color: hot ? ZYNC.orange : ZYNC.ghost }]}>{label}</Text>
+      <Text style={[styles.footerLabel, { color: hot ? theme.hi : ZYNC.ghost }]}>{label}</Text>
     </View>
   );
 }

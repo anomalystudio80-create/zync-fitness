@@ -335,7 +335,7 @@ export default function ProgressScreen() {
             <View className="mt-3 flex-row gap-4">
               <LegendSwatch color={ZYNC.ember} label={t("streak.train")} />
               <LegendSwatch color={ZYNC.steel} label={t("streak.rest")} />
-              <LegendSwatch color="rgba(255,92,0,0.45)" label={t("progress.pending")} />
+              <LegendSwatch color={`${theme.a}73`} label={t("progress.pending")} />
               <LegendSwatch color={ZYNC.line} label={t("progress.open")} />
             </View>
           </GlowCard>
@@ -553,7 +553,7 @@ function DayCell({
       </View>
       <View
         className="h-1.5 w-1.5 rounded-full"
-        style={{ backgroundColor: statusMark(workout) }}
+        style={{ backgroundColor: statusMark(workout, theme.a) }}
       />
     </Pressable>
   );
