@@ -11,6 +11,12 @@ import { useZyncFonts } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
 import { SplashScreen } from "@/screens/SplashScreen";
 
+/** Prefer `/` (index → auth redirect) over any screenshot preview route. */
+export const unstable_settings = {
+  initialRouteName: "index",
+  anchor: "index",
+};
+
 export default function RootLayout() {
   return (
     <AuthProvider>
@@ -45,9 +51,8 @@ function RootNavigator() {
         animation: "fade",
       }}
     >
-      {/* Unauthenticated body-map screenshot / QA surface (Spanish sample data). */}
-      <Stack.Screen name="body-map-preview" />
-      <Stack.Screen name="today-hero-preview" />
+      {/* Launch URL `/` — redirects into the auth-gated flow. */}
+      <Stack.Screen name="index" />
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
@@ -70,10 +75,13 @@ function RootNavigator() {
           options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }}
         />
       </Stack.Protected>
-      <Stack.Screen name="routines-preview" />
-      <Stack.Screen name="theme-rollout-preview" />
       <Stack.Screen name="privacy" />
       <Stack.Screen name="terms" />
+      {/* QA / screenshot surfaces — never declare these before auth screens. */}
+      <Stack.Screen name="body-map-preview" />
+      <Stack.Screen name="today-hero-preview" />
+      <Stack.Screen name="routines-preview" />
+      <Stack.Screen name="theme-rollout-preview" />
     </Stack>
   );
 }

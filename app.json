@@ -3,7 +3,7 @@
     "name": "Zync",
     "slug": "zync-fitness",
     "scheme": "zync",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -27,7 +27,7 @@
         "NSCameraUsageDescription": "Zync uses the camera so you can photograph a meal and get an approximate calorie and macro estimate.",
         "NSPhotoLibraryUsageDescription": "Zync uses your photos so you can pick a picture of a meal and get an approximate calorie and macro estimate."
       },
-      "buildNumber": "13",
+      "buildNumber": "16",
       "usesAppleSignIn": true
     },
     "android": {
