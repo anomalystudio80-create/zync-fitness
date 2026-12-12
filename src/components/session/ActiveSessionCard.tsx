@@ -22,6 +22,7 @@ import {
 } from "@/lib/exerciseLog";
 import { FONTS } from "@/lib/fonts";
 import {
+  collectConfirmedSets,
   confirmSet,
   emptySets,
   foldConfirmedSets,
@@ -40,7 +41,7 @@ import {
 import type { WeightUnit } from "@/lib/units";
 import { fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
-import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import type { WorkoutExercise, WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
 import { MERGED } from "@/lib/mergedChrome";
 
@@ -55,7 +56,11 @@ export function ActiveSessionCard({
   logging = false,
 }: {
   workout: WorkoutWithExercises;
-  onFinish: (logs: ExerciseLog[], feedback: string | null) => void | Promise<void>;
+  onFinish: (
+    logs: ExerciseLog[],
+    feedback: string | null,
+    setRows?: WorkoutSetDraft[],
+  ) => void | Promise<void>;
   onSetLogged?: () => void;
   logging?: boolean;
 }) {
@@ -157,7 +162,11 @@ export function ActiveSessionCard({
   const finish = async () => {
     setError(null);
     try {
-      await onFinish(logs.map(sanitizeLog), composeFeedback(feel, note));
+      await onFinish(
+        logs.map(sanitizeLog),
+        composeFeedback(feel, note),
+        collectConfirmedSets(workout.exercises, setsByExercise),
+      );
     } catch (finishError) {
       setError(
         finishError instanceof Error

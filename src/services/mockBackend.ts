@@ -26,6 +26,8 @@ import type {
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutWithExercises,
   CoachMessage,
   FuelEntry,
@@ -45,6 +47,7 @@ type MockDb = {
   muscle_states: MuscleState[];
   workouts: Workout[];
   workout_exercises: WorkoutExercise[];
+  workout_sets: WorkoutSet[];
   messages: CoachMessage[];
   fuel_targets: FuelTarget[];
   fuel_entries: FuelEntry[];
@@ -245,6 +248,7 @@ function buildSeed(): MockDb {
     muscle_states: muscleStates,
     workouts,
     workout_exercises: exercises,
+    workout_sets: [],
     messages: [],
     fuel_targets: [],
     fuel_entries: [],
@@ -294,6 +298,7 @@ class MockBackend implements Backend {
       muscle_states: db.muscle_states ?? [],
       workouts: db.workouts ?? [],
       workout_exercises: db.workout_exercises ?? [],
+      workout_sets: db.workout_sets ?? [],
       messages: db.messages ?? [],
       fuel_targets: db.fuel_targets ?? [],
       fuel_entries: db.fuel_entries ?? [],
@@ -552,13 +557,19 @@ class MockBackend implements Backend {
     const date = draft.date ?? today();
 
     // One workout per day keeps "today's plan" unambiguous, so a second
-    // creation for the same date replaces the first.
+    // creation for the same date replaces the first. Mirrors Postgres:
+    // deleting the workout cascades to workout_exercises and workout_sets.
+    // Finish never takes this path (it updates exercise rows in place).
     const previous = db.workouts.filter(
       (workout) => workout.user_id === userId && workout.date === date,
     );
-    for (const stale of previous) {
+    const staleIds = new Set(previous.map((workout) => workout.id));
+    if (staleIds.size > 0) {
+      db.workout_sets = db.workout_sets.filter(
+        (set) => !staleIds.has(set.workout_id),
+      );
       db.workout_exercises = db.workout_exercises.filter(
-        (exercise) => exercise.workout_id !== stale.id,
+        (exercise) => !staleIds.has(exercise.workout_id),
       );
     }
     db.workouts = db.workouts.filter(
@@ -622,6 +633,55 @@ class MockBackend implements Backend {
     Object.assign(exercise, patch);
     await this.persist();
     return { ...exercise };
+  }
+
+  async insertWorkoutSets(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void> {
+    if (rows.length === 0) return;
+    const db = await this.load();
+    const now = new Date().toISOString();
+    for (const row of rows) {
+      const duplicate = db.workout_sets.some(
+        (set) =>
+          set.workout_exercise_id === row.workout_exercise_id &&
+          set.set_index === row.set_index,
+      );
+      if (duplicate) {
+        throw new Error(
+          `Failed to save sets: duplicate set_index ${row.set_index} for exercise ${row.workout_exercise_id}`,
+        );
+      }
+      db.workout_sets.push({
+        id: createId(),
+        user_id: userId,
+        workout_id: workoutId,
+        workout_exercise_id: row.workout_exercise_id,
+        set_index: row.set_index,
+        reps: row.reps ?? null,
+        weight_kg: row.weight_kg ?? null,
+        rir: row.rir ?? null,
+        side: row.side ?? null,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+    await this.persist();
+  }
+
+  async getWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
+    const db = await this.load();
+    return db.workout_sets
+      .filter((set) => set.workout_id === workoutId)
+      .sort((a, b) => {
+        if (a.workout_exercise_id === b.workout_exercise_id) {
+          return a.set_index - b.set_index;
+        }
+        return a.workout_exercise_id.localeCompare(b.workout_exercise_id);
+      })
+      .map((set) => ({ ...set }));
   }
 
   // --- streaks --------------------------------------------------------------
