@@ -11,6 +11,7 @@ import { Body, Heading, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import type { ReadinessBandItem, ReadinessView } from "@/lib/readiness";
 import { SLEEP_NIGHTS, type SleepNight } from "@/lib/sleepCheck";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import type { ProtocolDay } from "@/services/aiCoach";
 import { t } from "@/i18n";
@@ -235,10 +236,10 @@ const styles = StyleSheet.create({
   caption: { flex: 1, fontSize: 13, lineHeight: 18, color: ZYNC.ghost },
   band: { fontSize: 11, letterSpacing: 1.2 },
   bandCard: {
-    borderRadius: UI.radius.row,
+    borderRadius: MERGED.radius.chip,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: UI.sunken,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },

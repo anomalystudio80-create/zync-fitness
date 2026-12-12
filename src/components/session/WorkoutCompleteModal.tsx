@@ -5,6 +5,7 @@ import ViewShot, { type ViewShotRef } from "react-native-view-shot";
 
 import { RewardModal } from "@/components/reward/RewardModal";
 import { Text } from "@/components/ui/ScaledText";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import type { FlexCardData } from "@/lib/flexCard";
 import { TYPE } from "@/lib/fonts";
 import { UI, ZYNC } from "@/lib/theme";
@@ -31,6 +32,7 @@ export function WorkoutCompleteModal({
   info: WorkoutCompleteInfo | null;
   onClose: () => void;
 }) {
+  const theme = useSplitTheme();
   const shot = useRef<ViewShotRef>(null);
   const [sharing, setSharing] = useState(false);
   if (!data) return null;
@@ -54,6 +56,7 @@ export function WorkoutCompleteModal({
   return (
     <RewardModal
       visible
+      showMascot
       icon={data.isRecovery ? "spa-outline" : "trophy-outline"}
       titleTop={t("complete.titleTop")}
       titleAccent={t("complete.titleAccent")}
@@ -75,12 +78,17 @@ export function WorkoutCompleteModal({
     >
       <Text style={styles.woLine}>{name}</Text>
       <View style={styles.highlightWrap}>
-        <View style={styles.highlight}>
+        <View
+          style={[
+            styles.highlight,
+            { borderColor: `${theme.a}59`, backgroundColor: `${theme.a}24` },
+          ]}
+        >
           <Text style={styles.highlightText}>
             {kcal > 0 ? `+${kcal.toLocaleString()} kcal · ` : ""}
             {t("complete.streakExtended")}
           </Text>
-          <MaterialCommunityIcons name="fire" size={16} color={ZYNC.orange} />
+          <MaterialCommunityIcons name="fire" size={16} color={theme.hi} />
         </View>
       </View>
 
@@ -91,24 +99,29 @@ export function WorkoutCompleteModal({
       </View>
 
       <ViewShot ref={shot} options={{ format: "png", quality: 1, result: "tmpfile" }} style={styles.shotWrap}>
-        <View style={styles.shareCard}>
+        <View
+          style={[
+            styles.shareCard,
+            { borderColor: `${theme.a}73`, backgroundColor: theme.deep },
+          ]}
+        >
           <View style={styles.brandRow}>
-            <MaterialCommunityIcons name="lightning-bolt" size={18} color={ZYNC.orange} />
+            <MaterialCommunityIcons name="lightning-bolt" size={18} color={theme.hi} />
             <Text style={styles.word}>ZYNC</Text>
           </View>
           <Text style={styles.wo}>{name}</Text>
           {data.insight ? <Text style={styles.insight}>{data.insight}</Text> : null}
           <View style={styles.facts}>
-            <Fact label={t("complete.factMin", { count: data.durationMin })} />
-            {kcal > 0 ? <Fact label={`${kcal.toLocaleString()} kcal`} /> : null}
-            <Fact label={streakLine} />
+            <Fact label={t("complete.factMin", { count: data.durationMin })} accent={theme.a} />
+            {kcal > 0 ? <Fact label={`${kcal.toLocaleString()} kcal`} accent={theme.a} /> : null}
+            <Fact label={streakLine} accent={theme.a} />
           </View>
         </View>
       </ViewShot>
 
       {data.recapLines && data.recapLines.length > 0 ? (
         <View style={styles.recapBox}>
-          <Text style={styles.recapKicker}>{t("recap.afterSession")}</Text>
+          <Text style={[styles.recapKicker, { color: theme.hi }]}>{t("recap.afterSession")}</Text>
           {data.recapLines.map((line) => (
             <Text key={line} style={styles.recapLine}>
               {line}
@@ -131,9 +144,14 @@ function Stat({ value, label, divider }: { value: string; label: string; divider
   );
 }
 
-function Fact({ label }: { label: string }) {
+function Fact({ label, accent = ZYNC.orange }: { label: string; accent?: string }) {
   return (
-    <View style={styles.fact}>
+    <View
+      style={[
+        styles.fact,
+        { borderColor: `${accent}47`, backgroundColor: `${accent}24` },
+      ]}
+    >
       <Text style={styles.factText} maxFontSizeMultiplier={1.15}>
         {label}
       </Text>
@@ -142,7 +160,17 @@ function Fact({ label }: { label: string }) {
 }
 
 const styles = StyleSheet.create({
-  woLine: { ...TYPE.satoshi, marginTop: 8, textAlign: "center", fontSize: 15, color: ZYNC.ghost },
+  woLine: {
+    ...TYPE.satoshiBold,
+    marginTop: 8,
+    textAlign: "center",
+    fontSize: 17,
+    letterSpacing: 0.2,
+    color: ZYNC.ink,
+    textShadowColor: "rgba(0,0,0,0.55)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
   highlightWrap: { alignItems: "center" },
   highlight: {
     marginTop: 14,
@@ -151,8 +179,6 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.35)",
-    backgroundColor: UI.orangeTint,
     paddingHorizontal: 16,
     paddingVertical: 9,
   },
@@ -174,8 +200,6 @@ const styles = StyleSheet.create({
   shareCard: {
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: UI.orangeLine,
-    backgroundColor: "#2A1A14",
     paddingTop: 16,
     paddingHorizontal: 18,
     paddingBottom: 14,
@@ -188,8 +212,6 @@ const styles = StyleSheet.create({
   fact: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.28)",
-    backgroundColor: "rgba(255,92,0,0.14)",
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
@@ -215,6 +237,6 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 4,
   },
-  recapKicker: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", color: ZYNC.orange },
+  recapKicker: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase" },
   recapLine: { ...TYPE.satoshi, fontSize: 13, lineHeight: 18, color: ZYNC.ink },
 });

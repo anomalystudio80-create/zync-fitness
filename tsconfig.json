@@ -19,6 +19,8 @@
   "exclude": [
     "node_modules",
     "supabase/functions",
-    "tests"
+    "tests",
+    "scripts",
+    "src/components/avatar/art/build.ts"
   ]
 }

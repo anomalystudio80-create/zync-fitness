@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/SectionHeading";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { formatHudDate, today } from "@/lib/dates";
@@ -52,6 +53,7 @@ const SLOT_LABEL: Record<FuelSlot, string> = {
 
 export default function FuelScreen() {
   useI18n();
+  const theme = useSplitTheme();
   const { session, profile } = useAuth();
   const { protocol } = useUserProfile();
   const {
@@ -211,7 +213,7 @@ export default function FuelScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }} glow>
+    <Screen edges={{ bottom: false }} glow="data">
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 28 }}
@@ -245,8 +247,10 @@ export default function FuelScreen() {
                         stroke={9}
                         progress={target.calories > 0 ? Math.min(1, eaten.calories / target.calories) : 0}
                         glow={overBy <= 0 && eaten.calories >= target.calories * 0.95}
+                        colors={[theme.a, theme.b]}
+                        glowColor={theme.a}
                       >
-                        <MaterialCommunityIcons name="fire" size={24} color={overBy > 0 ? ZYNC.ember : ZYNC.orange} />
+                        <MaterialCommunityIcons name="fire" size={24} color={overBy > 0 ? ZYNC.ember : theme.hi} />
                       </ProgressRing>
                       <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.hero}>
@@ -279,7 +283,7 @@ export default function FuelScreen() {
                         label={t("fuel.carbs")}
                         eaten={eaten.carbs}
                         goal={target.carbs_g}
-                        tint={ZYNC.orange}
+                        tint={theme.hi}
                       />
                       <MacroBar
                         label={t("fuel.fat")}

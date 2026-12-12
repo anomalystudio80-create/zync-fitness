@@ -26,13 +26,17 @@ type ProgressRingProps = {
   delayMs?: number;
   durationMs?: number;
   trackColor?: string;
+  /** Arc gradient start → end. Defaults to brand orange → amber. */
+  colors?: readonly [string, string];
+  /** Outer glow color (iOS shadow follows the stroke). */
+  glowColor?: string;
   /** Orange outer glow (iOS shadow follows the stroke). */
   glow?: boolean;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Orange→amber arc on a dark track, starting at 12 o'clock. Respects Reduce Motion. */
+/** Gradient arc on a dark track, starting at 12 o'clock. Respects Reduce Motion. */
 export function ProgressRing({
   size,
   stroke,
@@ -41,6 +45,8 @@ export function ProgressRing({
   delayMs = 0,
   durationMs = 900,
   trackColor = "#262833",
+  colors = [ZYNC.orange, RING_AMBER],
+  glowColor,
   glow = false,
   children,
   style,
@@ -51,6 +57,8 @@ export function ProgressRing({
   const circumference = 2 * Math.PI * radius;
   const target = clamp(progress);
   const value = useSharedValue(reduceMotion ? target : clamp(from ?? target));
+  const [fromColor, toColor] = colors;
+  const shadow = glowColor ?? fromColor;
 
   useEffect(() => {
     if (reduceMotion) {
@@ -66,12 +74,12 @@ export function ProgressRing({
   }));
 
   return (
-    <View style={[{ width: size, height: size }, glow && styles.glow, style]}>
+    <View style={[{ width: size, height: size }, glow && [styles.glow, { shadowColor: shadow }], style]}>
       <Svg width={size} height={size} style={{ transform: [{ rotate: "-90deg" }] }}>
         <Defs>
           <LinearGradient id={`r${id}`} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={ZYNC.orange} />
-            <Stop offset="1" stopColor={RING_AMBER} />
+            <Stop offset="0" stopColor={fromColor} />
+            <Stop offset="1" stopColor={toColor} />
           </LinearGradient>
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={radius} stroke={trackColor} strokeWidth={stroke} fill="none" />
@@ -99,7 +107,6 @@ function clamp(value: number): number {
 const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   glow: {
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.6,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 0 },

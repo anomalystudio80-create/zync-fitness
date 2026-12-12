@@ -14,6 +14,7 @@ import { SHEET_KICKER, SHEET_TITLE, SheetChrome } from "@/components/ui/SheetChr
 import { Body, Heading } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import type { AdjustmentPreview } from "@/lib/sessionAdjustments";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 import type { WorkoutWithExercises } from "@/types/database";
@@ -130,19 +131,19 @@ const styles = StyleSheet.create({
   body: { fontSize: 14, lineHeight: 20, color: UI.softInk },
   preview: {
     marginTop: 14,
-    borderRadius: UI.radius.row,
+    borderRadius: MERGED.radius.chip,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: UI.sunken,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   lifts: { marginTop: 12, gap: 8 },
   lift: {
-    borderRadius: UI.radius.row,
+    borderRadius: MERGED.radius.chip,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: UI.sunken,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },

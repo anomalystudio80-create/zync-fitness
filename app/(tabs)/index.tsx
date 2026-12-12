@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useIsFocused } from "expo-router";
 import { type ComponentProps, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+
 import { Text } from "@/components/ui/ScaledText";
 
 import { AvatarStage } from "@/components/avatar/AvatarStage";
@@ -11,30 +12,45 @@ import { AdjustSheet } from "@/components/session/AdjustSheet";
 import { PreWorkoutSheet } from "@/components/session/PreWorkoutSheet";
 import { WorkoutCompleteModal } from "@/components/session/WorkoutCompleteModal";
 import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
-import { Confetti, RewardBackdrop } from "@/components/reward/RewardBackdrop";
-import { StreakBanner, TodayDoneCard, TodayHeader, TodayPickCard, WeekCard } from "@/components/today/TodayHero";
+import { Confetti } from "@/components/reward/RewardBackdrop";
+import { ReadinessPill } from "@/components/today/ReadinessPill";
+import { HoyMergedHero, HoyStatsRow } from "@/components/today/HoyMergedHero";
+import {
+  StreakBanner,
+  TodayDoneCard,
+  TodayHeader,
+  TodayReadinessRow,
+  WeekCard,
+} from "@/components/today/TodayHero";
 import { RestTimer } from "@/components/session/RestTimer";
 import { TodayPrimaryCard } from "@/components/session/TodayPrimaryCard";
 import { ReadinessSheet } from "@/components/readiness/ReadinessSheet";
 import { StreakSheet } from "@/components/streak/StreakSheet";
 import { GlowCard } from "@/components/ui/GlowCard";
-import { IconRow, IconTile } from "@/components/ui/IconRow";
+import { IconRow } from "@/components/ui/IconRow";
 import { Pill } from "@/components/ui/Pill";
 import { ModuleSlot } from "@/components/ui/ModuleSlot";
 import { Screen } from "@/components/ui/Screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Body, Label } from "@/components/ui/Typography";
+import { Body } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { usePaywallMoments } from "@/hooks/usePaywallMoments";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
-import { TYPE } from "@/lib/fonts";
 import { muscleLabel } from "@/lib/muscles";
 import { matchingProtocolDay, protocolDayMuscleGroups } from "@/lib/protocolSession";
+import { matchingRoutineDay, routineDayMuscleGroups } from "@/lib/routines";
 import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
 import { estimateWorkoutDuration } from "@/lib/sessionDuration";
 import { describeStreak } from "@/lib/streaks";
-import { greetingFor, shouldCelebrate, summarizeWeek, workoutKcal } from "@/lib/weekProgress";
+import {
+  greetingFor,
+  shouldCelebrate,
+  splitMinutes,
+  summarizeWeek,
+  workoutKcal,
+} from "@/lib/weekProgress";
 import type { WorkoutWithExercises } from "@/types/database";
 import { easePendingWorkout } from "@/lib/easePlan";
 import { describeReadiness } from "@/lib/readiness";
@@ -44,6 +60,7 @@ import {
   previewShortSession,
   type AdjustmentPreview,
 } from "@/lib/sessionAdjustments";
+import { MERGED } from "@/lib/mergedChrome";
 import { ZYNC } from "@/lib/theme";
 import { t, useI18n } from "@/i18n";
 import { today } from "@/lib/dates";
@@ -52,6 +69,7 @@ type AdjustKind = "shorten" | "missed" | "equipment";
 
 export default function TodayScreen() {
   useI18n();
+  const theme = useSplitTheme();
   const { session, profile } = useAuth();
   const { bio, protocol, protocolStatus, protocolError, saveBioProfile } = useUserProfile();
   const {
@@ -75,6 +93,7 @@ export default function TodayScreen() {
     sessionStarted,
     startProtocolSession,
     selectProtocolDay,
+    selectCustomRoutineDay,
     selectedProtocolDay,
     loggedToday,
     sleep,
@@ -84,6 +103,7 @@ export default function TodayScreen() {
     sessionRecap,
     applyPendingDraft,
     applyMissedYesterday,
+    activeCustomRoutine,
   } = useTodayBoard();
 
   const todayFocused = useIsFocused();
@@ -91,10 +111,14 @@ export default function TodayScreen() {
   const showLogger = Boolean(pending && sessionStarted);
   const scrollRef = useRef<ScrollView>(null);
   const scrolledToLogger = useRef(false);
+  const scrollY = useRef(0);
+  const viewportHeight = useRef(0);
+  const mapSectionY = useRef(0);
+  const mapStageY = useRef(0);
   const [streakOpen, setStreakOpen] = useState(false);
   const [readinessOpen, setReadinessOpen] = useState(false);
   const [showProtocol, setShowProtocol] = useState(false);
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(true);
   const [adjustKind, setAdjustKind] = useState<AdjustKind | null>(null);
   const [preview, setPreview] = useState<AdjustmentPreview | null>(null);
   const [adjusting, setAdjusting] = useState(false);
@@ -139,14 +163,26 @@ export default function TodayScreen() {
   );
   const easedPlan = pending ? easePendingWorkout(pending) : null;
   const protocolDay = protocol?.split.find((entry) => entry.day === selectedProtocolDay);
+  const customDay = activeCustomRoutine?.days.find((entry) => entry.day === selectedProtocolDay);
   const mapTargets = [
     ...new Set([
-      ...(protocolDay ? protocolDayMuscleGroups(protocolDay) : []),
+      ...(customDay ? routineDayMuscleGroups(customDay) : []),
+      ...(protocolDay && !activeCustomRoutine ? protocolDayMuscleGroups(protocolDay) : []),
       ...targetMuscles,
     ]),
   ];
 
   const isRecoveryPlan = pending?.type === "Active Recovery";
+  // Scroll the muscle detail into view, but never past the top of the body, so the
+  // lifted muscle stays on screen even on an iPhone SE.
+  const revealMapDetail = ({ stageTop, detailBottom }: { stageTop: number; detailBottom: number }) => {
+    const cardTop = mapSectionY.current + mapStageY.current;
+    const wanted = cardTop + detailBottom + 16 - viewportHeight.current;
+    const target = Math.min(wanted, cardTop + stageTop - 8);
+    if (viewportHeight.current > 0 && target > scrollY.current + 1) {
+      scrollRef.current?.scrollTo({ y: target, animated: true });
+    }
+  };
   const startAndRevealLogger = () => {
     scrolledToLogger.current = false;
     startProtocolSession();
@@ -194,10 +230,17 @@ export default function TodayScreen() {
         history: recentWorkouts,
         todaySession,
         today: todayDate,
-        weeklyTarget: protocol?.split.length ?? null,
+        weeklyTarget: activeCustomRoutine?.days.length ?? protocol?.split.length ?? null,
         weightKg,
       }),
-    [protocol?.split.length, recentWorkouts, todayDate, todaySession, weightKg],
+    [
+      activeCustomRoutine?.days.length,
+      protocol?.split.length,
+      recentWorkouts,
+      todayDate,
+      todaySession,
+      weightKg,
+    ],
   );
   const streakView = describeStreak(profile);
   const firstName = profile?.display_name?.trim().split(/\s+/)[0] ?? "";
@@ -205,6 +248,10 @@ export default function TodayScreen() {
   const workoutName = (workout: WorkoutWithExercises | null): string => {
     if (!workout) return t("today.noPlan");
     if (workout.type === "Active Recovery") return t("proposal.recovery");
+    if (activeCustomRoutine) {
+      const customMatch = matchingRoutineDay(workout, activeCustomRoutine);
+      if (customMatch) return customMatch.name;
+    }
     const matched = protocol ? matchingProtocolDay(workout, protocol) : null;
     return matched?.title ?? protocolDay?.title ?? workout.exercises[0]?.exercise_name ?? t("progress.plannedWorkout");
   };
@@ -217,6 +264,18 @@ export default function TodayScreen() {
   ]
     .filter(Boolean)
     .join("  ·  ");
+  const sessionChips = [
+    sessionMinutes > 0 ? t("todayHero.minutes", { count: sessionMinutes }) : null,
+    shownSession && shownSession.exercises.length > 0
+      ? t("todayHero.exercises", { count: shownSession.exercises.length })
+      : null,
+  ].filter((chip): chip is string => Boolean(chip));
+  const mergedSubtitle = [...sessionChips, theme.ghost !== "ZYNC" ? theme.ghost : null]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
+  const weekActive = splitMinutes(week.activeMinutes);
+  const weekActiveLabel =
+    weekActive.hours > 0 ? `${weekActive.hours}h ${weekActive.minutes}m` : `${weekActive.minutes}m`;
 
   // First view after today's check-in: play the streak celebration once (per local day).
   useEffect(() => {
@@ -292,12 +351,9 @@ export default function TodayScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }} glow={loggedToday ? false : "subtle"}>
+    <Screen edges={{ bottom: false }} glow={loggedToday ? "celebrate" : "stage"}>
       {loggedToday ? (
-        <>
-          <RewardBackdrop heightFraction={0.5} animateIn={celebrating} breathe={celebrating} intensity={celebrating ? 1 : 0.72} orangeBloom />
-          <Confetti play={celebrating} topInset={insets.top} />
-        </>
+        <Confetti play={celebrating} topInset={insets.top} colors={[theme.a, theme.b, theme.hi, ZYNC.ink]} />
       ) : null}
       <View className="relative flex-1 overflow-visible">
       <ScrollView
@@ -308,6 +364,13 @@ export default function TodayScreen() {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(event) => {
+          viewportHeight.current = event.nativeEvent.layout.height;
+        }}
       >
         <View className="px-5">
           <TodayHeader
@@ -328,37 +391,56 @@ export default function TodayScreen() {
             onStreakPress={() => setStreakOpen(true)}
           />
           {loggedToday && streakView.count > 0 ? <StreakBanner count={streakView.count} celebrate={celebrating} /> : null}
-          <WeekCard summary={week} celebrate={celebrating} />
 
           {shownSession && !protocolError ? (
             loggedToday ? (
-              <TodayDoneCard
-                name={workoutName(shownSession)}
-                meta={sessionMeta}
-                streak={streakView.count}
-                note={sessionRecap ? t(sessionRecap.nextStepKey, sessionRecap.nextStepParams) : null}
-                onCoach={() => router.push("/coach")}
-              />
+              <>
+                <WeekCard summary={week} celebrate={celebrating} />
+                <TodayDoneCard
+                  name={workoutName(shownSession)}
+                  meta={sessionMeta}
+                  streak={streakView.count}
+                  note={sessionRecap ? t(sessionRecap.nextStepKey, sessionRecap.nextStepParams) : null}
+                  onCoach={() => router.push("/coach")}
+                  readiness={
+                    <ReadinessPill
+                      score={readiness}
+                      kind={readinessView.kind}
+                      variant="surface"
+                      onPress={() => setReadinessOpen(true)}
+                    />
+                  }
+                />
+              </>
             ) : (
-              <TodayPickCard
-                name={workoutName(shownSession)}
-                meta={sessionMeta}
-                coachLabel={t("todayHero.talkCoach")}
-                onCoach={() => router.push("/coach")}
-                primaryLabel={
-                  isRecoveryPlan
-                    ? t("session.checkInRestCaps")
-                    : sessionStarted
-                      ? t("todayHero.continueWorkout")
-                      : t("todayHero.startWorkout")
-                }
-                primaryIcon={isRecoveryPlan ? "spa-outline" : "play"}
-                primaryDisabled={isRecoveryPlan && sessionStarted}
-                onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
-              />
+              <>
+                <HoyMergedHero
+                  name={workoutName(shownSession)}
+                  subtitle={mergedSubtitle}
+                  week={week}
+                  coachLabel={t("todayHero.talkCoach")}
+                  onCoach={() => router.push("/coach")}
+                  primaryLabel={
+                    isRecoveryPlan
+                      ? t("session.checkInRestCaps")
+                      : sessionStarted
+                        ? t("todayHero.continueWorkout")
+                        : t("todayHero.startWorkout")
+                  }
+                  primaryIcon={isRecoveryPlan ? "spa-outline" : "play"}
+                  primaryDisabled={isRecoveryPlan && sessionStarted}
+                  onPrimary={() => (sessionStarted && !isRecoveryPlan ? setPlayerOpen(true) : requestStart())}
+                />
+                <HoyStatsRow
+                  kcal={week.kcal}
+                  activeLabel={weekActiveLabel}
+                  emphasize={theme.id === "brand"}
+                />
+              </>
             )
           ) : (
             <View className="mt-4">
+              <WeekCard summary={week} celebrate={celebrating} />
               <TodayPrimaryCard
                 pending={pending}
                 todaySession={todaySession}
@@ -379,19 +461,28 @@ export default function TodayScreen() {
                     : undefined
                 }
               />
+              <View className="mt-4 flex-row flex-wrap gap-2">
+                <ReadinessPill
+                  score={readiness}
+                  kind={readinessView.kind}
+                  variant="surface"
+                  onPress={() => setReadinessOpen(true)}
+                />
+              </View>
             </View>
           )}
+        </View>
 
-          <View className="mt-4 flex-row flex-wrap gap-2">
-            <Chip
-              icon="heart-pulse"
-              tint={ZYNC.orange}
-              label={readiness === null ? "—" : `${readiness}`}
-              hint={t("today.ready")}
+        {!loggedToday && shownSession && !protocolError ? (
+          <View className="mt-1 px-5">
+            <TodayReadinessRow
+              score={readiness}
+              kind={readinessView.kind}
+              headline={readinessView.headline}
               onPress={() => setReadinessOpen(true)}
             />
           </View>
-        </View>
+        ) : null}
 
         {!loggedToday && !showLogger ? (
           <View className="mt-3 px-5 flex-row flex-wrap gap-2">
@@ -439,7 +530,7 @@ export default function TodayScreen() {
           </GlowCard>
         </View>
 
-        {protocol ? (
+        {protocol && !activeCustomRoutine ? (
           <View className="mt-3 px-5">
             <GlowCard contentStyle={styles.rowCard}>
               <IconRow
@@ -472,12 +563,48 @@ export default function TodayScreen() {
             ) : null}
           </View>
         ) : null}
+        {activeCustomRoutine ? (
+          <View className="mt-3 px-5">
+            <GlowCard contentStyle={styles.rowCard}>
+              <IconRow
+                icon="dumbbell"
+                title={activeCustomRoutine.name}
+                subtitle={t("routines.active")}
+                onPress={() => router.push(`/routines/${activeCustomRoutine.id}`)}
+              />
+              <View style={styles.customDays}>
+                {activeCustomRoutine.days.map((day) => {
+                  const on = day.day === selectedProtocolDay;
+                  return (
+                    <Pressable
+                      key={day.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      disabled={sessionStarted || loggedToday}
+                      onPress={() => selectCustomRoutineDay(day.day)}
+                      style={[styles.customDayChip, on && styles.customDayChipOn]}
+                    >
+                      <Text style={[styles.customDayText, on && styles.customDayTextOn]} numberOfLines={1}>
+                        {day.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </GlowCard>
+          </View>
+        ) : null}
 
-        <View className="mt-3 px-5">
+        <View
+          className="mt-3 px-5"
+          onLayout={(event) => {
+            mapSectionY.current = event.nativeEvent.layout.y;
+          }}
+        >
           <GlowCard contentStyle={styles.rowCard}>
             <IconRow
               icon="human"
-              tint={ZYNC.ember}
+              tint={theme.hi}
               title={t("today.bodyMap")}
               onPress={() => setShowMap((open) => !open)}
               right={
@@ -490,15 +617,21 @@ export default function TodayScreen() {
             />
           </GlowCard>
           {showMap ? (
-            <View className="mt-2">
+            <View
+              className="mt-2"
+              onLayout={(event) => {
+                mapStageY.current = event.nativeEvent.layout.y;
+              }}
+            >
               <AvatarStage
                 states={snapshot?.byMuscle ?? {}}
                 caption={caption}
-                height={400}
                 targetMuscles={mapTargets}
+                recentWorkouts={recentWorkouts}
                 onMarkSore={markSore}
                 onMarkRecovered={markRecovered}
                 onTargetToday={targetToday}
+                onRevealDetail={revealMapDetail}
               />
               {targetMuscles.length > 0 ? (
                 <Body style={styles.targetHint}>
@@ -604,71 +737,42 @@ function AdjustChip({
   return <Pill label={label} icon={icon} tone="ghost" onPress={onPress} accessibilityLabel={label} />;
 }
 
-function Chip({
-  icon,
-  tint,
-  label,
-  hint,
-  onPress,
-}: {
-  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
-  tint: string;
-  label: string;
-  hint: string;
-  onPress?: () => void;
-}) {
-  const body = (
-    <>
-      <IconTile icon={icon} tint={tint} size={28} />
-      <Text style={styles.chipValue}>{label}</Text>
-      <Label style={styles.chipHint}>{hint}</Label>
-    </>
-  );
-
-  if (!onPress) return <View style={styles.chip}>{body}</View>;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t("today.openReadiness", { label, hint })}
-      onPress={onPress}
-      style={styles.chip}
-    >
-      {body}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   targetHint: {
     marginTop: 8,
     fontSize: 11,
     color: ZYNC.ghost,
   },
-  chip: {
-    minHeight: 52,
-    paddingVertical: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.30)",
-    backgroundColor: ZYNC.surface,
-    paddingLeft: 10,
-    paddingRight: 14,
-  },
   rowCard: {
     paddingVertical: 2,
     paddingHorizontal: 14,
   },
-  chipValue: {
-    ...TYPE.clash,
-    fontSize: 17,
-    color: ZYNC.ink,
+  customDays: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 4,
+    paddingBottom: 12,
+    paddingTop: 4,
   },
-  chipHint: {
-    fontSize: 10,
-    letterSpacing: 1,
+  customDayChip: {
+    borderRadius: MERGED.radius.pill,
+    borderWidth: 1,
+    borderColor: MERGED.pillBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: MERGED.pill,
+    maxWidth: "100%",
+  },
+  customDayChipOn: {
+    borderColor: ZYNC.orange,
+    backgroundColor: "rgba(255,92,0,0.12)",
+  },
+  customDayText: {
+    fontSize: 13,
+    color: ZYNC.ghost,
+  },
+  customDayTextOn: {
+    color: ZYNC.ink,
   },
 });

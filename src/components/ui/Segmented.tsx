@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "rea
 
 import { Text } from "@/components/ui/ScaledText";
 import { TYPE } from "@/lib/fonts";
-import { UI, ZYNC } from "@/lib/theme";
+import { MERGED } from "@/lib/mergedChrome";
+import { ZYNC } from "@/lib/theme";
 
 /** Two-to-four option segmented control (units, language, toggles). Orange thumb on a sunken track. */
 export function Segmented<T extends string>({
@@ -46,10 +47,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 4,
     padding: 4,
-    borderRadius: 999,
+    borderRadius: MERGED.radius.pill,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: UI.sunken,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
   },
   option: { flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", borderRadius: 999, paddingHorizontal: 12 },
   on: {

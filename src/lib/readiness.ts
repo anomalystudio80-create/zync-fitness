@@ -8,9 +8,27 @@ import type { ProtocolDay, TrainingProtocol } from "@/services/aiCoach";
 import type { FatigueSnapshot } from "@/services/database";
 import type { WorkoutWithExercises } from "@/types/database";
 import type { SleepNight } from "@/lib/sleepCheck";
+import { ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
 export type ReadinessKind = "loading" | "baseline" | "clear" | "around" | "hold";
+
+/** Accent for the Today readiness pill icon + score by verdict. */
+export function readinessAccent(kind: ReadinessKind): string {
+  switch (kind) {
+    case "hold":
+      return ZYNC.ember;
+    case "around":
+      return ZYNC.orange;
+    case "baseline":
+      return ZYNC.steel;
+    case "clear":
+      return ZYNC.orange;
+    case "loading":
+    default:
+      return ZYNC.ghost;
+  }
+}
 
 export type ReadinessBandItem = {
   muscle: MuscleGroup;

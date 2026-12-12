@@ -22,6 +22,14 @@ import type {
 } from "@/services/ai/types";
 import type { MuscleState, UserProfile, WorkoutWithExercises } from "@/types/database";
 
+/** Optional Premium custom-routine day that owns Today (title + focus muscles). */
+export type CustomPlanDay = {
+  day: number;
+  title: string;
+  focusMuscles: MuscleGroup[];
+  otherTitles?: string[];
+};
+
 /** Packs live app state into the JSON the trainer endpoint expects. */
 export function buildTrainerContext(
   profile: UserProfile,
@@ -33,8 +41,9 @@ export function buildTrainerContext(
   sleep: SleepNight | null = null,
   selectedProtocolDay: number | null = null,
   coachTone: CoachTone | null = null,
+  customPlan: CustomPlanDay | null = null,
 ): TrainerContext {
-  const plan = toTodayPlan(recent, protocol, selectedProtocolDay);
+  const plan = toTodayPlan(recent, protocol, selectedProtocolDay, customPlan);
   return {
     objective: profile.objective,
     ai_brief: [OBJECTIVE_META[profile.objective].aiBrief, prefsBrief(profile)]
@@ -42,7 +51,9 @@ export function buildTrainerContext(
       .join(" "),
     biological_sex: profile.biological_sex,
     training_protocol: protocol ? summarizeProtocol(protocol) : null,
-    protocol_focus_muscles: protocolFocusMuscles(protocol, recent, selectedProtocolDay),
+    protocol_focus_muscles: customPlan
+      ? customPlan.focusMuscles
+      : protocolFocusMuscles(protocol, recent, selectedProtocolDay),
     display_name: safeDisplayName(profile.display_name),
     age: profile.age,
     weight_kg: profile.weight_kg,
@@ -108,8 +119,9 @@ function toTodayPlan(
   recent: WorkoutWithExercises[],
   protocol: TrainingProtocol | null,
   selectedDay: number | null,
+  customPlan: CustomPlanDay | null = null,
 ): TodayPlan {
-  const day = resolveProtocolDay(protocol, recent, selectedDay);
+  const day = customPlan ? null : resolveProtocolDay(protocol, recent, selectedDay);
   const row = recent.find((workout) => workout.date === today()) ?? null;
   const exercises = row
     ? row.exercises.map((exercise) => ({
@@ -130,18 +142,20 @@ function toTodayPlan(
       }));
   const status = row?.status;
   return {
-    protocol_day: day?.day ?? null,
-    protocol_title: day?.title ?? null,
-    other_titles: protocol
-      ? protocol.split
-          .filter((entry) => entry.day !== day?.day)
-          .map((entry) => entry.title)
-      : [],
+    protocol_day: customPlan?.day ?? day?.day ?? null,
+    protocol_title: customPlan?.title ?? day?.title ?? null,
+    other_titles: customPlan
+      ? (customPlan.otherTitles ?? [])
+      : protocol
+        ? protocol.split
+            .filter((entry) => entry.day !== day?.day)
+            .map((entry) => entry.title)
+        : [],
     status:
       status === "Completed" || status === "Pending" || status === "Skipped"
         ? status
         : "none",
-    type: row?.type ?? (day ? "Workout" : null),
+    type: row?.type ?? (day || customPlan ? "Workout" : null),
     exercises,
     user_feedback: row?.user_feedback ?? null,
   };

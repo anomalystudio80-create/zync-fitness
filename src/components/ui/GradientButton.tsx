@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type Vi
 import { Text } from "@/components/ui/ScaledText";
 
 import { TYPE } from "@/lib/fonts";
+import { V5 } from "@/lib/splitTheme";
 import { ZYNC } from "@/lib/theme";
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -11,8 +12,14 @@ type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 type GradientButtonProps = {
   label: string;
   onPress: () => void;
-  /** "primary" = orange gradient pill; "glass" = quiet translucent pill. */
-  variant?: "primary" | "glass";
+  /**
+   * primary = brand-orange high-level CTA;
+   * glass = quiet secondary;
+   * neutral = in-session CTA (Serie hecha / Listo) — graphite, optional accent border.
+   */
+  variant?: "primary" | "glass" | "neutral";
+  /** Optional split accent for neutral border/icon tint. */
+  accent?: string;
   size?: "lg" | "md";
   icon?: IconName;
   leadingIcon?: IconName;
@@ -24,11 +31,12 @@ type GradientButtonProps = {
 
 export const PRIMARY_GRADIENT = ["#FF7A1A", ZYNC.orange, ZYNC.ember] as const;
 
-/** Pill CTA from the paywall. One primary per screen. */
+/** Pill CTA. Brand orange only for high-level actions — not in-workout. */
 export function GradientButton({
   label,
   onPress,
   variant = "primary",
+  accent,
   size = "lg",
   icon,
   leadingIcon,
@@ -41,22 +49,34 @@ export function GradientButton({
   const height = size === "lg" ? 58 : 46;
   const fontSize = size === "lg" ? 18 : 15;
   const primary = variant === "primary";
-  const color = primary ? ZYNC.ink : ZYNC.ink;
+  const neutral = variant === "neutral";
+  const color = V5.ctaNeutral.label;
+  const iconColor = neutral && accent ? accent : color;
 
   const body = loading ? (
     <ActivityIndicator color={color} />
   ) : (
     <View style={styles.row}>
-      {leadingIcon ? <MaterialCommunityIcons name={leadingIcon} size={size === "lg" ? 20 : 17} color={color} /> : null}
+      {leadingIcon ? (
+        <MaterialCommunityIcons name={leadingIcon} size={size === "lg" ? 20 : 17} color={iconColor} />
+      ) : null}
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.85}
-        style={[primary ? TYPE.clash : TYPE.satoshiBold, { flexShrink: 1, fontSize: primary ? fontSize : fontSize - 1, color, letterSpacing: 0.3 }]}
+        style={[
+          primary ? TYPE.clash : TYPE.satoshiBold,
+          {
+            flexShrink: 1,
+            fontSize: primary ? fontSize : fontSize - 1,
+            color,
+            letterSpacing: 0.3,
+          },
+        ]}
       >
         {label}
       </Text>
-      {icon ? <MaterialCommunityIcons name={icon} size={size === "lg" ? 20 : 17} color={color} /> : null}
+      {icon ? <MaterialCommunityIcons name={icon} size={size === "lg" ? 20 : 17} color={iconColor} /> : null}
     </View>
   );
 
@@ -75,11 +95,25 @@ export function GradientButton({
       ]}
     >
       {primary && !disabled ? (
-        <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.pill, { minHeight: height, paddingVertical: 8 }]}>
+        <LinearGradient
+          colors={PRIMARY_GRADIENT}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.pill, { minHeight: height, paddingVertical: 8 }]}
+        >
           {body}
         </LinearGradient>
       ) : (
-        <View style={[styles.pill, styles.glass, { minHeight: height, paddingVertical: 8 }]}>{body}</View>
+        <View
+          style={[
+            styles.pill,
+            neutral ? styles.neutral : styles.glass,
+            neutral && accent ? { borderColor: accent } : null,
+            { minHeight: height, paddingVertical: 8 },
+          ]}
+        >
+          {body}
+        </View>
       )}
     </Pressable>
   );
@@ -99,6 +133,11 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.07)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.12)",
+  },
+  neutral: {
+    backgroundColor: V5.ctaNeutral.fillStrong,
+    borderWidth: 1,
+    borderColor: V5.ctaNeutral.border,
   },
   row: { maxWidth: "100%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
 });

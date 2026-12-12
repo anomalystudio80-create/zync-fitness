@@ -20,6 +20,7 @@ export type PaywallEvent =
   | "onboarding_completed"
   | "coach_limit_hit"
   | "photo_scan_locked"
+  | "custom_routine_locked"
   | "trial_reminder_scheduled"
   | "trial_reminder_skipped"
   | "free_scan_used"

@@ -56,7 +56,7 @@ export function TodayPrimaryCard({
   return (
     <GlowCard accent="orange" contentStyle={styles.card}>
       <View style={styles.topRow}>
-        <Pill label={t("today.sessionKicker")} tone="orange" icon="dumbbell" uppercase />
+        <Pill label={t("today.sessionKicker")} icon="dumbbell" uppercase />
         {duration && duration.minutes > 0 ? (
           <Pill
             label={

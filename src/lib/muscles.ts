@@ -126,7 +126,7 @@ export function tapGroupLabel(muscles: readonly MuscleGroup[]): string {
     muscles.includes("biceps") &&
     muscles.includes("triceps")
   ) {
-    return "Arms";
+    return t("labels.muscle.arms", { defaultValue: "Arms" });
   }
   return muscles[0] ? muscleLabel(muscles[0]) : t("labels.muscle.generic");
 }

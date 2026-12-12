@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/ScaledText";
 
 import { Body, Heading, Label } from "@/components/ui/Typography";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import {
   addMonths,
   dayNumber,
@@ -16,17 +17,18 @@ import {
   today,
 } from "@/lib/dates";
 import { TYPE } from "@/lib/fonts";
+import { hexAlpha } from "@/lib/routines/splitVisual";
 import { ZYNC } from "@/lib/theme";
 import type { DateString, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
 
 const WEEKDAYS = sundayWeekdayLetters();
 
-export function statusMark(workout: WorkoutWithExercises | null): string {
+export function statusMark(workout: WorkoutWithExercises | null, pendingAccent: string = ZYNC.orange): string {
   if (workout?.status === "Completed") {
     return workout.type === "Active Recovery" ? ZYNC.steel : ZYNC.ember;
   }
-  if (workout?.status === "Pending") return "rgba(255,92,0,0.45)";
+  if (workout?.status === "Pending") return hexAlpha(pendingAccent, 0.45);
   if (workout?.status === "Skipped") return ZYNC.ghost;
   return ZYNC.line;
 }
@@ -46,6 +48,7 @@ export function MonthCalendar({
   onSelect: (date: DateString) => void;
   onCollapse: () => void;
 }) {
+  const theme = useSplitTheme();
   const thisMonth = startOfMonth(today());
   const horizon = addMonths(thisMonth, PLAN_HORIZON_MONTHS);
   const lastPlanable = planHorizonEnd();
@@ -106,8 +109,19 @@ export function MonthCalendar({
               <View
                 style={[
                   styles.dayHit,
-                  isToday && styles.dayToday,
-                  isSelected && styles.daySelected,
+                  isToday && {
+                    borderWidth: 1,
+                    borderColor: theme.a,
+                    backgroundColor: hexAlpha(theme.a, 0.12),
+                  },
+                  isSelected && {
+                    backgroundColor: theme.a,
+                    borderWidth: 0,
+                    shadowColor: theme.a,
+                    shadowOpacity: 0.5,
+                    shadowRadius: 8,
+                    shadowOffset: { width: 0, height: 0 },
+                  },
                 ]}
               >
                 <Text
@@ -124,7 +138,7 @@ export function MonthCalendar({
                 className="mt-1 h-1.5 w-1.5 rounded-full"
                 style={{
                   backgroundColor: inMonth
-                    ? statusMark(byDate.get(date) ?? null)
+                    ? statusMark(byDate.get(date) ?? null, theme.a)
                     : "transparent",
                 }}
               />
@@ -176,19 +190,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 999,
-  },
-  dayToday: {
-    borderWidth: 1,
-    borderColor: ZYNC.orange,
-    backgroundColor: "rgba(255,92,0,0.12)",
-  },
-  daySelected: {
-    backgroundColor: ZYNC.orange,
-    borderWidth: 0,
-    shadowColor: ZYNC.orange,
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 0 },
   },
   dayNumber: {
     ...TYPE.satoshiBold,
