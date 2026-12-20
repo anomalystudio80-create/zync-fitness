@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/ScaledText";
 
+import { SetCaptureBar } from "@/components/session/SetCaptureBar";
 import { ZYNC } from "@/components/FlexCard";
 import { clampExerciseValue, EXERCISE_LIMITS, formatWeight } from "@/lib/exerciseLog";
 import { FONTS } from "@/lib/fonts";
@@ -18,6 +19,7 @@ type GhostSetRowProps = {
   ghostReps: number | null;
   ghostWeightKg: number | null;
   unit: WeightUnit;
+  unilateral?: boolean;
   onChange: (patch: Partial<SetDraft>) => void;
   onConfirm: () => void;
 };
@@ -48,6 +50,7 @@ export function GhostSetRow({
   ghostReps,
   ghostWeightKg,
   unit,
+  unilateral = false,
   onChange,
   onConfirm,
 }: GhostSetRowProps) {
@@ -60,55 +63,60 @@ export function GhostSetRow({
     ghostWeightKg != null;
 
   return (
-    <View style={styles.row}>
-      <View style={[styles.rowBody, set.confirmed && styles.rowDone]}>
-        <Text style={styles.setIndex}>{index + 1}</Text>
-        <GhostField
-          label={weightLabel}
-          value={displayWeightValue(set.weightKg, unit)}
-          ghost={ghostWeight}
-          confirmed={set.confirmed}
-          precision={1}
-          min={unit === "lbs" ? 0 : EXERCISE_LIMITS.weight.min}
-          max={unit === "lbs" ? 1100 : EXERCISE_LIMITS.weight.max}
-          onChange={(value) =>
-            onChange({
-              weightKg: value === null ? null : storeWeightKg(value, unit),
-              confirmed: false,
-            })
+    <View>
+      <View style={styles.row}>
+        <View style={[styles.rowBody, set.confirmed && styles.rowDone]}>
+          <Text style={styles.setIndex}>{index + 1}</Text>
+          <GhostField
+            label={weightLabel}
+            value={displayWeightValue(set.weightKg, unit)}
+            ghost={ghostWeight}
+            confirmed={set.confirmed}
+            precision={1}
+            min={unit === "lbs" ? 0 : EXERCISE_LIMITS.weight.min}
+            max={unit === "lbs" ? 1100 : EXERCISE_LIMITS.weight.max}
+            onChange={(value) =>
+              onChange({
+                weightKg: value === null ? null : storeWeightKg(value, unit),
+                confirmed: false,
+              })
+            }
+          />
+          <GhostField
+            label={t("session.reps")}
+            value={set.reps}
+            ghost={ghostReps === null ? "" : String(ghostReps)}
+            confirmed={set.confirmed}
+            precision={0}
+            min={EXERCISE_LIMITS.reps.min}
+            max={EXERCISE_LIMITS.reps.max}
+            onChange={(value) => onChange({ reps: value, confirmed: false })}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            set.confirmed
+              ? t("session.setLogged", { n: index + 1 })
+              : `${t("session.logSet", { n: index + 1 })}${ghostReps != null ? ` · ${t("session.nReps", { count: ghostReps })}` : ""}${
+                  ghostWeight ? ` · ${ghostWeight} ${weightLabel}` : ""
+                }`
           }
-        />
-        <GhostField
-          label={t("session.reps")}
-          value={set.reps}
-          ghost={ghostReps === null ? "" : String(ghostReps)}
-          confirmed={set.confirmed}
-          precision={0}
-          min={EXERCISE_LIMITS.reps.min}
-          max={EXERCISE_LIMITS.reps.max}
-          onChange={(value) => onChange({ reps: value, confirmed: false })}
-        />
+          accessibilityState={{ selected: set.confirmed, disabled: !canConfirm }}
+          disabled={!canConfirm}
+          onPress={onConfirm}
+          style={[styles.check, set.confirmed ? styles.checkOn : styles.checkOff]}
+        >
+          <MaterialCommunityIcons
+            name={set.confirmed ? "check-bold" : "check"}
+            size={16}
+            color={set.confirmed ? ZYNC.orange : ZYNC.ghost}
+          />
+        </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          set.confirmed
-            ? t("session.setLogged", { n: index + 1 })
-            : `${t("session.logSet", { n: index + 1 })}${ghostReps != null ? ` · ${t("session.nReps", { count: ghostReps })}` : ""}${
-                ghostWeight ? ` · ${ghostWeight} ${weightLabel}` : ""
-              }`
-        }
-        accessibilityState={{ selected: set.confirmed, disabled: !canConfirm }}
-        disabled={!canConfirm}
-        onPress={onConfirm}
-        style={[styles.check, set.confirmed ? styles.checkOn : styles.checkOff]}
-      >
-        <MaterialCommunityIcons
-          name={set.confirmed ? "check-bold" : "check"}
-          size={16}
-          color={set.confirmed ? ZYNC.orange : ZYNC.ghost}
-        />
-      </Pressable>
+      {!set.confirmed ? (
+        <SetCaptureBar set={set} unilateral={unilateral} onChange={onChange} compact />
+      ) : null}
     </View>
   );
 }

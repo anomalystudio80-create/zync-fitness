@@ -51,7 +51,7 @@ test("finish → workout_sets without set_type is 0 completed volume; Body Map s
   const finished = (await mockBackend.getWorkoutForDate(DEMO_USER_ID, DATE))!;
   const setRows = await mockBackend.getWorkoutSets(created.id);
   assert.equal(setRows.length, 5);
-  assert.equal("set_type" in setRows[0]!, false);
+  assert.equal(setRows[0]!.set_type, null);
 
   const decayed = (await mockBackend.getMuscleStates(DEMO_USER_ID)).map((row) => ({
     ...row,
@@ -92,6 +92,71 @@ test("finish → workout_sets without set_type is 0 completed volume; Body Map s
   assert.equal(tri.effective_sets, 3.5);
   assert.equal(tri.primary_sets, 2);
   assert.equal(tri.secondary_sets, 1.5);
+});
+
+test("player-confirmed working sets on finish produce completed volume", async () => {
+  await mockBackend.reset();
+  const created = await mockBackend.createWorkout(DEMO_USER_ID, {
+    type: "Workout",
+    date: DATE,
+    status: "Completed",
+    exercises: [
+      {
+        exercise_name: "Barbell Bench Press",
+        sets: 3,
+        reps: 8,
+        weight_used: 60,
+        target_muscles: ["chest", "triceps", "shoulders"],
+      },
+    ],
+  });
+  const benchId = created.exercises[0]!.id;
+  await mockBackend.insertWorkoutSets(DEMO_USER_ID, created.id, [
+    {
+      workout_exercise_id: benchId,
+      set_index: 1,
+      reps: 8,
+      weight_kg: 60,
+      rir: 2,
+      set_type: "working",
+      source: "player",
+      confirmation_state: "confirmed",
+      confirmed_at: `${DATE}T15:00:00.000Z`,
+    },
+    {
+      workout_exercise_id: benchId,
+      set_index: 2,
+      reps: 8,
+      weight_kg: 60,
+      rir: 1,
+      set_type: "working",
+      source: "player",
+      confirmation_state: "confirmed",
+      confirmed_at: `${DATE}T15:00:00.000Z`,
+    },
+    {
+      workout_exercise_id: benchId,
+      set_index: 3,
+      reps: 8,
+      weight_kg: 40,
+      set_type: "warmup",
+      source: "player",
+      confirmation_state: "confirmed",
+      confirmed_at: `${DATE}T15:00:00.000Z`,
+    },
+  ]);
+  const finished = (await mockBackend.getWorkoutForDate(DEMO_USER_ID, DATE))!;
+  const setRows = await mockBackend.getWorkoutSets(created.id);
+  assert.equal(setRows.some((row) => row.set_type === "warmup"), true);
+  assert.equal(setRows.filter((row) => row.set_type === "working").length, 2);
+  assert.equal(finished.status, "Completed");
+  const snap = intelligenceFromLogs({
+    userId: DEMO_USER_ID,
+    workouts: [finished],
+    sets: setRows.map((row) => ({ ...row, created_at: `${DATE}T15:00:00.000Z` })),
+    now: NOW,
+  });
+  assert.equal(snap.muscles.find((row) => row.muscle_group === "chest")?.effective_sets_7d, 2);
 });
 
 test("partial session only credits exercises that have confirmed working sets", async () => {

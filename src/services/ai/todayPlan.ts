@@ -4,6 +4,7 @@ import type { TodayPlan, TrainerResponse } from "@/services/ai/types";
 
 import { getLanguage, t } from "@/i18n";
 import { detectRestRequest, enforceRestReply } from "@/lib/restIntent";
+import { hasActiveScheduledSession } from "@/lib/scheduledSession";
 
 export function planHeading(plan: TodayPlan): string {
   if (plan.protocol_day && plan.protocol_title) {
@@ -87,7 +88,7 @@ export function asksToChangeSession(text: string | null): boolean {
     /\b(swap|replace|change|different|instead|rest day|not this|another|don'?t want|do not want|too hard|easier|only got|cut volume|20 minutes|\d+\s*min(?:ute)?s?|don'?t have|do not have|can'?t do|cannot do|no machine|no bar|short on time|take out|remove this|skip this|hurts?|sore|injur(?:y|ed)|in pain)\b/i.test(
       text,
     ) ||
-    /\b(cambia|reemplaza|c[aá]mbia(?:me|lo|la|r)?|sustituye|otro|descanso|muy duro|m[aá]s f[aá]cil|solo tengo|\d+\s*min(?:uto)?s?|equipo|no tengo|no quiero|no puedo|poco tiempo|quita(?:me|r)?|me duele|me lastim|lesi[oó]n|sin (?:barra|mancuerna|equipo|m[aá]quina))\b/i.test(
+    /\b(cambia|reemplaza|c[aá]mbia(?:me|lo|la|r)?|sustituye|otro|muy duro|m[aá]s f[aá]cil|solo tengo|\d+\s*min(?:uto)?s?|equipo|no tengo|no quiero|no puedo|poco tiempo|quita(?:me|r)?|me duele|me lastim|lesi[oó]n|sin (?:barra|mancuerna|equipo|m[aá]quina))\b/i.test(
       text,
     ) ||
     /(?:no (?:est[aá]|hay).{0,24}(?:m[aá]quina|barra|equipo)|(?:m[aá]quina|barra|equipo).{0,24}no (?:est[aá]|hay))/i.test(
@@ -139,12 +140,27 @@ function groundTrainerReplyInner(
 ): TrainerResponse {
   const rest = detectRestRequest(userText);
   if (rest.rest && plan?.status !== "Completed" && plan?.status !== "Skipped") {
-    // "I need a rest day" must never come back as today's workout.
+    // Explicit rest request only. An active split / queued workout is not
+    // rewritten just because the copy mentioned descanso.
     const guarded = enforceRestReply(response, {
       language: rest.language ?? getLanguage(),
       planLiftNames: (plan?.exercises ?? []).map((exercise) => exercise.exercise_name),
     });
     return guarded as TrainerResponse;
+  }
+
+  if (
+    hasActiveScheduledSession(plan) &&
+    response.type === "Active Recovery" &&
+    !rest.rest
+  ) {
+    const quote = plan ? describeTodayPlan(plan) : "";
+    return {
+      ...response,
+      type: "Workout",
+      exercises: [],
+      message: quote || response.message,
+    };
   }
 
   if (!plan) return response;

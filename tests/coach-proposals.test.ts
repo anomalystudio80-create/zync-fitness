@@ -46,7 +46,7 @@ test("coachStyleBlock is wording-only and omitted for unknown tones", () => {
 
 test("default quick replies are in Latin American Spanish or English by language", () => {
   assert.deepEqual(defaultQuickReplies("es"), [
-    "Se ve bien, vamos",
+    "Se ve bien, ¡vamos!",
     "Solo tengo 20 minutos",
     "Necesito un día de descanso",
   ]);

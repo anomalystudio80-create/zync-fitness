@@ -3,10 +3,13 @@ import {
   EXERCISE_LIMITS,
   type ExerciseLog,
 } from "@/lib/exerciseLog";
+import { playerConfirmFields, playerSetTypeOf } from "@/lib/setCapture";
+import type { SetType } from "@/lib/muscleIntelligence/types";
 import type {
   WorkoutExercise,
   WorkoutSetDraft,
   WorkoutSetSide,
+  WorkoutSetType,
   WorkoutWithExercises,
 } from "@/types/database";
 
@@ -19,9 +22,11 @@ export type SetDraft = {
   reps: number | null;
   weightKg: number | null;
   confirmed: boolean;
-  /** Optional RIR. The runner does not collect this yet; save stores null. */
+  /** Player default is `working`. One-tap toggle to `warmup`. */
+  set_type?: SetType | WorkoutSetType | null;
+  /** Optional RIR 0–5. Null when omitted — never fabricated. */
   rir?: number | null;
-  /** Optional left/right. The runner does not collect this yet; save stores null. */
+  /** Unilateral L/R. Null on bilateral; `unknown` if the athlete skipped. */
   side?: WorkoutSetSide | null;
 };
 
@@ -73,6 +78,7 @@ export function emptySets(count: number): SetDraft[] {
     reps: null,
     weightKg: null,
     confirmed: false,
+    set_type: "working",
   }));
 }
 
@@ -81,46 +87,60 @@ export function confirmSet(set: SetDraft, ghost: GhostLoad): SetDraft {
     reps: set.reps ?? ghost.reps,
     weightKg: set.weightKg ?? ghost.weightKg,
     confirmed: true,
+    set_type: playerSetTypeOf(set.set_type),
   };
   if (set.rir != null) next.rir = set.rir;
   if (set.side != null) next.side = set.side;
   return next;
 }
 
-function normalizeSide(side: SetDraft["side"]): WorkoutSetSide | null {
-  return side === "left" || side === "right" ? side : null;
-}
-
 /**
- * Confirmed working sets to persist on `workout_sets`. Unconfirmed rows are
- * dropped. `set_index` is 1-based planned order (gaps remain if a set is skipped).
- * Effort (`rir`) and `side` stay null unless the runner filled them.
+ * Confirmed sets to persist on `workout_sets`. Unconfirmed rows are dropped.
+ * `set_index` is 1-based planned order (gaps remain if a set is skipped).
+ * Player rows always carry `set_type`, `source = player`, and confirmation
+ * evidence. RIR and side stay null unless the runner filled them (PRIN-11).
  */
 export function confirmedSetsForExercise(
-  exerciseId: string,
+  exercise: { id: string; exercise_name: string } | string,
   sets: SetDraft[],
+  capturedAt?: string,
 ): WorkoutSetDraft[] {
+  const id = typeof exercise === "string" ? exercise : exercise.id;
+  const name = typeof exercise === "string" ? "" : exercise.exercise_name;
+  const stamp = capturedAt ?? new Date().toISOString();
   return sets.flatMap((set, index) => {
     if (!set.confirmed) return [];
+    const confirm = playerConfirmFields({
+      exerciseName: name,
+      setType: set.set_type,
+      rir: set.rir,
+      side: set.side,
+      capturedAt: stamp,
+    });
     return [
       {
-        workout_exercise_id: exerciseId,
+        workout_exercise_id: id,
         set_index: index + 1,
         reps: clampExerciseValue(set.reps, EXERCISE_LIMITS.reps),
         weight_kg: clampExerciseValue(set.weightKg, EXERCISE_LIMITS.weight, 1),
-        rir: clampExerciseValue(set.rir ?? null, EXERCISE_LIMITS.rir),
-        side: normalizeSide(set.side),
+        ...confirm,
       },
     ];
   });
 }
 
 export function collectConfirmedSets(
-  exercises: readonly { id: string }[],
+  exercises: readonly { id: string; exercise_name?: string }[],
   setsByExercise: Record<string, SetDraft[]>,
+  capturedAt?: string,
 ): WorkoutSetDraft[] {
+  const stamp = capturedAt ?? new Date().toISOString();
   return exercises.flatMap((exercise) =>
-    confirmedSetsForExercise(exercise.id, setsByExercise[exercise.id] ?? []),
+    confirmedSetsForExercise(
+      { id: exercise.id, exercise_name: exercise.exercise_name ?? "" },
+      setsByExercise[exercise.id] ?? [],
+      stamp,
+    ),
   );
 }
 

@@ -255,3 +255,12 @@ export function applyOverride(
     override,
   });
 }
+
+/** Laterality from classification metadata. Never invents a side. */
+export function lateralityOfName(name: string): Laterality {
+  return UNILATERAL_KEYS.has(resolveExerciseKey(name)) ? "unilateral" : "bilateral";
+}
+
+export function isUnilateralExercise(name: string): boolean {
+  return lateralityOfName(name) === "unilateral";
+}
