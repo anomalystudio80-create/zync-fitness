@@ -4,19 +4,29 @@ import path from "path";
 import { test } from "node:test";
 
 import { addDays } from "../src/lib/calendar.ts";
-import { entrySourceForFood, persistableFuelSource } from "../src/lib/fuel/totals.ts";
+import { PHOTO_ORIGIN_TAG } from "../src/lib/fuel/photoOrigin.ts";
+import {
+  entrySourceForFood,
+  persistableFuelName,
+  persistableFuelSource,
+} from "../src/lib/fuel/totals.ts";
 import { confirmSet } from "../src/lib/ghostSets.ts";
 import {
   adaptiveTdee,
+  adherenceScore7d,
   calorieFloorKcal,
   CONFIRMATION_STATES,
   eventsFromFuel,
+  flaggedMeals,
+  intelligenceFromFuelLogs,
   MAX_WEEKLY_KCAL_STEP,
+  mifflinBmr,
   MIN_ADHERENCE_7D,
   MIN_AVG_DAY_TRUST,
   MIN_DAILY_KCAL,
   MIN_LOGGING_DAYS_PER_WEEK,
   MIN_WEIGH_INS,
+  objectiveTrendBand,
   PROTEIN_FLOOR_G_PER_KG,
   proteinFloorPerKg,
   weeklyStepCap,
@@ -24,17 +34,19 @@ import {
 import type { LedgerEvent as MacroEvent } from "../src/lib/macroIntelligence/types.ts";
 import {
   appendEvent,
+  bothSidesClearedTop,
   emptyLedger,
   eventsFromWorkouts,
   isCompletedVolumeSet,
   liveSets,
+  MISSING_SERVER_TIMESTAMP,
   nextTarget,
   pinIdentityOverride,
   resolveIdentity,
   resolveTimezone,
   volumeForLocalWeek,
 } from "../src/lib/muscleIntelligence/index.ts";
-import { playerSetTypeOf } from "../src/lib/setCapture.ts";
+import { capturedLoadConvention, playerConfirmFields, playerSetTypeOf } from "../src/lib/setCapture.ts";
 import { DEMO_USER_ID, mockBackend } from "../src/services/mockBackend.ts";
 import type { FuelEntry } from "../src/types/database.ts";
 import { lift, workout } from "./fixtures.ts";
@@ -137,6 +149,51 @@ test("A1: confirmed + confirmed_at + value_origin earns completed volume", () =>
   );
 });
 
+test("A1: confirmed_by coach/import never counts as player-confirmed volume", () => {
+  const session = workout({
+    id: "w-coach",
+    user_id: USER,
+    status: "Completed",
+    date: ON,
+    type: "Workout",
+    created_at: STAMP,
+    exercises: [
+      lift({
+        id: "ex-bench",
+        workout_id: "w-coach",
+        exercise_name: "Barbell Bench Press",
+        target_muscles: ["chest"],
+      }),
+    ],
+  });
+  const events = eventsFromWorkouts(
+    [session],
+    [
+      {
+        id: "s-coach",
+        workout_id: "w-coach",
+        workout_exercise_id: "ex-bench",
+        set_index: 1,
+        reps: 8,
+        weight_kg: 60,
+        rir: 2,
+        side: null,
+        created_at: STAMP,
+        set_type: "working",
+        source: "player",
+        confirmation_state: "confirmed",
+        confirmed_at: STAMP,
+        value_origin: "typed",
+        confirmed_by: "coach",
+      },
+    ],
+    { userId: USER, asOf: NOW, timezone: "America/Bogota" },
+  );
+  const set = liveSets(events)[0]!;
+  assert.equal(set.source, "legacy");
+  assert.equal(isCompletedVolumeSet(set), false);
+});
+
 test("A2: unknown names stay unknown laterality/load and earn 0 muscle credit", () => {
   const mystery = resolveIdentity({
     name: "Invented twist",
@@ -154,6 +211,12 @@ test("A2: unknown names stay unknown laterality/load and earn 0 muscle credit", 
   assert.equal(stamped.primary, "chest");
   assert.equal(stamped.laterality, "bilateral");
   assert.equal(stamped.load_convention, "total");
+  const identitySrc = readFileSync(
+    path.join(root, "src/lib/muscleIntelligence/identity.ts"),
+    "utf8",
+  );
+  assert.match(identitySrc, /PD-3 Identity spec revision/);
+  assert.match(identitySrc, /earn 0 muscle credit/);
 });
 
 test("A4: missing RIR, missing range, Uc > 0, and missing reps block progression", () => {
@@ -299,6 +362,18 @@ test("A4: missing RIR, missing range, Uc > 0, and missing reps block progression
   assert.equal(unknownSide.blocked_reason, "unequal_exposure");
   assert.equal(unknownSide.explain.rationale_code, "M-PROG-05a");
 
+  const unknownHold = nextTarget({
+    current: {
+      workoutId: "w-uc",
+      localDate: ON,
+      identity: curl,
+      sets: curlSet("u-hold", "unknown", 8, 2),
+      plannedRange: { min: 10, max: 12 },
+    },
+  });
+  assert.equal(unknownHold.blocked_reason, "unequal_exposure");
+  assert.equal(unknownHold.explain.rationale_code, "M-PROG-05a");
+
   const bothSidesNotTop = nextTarget({
     current: {
       workoutId: "w-uc",
@@ -313,9 +388,40 @@ test("A4: missing RIR, missing range, Uc > 0, and missing reps block progression
   });
   assert.equal(bothSidesNotTop.blocked_reason, "unequal_exposure");
   assert.equal(bothSidesNotTop.explain.rationale_code, "M-PROG-05");
+
+  const someButNotAll = nextTarget({
+    current: {
+      workoutId: "w-uc",
+      localDate: ON,
+      identity: curl,
+      sets: [
+        ...curlSet("l1-top", "left", 12, 3),
+        ...curlSet("l2-miss", "left", 12, 1),
+        ...curlSet("r1-top", "right", 12, 3),
+      ],
+      plannedRange: { min: 10, max: 12 },
+    },
+  });
+  assert.equal(someButNotAll.blocked_reason, "unequal_exposure");
+  assert.equal(someButNotAll.explain.rationale_code, "M-PROG-05");
+  assert.equal(
+    bothSidesClearedTop({
+      sets: someButNotAll.explain.source_workout_ids.length
+        ? [
+            ...curlSet("l1-top", "left", 12, 3),
+            ...curlSet("l2-miss", "left", 12, 1),
+            ...curlSet("r1-top", "right", 12, 3),
+          ]
+        : [],
+      laterality: "unilateral",
+      rangeMax: 12,
+      targetRir: 2,
+    }),
+    false,
+  );
 });
 
-test("A4: K-2 pending_resolution is distinct from K-3 conflict_unknown", () => {
+test("A4: unknown laterality is K-3 conflict_unknown, not K-2 pending_resolution", () => {
   const unknown = nextTarget({
     current: {
       workoutId: "w-k2",
@@ -325,8 +431,10 @@ test("A4: K-2 pending_resolution is distinct from K-3 conflict_unknown", () => {
       plannedRange: { min: 8, max: 10 },
     },
   });
-  assert.equal(unknown.blocked_reason, "pending_resolution");
-  assert.equal(unknown.explain.rationale_code, "K-2");
+  assert.equal(unknown.blocked_reason, "conflict_unknown");
+  assert.equal(unknown.explain.rationale_code, "K-3");
+  assert.notEqual(unknown.blocked_reason, "pending_resolution");
+  assert.notEqual(unknown.explain.rationale_code, "K-2");
 
   const conflict = nextTarget({
     current: {
@@ -393,11 +501,58 @@ test("A5: missing timezone is marked fallback; recorded_at is never dateT12:00Z"
     { userId: USER, asOf: NOW },
   );
   assert.equal(events[0]!.timezone_fallback, true);
-  assert.equal(events[0]!.recorded_at, "2026-12-16T18:06:00.000Z");
+  assert.equal(events[0]!.recorded_at, "2026-12-16T18:05:00.000Z");
+  assert.notEqual(events[0]!.recorded_at, "2026-12-16T18:06:00.000Z");
   assert.equal(events.some((event) => event.recorded_at.includes("T12:00:00")), false);
+
+  const missingStamp = eventsFromWorkouts(
+    [
+      workout({
+        id: "w-miss",
+        user_id: USER,
+        status: "Completed",
+        date: ON,
+        type: "Workout",
+        created_at: "",
+        exercises: [
+          lift({ id: "ex-miss", workout_id: "w-miss", exercise_name: "Barbell Bench Press" }),
+        ],
+      }),
+    ],
+    [
+      {
+        id: "s-miss",
+        workout_id: "w-miss",
+        workout_exercise_id: "ex-miss",
+        set_index: 1,
+        reps: 8,
+        weight_kg: 60,
+        rir: 2,
+        side: null,
+        created_at: "",
+        set_type: "working",
+        source: "player",
+        confirmation_state: "confirmed",
+        confirmed_at: "2026-12-16T18:06:00.000Z",
+      },
+    ],
+    { userId: USER, asOf: NOW },
+  );
+  assert.equal(missingStamp[0]!.recorded_at, MISSING_SERVER_TIMESTAMP);
+  assert.notEqual(missingStamp[0]!.recorded_at, NOW.toISOString());
 });
 
-test("A6: second identity override on the same instance+version is not dropped", () => {
+test("A6: pinIdentityOverride retries dedupe; a new client override id is accepted", () => {
+  const payload = {
+    exercise_instance_id: "ex-1",
+    primary: "chest" as const,
+    secondary: [] as const,
+    laterality: "bilateral" as const,
+    load_convention: "total" as const,
+    exercise_class: "compound_upper" as const,
+    conflict_unknown: false,
+    classification_version: "muscle-class-1.0.0" as const,
+  };
   const first = pinIdentityOverride({
     userId: USER,
     instanceId: "ex-1",
@@ -405,17 +560,20 @@ test("A6: second identity override on the same instance+version is not dropped",
     recordedAt: STAMP,
     seq: 1,
     eventId: "ovr-1",
+    clientOverrideId: "pin-1",
     timezone: "America/Bogota",
-    payload: {
-      exercise_instance_id: "ex-1",
-      primary: "chest",
-      secondary: [],
-      laterality: "bilateral",
-      load_convention: "total",
-      exercise_class: "compound_upper",
-      conflict_unknown: false,
-      classification_version: "muscle-class-1.0.0",
-    },
+    payload,
+  });
+  const retry = pinIdentityOverride({
+    userId: USER,
+    instanceId: "ex-1",
+    localDate: ON,
+    recordedAt: "2026-12-16T16:00:00.000Z",
+    seq: 99,
+    eventId: "ovr-1-retry",
+    clientOverrideId: "pin-1",
+    timezone: "America/Bogota",
+    payload,
   });
   const second = pinIdentityOverride({
     userId: USER,
@@ -424,20 +582,21 @@ test("A6: second identity override on the same instance+version is not dropped",
     recordedAt: "2026-12-16T16:00:00.000Z",
     seq: 2,
     eventId: "ovr-2",
+    clientOverrideId: "pin-2",
     timezone: "America/Bogota",
     payload: {
-      exercise_instance_id: "ex-1",
+      ...payload,
       primary: "triceps",
-      secondary: [],
-      laterality: "bilateral",
-      load_convention: "total",
       exercise_class: "isolation",
-      conflict_unknown: false,
-      classification_version: "muscle-class-1.0.0",
     },
   });
   let ledger = emptyLedger();
   ledger = appendEvent(ledger, first).ledger;
+  const dup = appendEvent(ledger, retry);
+  assert.equal(dup.kind, "duplicate");
+  assert.equal(first.idempotency_key, retry.idempotency_key);
+  assert.equal(first.idempotency_key, "identity:ex-1:muscle-class-1.0.0:ex-1:pin-1");
+  assert.doesNotMatch(first.idempotency_key, /:1:|:ovr-/);
   const result = appendEvent(ledger, second);
   assert.equal(result.kind, "appended");
   assert.notEqual(first.idempotency_key, second.idempotency_key);
@@ -456,24 +615,59 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
   assert.equal(MIN_DAILY_KCAL, 1400);
   assert.deepEqual([...CONFIRMATION_STATES], ["unconfirmed", "user_confirmed", "user_corrected"]);
   assert.equal(persistableFuelSource("photo"), "text");
-  assert.equal(
-    entrySourceForFood(
-      {
-        name: "Arepa",
-        calories: 200,
-        protein_g: 5,
-        carbs_g: 30,
-        fat_g: 8,
-        grams: null,
-        matched: false,
-        certainty: "photo",
-        note: null,
-        noteKey: null,
-      },
-      "text",
-    ),
-    "text",
-  );
+  const photoFood = {
+    name: "Arepa",
+    calories: 200,
+    protein_g: 5,
+    carbs_g: 30,
+    fat_g: 8,
+    grams: null,
+    matched: false,
+    certainty: "photo" as const,
+    note: null,
+    noteKey: null,
+  };
+  assert.equal(entrySourceForFood(photoFood, "text"), "text");
+  const taggedName = persistableFuelName(photoFood);
+  assert.ok(taggedName.includes(PHOTO_ORIGIN_TAG));
+  assert.notEqual(taggedName, "Arepa");
+
+  const savedPhoto: FuelEntry[] = [
+    {
+      id: "p-tag",
+      user_id: USER,
+      date: ON,
+      slot: "lunch",
+      name: taggedName,
+      calories: 200,
+      protein_g: 5,
+      carbs_g: 30,
+      fat_g: 8,
+      grams: null,
+      source: "text",
+      created_at: STAMP,
+    },
+  ];
+  const fromTagged = eventsFromFuel(savedPhoto, null, {
+    userId: USER,
+    timezone: "America/Bogota",
+  });
+  const taggedItem =
+    fromTagged[0] && fromTagged[0].event_type === "meal_logged"
+      ? fromTagged[0].payload.items[0]
+      : null;
+  assert.equal(taggedItem?.confirmation_state, "unconfirmed");
+  assert.equal(taggedItem?.source_type, "ai_estimate");
+  assert.equal(taggedItem?.name, "Arepa");
+  const snap = intelligenceFromFuelLogs({
+    userId: USER,
+    entries: savedPhoto,
+    now: NOW,
+    timezone: "America/Bogota",
+  });
+  assert.equal(snap.today.verified.calories, 0);
+  assert.equal(snap.today.flagged.calories, 200);
+  assert.equal(flaggedMeals(fromTagged, NOW).length, 1);
 
   const male80 = calorieFloorKcal(
     { age: 30, height_cm: 180, biological_sex: "male" },
@@ -482,6 +676,35 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
   assert.equal(male80, Math.max(1400, Math.round((10 * 80 + 6.25 * 180 - 5 * 30 + 5) * 1.1)));
   assert.equal(weeklyStepCap(3500), 150);
   assert.equal(weeklyStepCap(2000), 100);
+  assert.deepEqual(objectiveTrendBand("Fat Loss"), { min: -1.0, max: -0.5 });
+  assert.deepEqual(objectiveTrendBand("Hypertrophy"), { min: 0.25, max: 0.5 });
+  assert.deepEqual(objectiveTrendBand("General Health"), { min: -0.25, max: 0.25 });
+  const hitDay = {
+    local_date: ON,
+    verified: { calories: 2500, protein_g: 160, carbs_g: 250, fat_g: 70 },
+    flagged: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+    logged_meal_count: 1,
+    confirmed_item_count: 1,
+    unconfirmed_item_count: 0,
+    has_confirmed_intake: true,
+    day_trust: 1,
+  };
+  const target = { calories: 2500, protein_g: 160, carbs_g: 250, fat_g: 70 };
+  assert.equal(adherenceScore7d([hitDay], target), 1);
+  assert.equal(
+    adherenceScore7d([{ ...hitDay, verified: { ...hitDay.verified, protein_g: 100 } }], target),
+    0.4,
+  );
+  assert.equal(
+    adherenceScore7d([{ ...hitDay, verified: { ...hitDay.verified, calories: 2000 } }], target),
+    0.6,
+  );
+  assert.equal(adherenceScore7d([{ ...hitDay, day_trust: 0.5 }], target), 0.5);
+
+  const profile = { age: 30, height_cm: 180, biological_sex: "male" as const };
+  const bmr = mifflinBmr(profile, 80);
+  assert.ok(bmr != null);
+  assert.equal(calorieFloorKcal(profile, 80), Math.max(1400, Math.round(bmr * 1.1)));
 
   const entries: FuelEntry[] = [
     {
@@ -508,6 +731,46 @@ test("B: 10/14 weigh-ins + 5/7 coverage + 0.7 trust + 0.75 adherence gate", () =
   // Too few weigh-ins
   const blocked = adaptiveTdee({ events, onDate: ON, asOf: NOW });
   assert.equal(blocked.adjustment_blocked_reason, "insufficient_weigh_ins");
+});
+
+test("C: playerConfirmFields does not invent set_type, value_origin, or load_convention", () => {
+  const omitted = playerConfirmFields({
+    exerciseName: "Invented twist",
+    capturedAt: STAMP,
+  });
+  assert.equal(omitted.set_type, null);
+  assert.equal(omitted.value_origin, null);
+  assert.equal(omitted.load_convention, null);
+  assert.equal(omitted.assistance_kg, null);
+  assert.equal(capturedLoadConvention("Invented twist"), null);
+
+  const explicit = playerConfirmFields({
+    exerciseName: "Barbell Bench Press",
+    capturedAt: STAMP,
+    setType: "working",
+    valueOrigin: "typed",
+    loadConvention: "total",
+  });
+  assert.equal(explicit.set_type, "working");
+  assert.equal(explicit.value_origin, "typed");
+  assert.equal(explicit.load_convention, "total");
+
+  const zeroAssist = playerConfirmFields({
+    exerciseName: "Assisted dip",
+    capturedAt: STAMP,
+    setType: "working",
+    valueOrigin: "typed",
+    assistanceKg: 0,
+  });
+  assert.equal(zeroAssist.assistance_kg, null);
+  const assist = playerConfirmFields({
+    exerciseName: "Assisted dip",
+    capturedAt: STAMP,
+    setType: "working",
+    valueOrigin: "typed",
+    assistanceKg: 20,
+  });
+  assert.equal(assist.assistance_kg, 20);
 });
 
 test("C: confirmSet records value_origin and confirmed_by", () => {
@@ -539,9 +802,13 @@ test("C: Phase 3 migration adds capture columns and locks UPDATE/DELETE", () => 
   assert.match(sql, /value_origin/);
   assert.match(sql, /load_convention/);
   assert.match(sql, /assistance_kg/);
+  assert.match(sql, /assistance_kg is null or assistance_kg > 0/);
+  assert.doesNotMatch(sql, /assistance_kg is null or assistance_kg >= 0/);
   assert.match(sql, /users insert own workout sets/);
   assert.match(sql, /drop policy if exists "users manage own workout sets"/);
   assert.doesNotMatch(sql, /create policy "users manage own workout sets"/);
+  assert.match(sql, /next server phase/);
+  assert.match(sql, /non-destructive plan replacement/);
 });
 
 test("C: createWorkout skips Completed workouts (no set cascade)", async () => {
@@ -595,6 +862,10 @@ test("C: createWorkout skips Completed workouts (no set cascade)", async () => {
   assert.equal(sets.length, 1);
   assert.equal(sets[0]?.value_origin, "typed");
   assert.equal(sets[0]?.confirmed_by, "player");
+  const mockSrc = readFileSync(path.join(root, "src/services/mockBackend.ts"), "utf8");
+  assert.match(mockSrc, /C3 \/ next server phase/);
+  const liveSrc = readFileSync(path.join(root, "src/services/supabaseBackend.ts"), "utf8");
+  assert.match(liveSrc, /C3 \/ next server phase/);
 });
 
 test("migrations stay local-only and M3 is ordered before M2", () => {

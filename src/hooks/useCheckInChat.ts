@@ -203,6 +203,12 @@ export function useCheckInChat(
             entries: fuelEntries,
             target: fuelTarget,
             objective: profile.objective,
+            profile: {
+              biological_sex: profile.biological_sex,
+              age: profile.age,
+              height_cm: profile.height_cm,
+              weight_kg: profile.weight_kg,
+            },
           }),
         );
         const request: TrainerRequest = {

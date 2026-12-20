@@ -14,6 +14,9 @@ export {
   WEEKLY_STEP_PCT,
   WEEKLY_STEP_HARD_PCT,
   TDEE_HOLD_BAND_KCAL,
+  ADHERENCE_PROTEIN_WEIGHT,
+  ADHERENCE_CALORIE_WEIGHT,
+  ADHERENCE_KCAL_HIT_BAND,
   PROTEIN_FLOOR_G_PER_KG,
   PROTEIN_FLOOR_GENERAL_G_PER_KG,
   MIN_DAILY_KCAL,
@@ -54,9 +57,16 @@ export {
   calorieFloorKcal,
   weeklyStepCap,
   mifflinBmr,
+  objectiveTrendBand,
+  adherenceScore7d,
 } from "@/lib/macroIntelligence/tdee";
 
-export { eventsFromFuel, sourceTypeOf, confirmationOf } from "@/lib/macroIntelligence/fromFuel";
+export {
+  eventsFromFuel,
+  sourceTypeOf,
+  confirmationOf,
+  isUnconfirmedPhotoEstimate,
+} from "@/lib/macroIntelligence/fromFuel";
 export type { FuelAdaptOptions } from "@/lib/macroIntelligence/fromFuel";
 
 export {

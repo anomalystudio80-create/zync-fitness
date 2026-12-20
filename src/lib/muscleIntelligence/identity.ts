@@ -25,6 +25,11 @@ export type ResolvedIdentity = {
  * Stamped classification table for muscle-class-1.0.0 (PD-3 / PRIN-11).
  * These sets are the registry, not runtime name inference: unknown keys
  * never fall through to `"bilateral"` / `"total"`.
+ *
+ * A2 / Phase-1 boundary: a versioned stamped exercise classification
+ * lookup table (server-backed, keyed by classification_version) is
+ * deferred to the PD-3 Identity spec revision. Until that lands, unknown
+ * exercises strictly remain `"unknown"` and earn 0 muscle credit.
  */
 const UNILATERAL_KEYS = new Set([
   "db_row",

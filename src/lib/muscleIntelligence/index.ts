@@ -64,7 +64,11 @@ export { nextTarget, parseRepRange, loadIncrement, lastExposures } from "@/lib/m
 
 export { engineFlags } from "@/lib/muscleIntelligence/flags";
 
-export { eventsFromWorkouts, pinIdentityOverride } from "@/lib/muscleIntelligence/fromWorkouts";
+export {
+  eventsFromWorkouts,
+  pinIdentityOverride,
+  MISSING_SERVER_TIMESTAMP,
+} from "@/lib/muscleIntelligence/fromWorkouts";
 export type { SetLike, AdaptOptions } from "@/lib/muscleIntelligence/fromWorkouts";
 
 export {

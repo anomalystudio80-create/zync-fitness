@@ -1,3 +1,4 @@
+import { hasPhotoOriginTag, stripPhotoOrigin } from "@/lib/fuel/photoOrigin";
 import { DEFAULT_TIMEZONE, NUTRITION_RULE_SET_VERSION } from "@/lib/macroIntelligence/versions";
 import {
   appendEvent,
@@ -63,8 +64,9 @@ export function eventsFromFuel(
   }
 
   for (const entry of sorted) {
-    const sourceType = sourceTypeOf(entry.source);
-    const confirmation = confirmationOf(entry.source);
+    const sourceType = sourceTypeOf(entry.source, entry.name);
+    const confirmation = confirmationOf(entry.source, entry.name);
+    const displayName = stripPhotoOrigin(entry.name);
     const event = mealLoggedEvent({
       event_id: `fuel-entry:${entry.id}`,
       user_id: options.userId,
@@ -77,11 +79,11 @@ export function eventsFromFuel(
       payload: {
         meal_id: entry.id,
         slot: entry.slot,
-        raw_input: entry.name,
+        raw_input: displayName,
         portion: { grams: entry.grams, confirmed: confirmation !== "unconfirmed" },
         items: [
           {
-            name: entry.name,
+            name: displayName,
             calories: entry.calories,
             protein_g: entry.protein_g,
             carbs_g: entry.carbs_g,
@@ -100,12 +102,26 @@ export function eventsFromFuel(
   return ledger.events;
 }
 
-export function sourceTypeOf(source: FuelSource): SourceType {
-  if (source === "photo") return "ai_estimate";
+/**
+ * Live CHECK still stores photo estimates as `text`. Origin is recovered
+ * from `source === "photo"` (when live) or the persisted name tag.
+ */
+export function isUnconfirmedPhotoEstimate(
+  source: FuelSource,
+  name?: string | null,
+): boolean {
+  return source === "photo" || hasPhotoOriginTag(name ?? "");
+}
+
+export function sourceTypeOf(source: FuelSource, name?: string | null): SourceType {
+  if (isUnconfirmedPhotoEstimate(source, name)) return "ai_estimate";
   if (source === "manual") return "user_manual";
   return "nutrition_db";
 }
 
-export function confirmationOf(source: FuelSource): ConfirmationState {
-  return source === "photo" ? "unconfirmed" : "user_confirmed";
+export function confirmationOf(
+  source: FuelSource,
+  name?: string | null,
+): ConfirmationState {
+  return isUnconfirmedPhotoEstimate(source, name) ? "unconfirmed" : "user_confirmed";
 }

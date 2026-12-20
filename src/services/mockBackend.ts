@@ -558,6 +558,11 @@ class MockBackend implements Backend {
 
     // RF-3 / AS-64: never cascade a hard delete onto a Completed workout
     // or its workout_sets. Plan-replace only clears Pending/Skipped rows.
+    //
+    // C3 / next server phase: a write RPC for `confirmed` inserts and
+    // non-destructive plan replacement on days that already have a
+    // Completed workout. Client RLS already blocks UPDATE/DELETE;
+    // this client path never hard-deletes Completed workouts.
     const completed = db.workouts.find(
       (workout) =>
         workout.user_id === userId &&

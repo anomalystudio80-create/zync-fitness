@@ -81,6 +81,7 @@ function isValueOrigin(value: unknown): value is WorkoutSetValueOrigin {
 function hasConfirmationEvidence(set: SetLike): boolean {
   if (set.confirmation_state !== "confirmed") return false;
   if (set.confirmed_at == null || set.confirmed_at === "") return false;
+  if (set.confirmed_by != null && set.confirmed_by !== "player") return false;
   if (set.value_origin != null && !isValueOrigin(set.value_origin)) return false;
   return true;
 }
@@ -110,17 +111,20 @@ function sourceOf(set: SetLike): LedgerSource {
   return "legacy";
 }
 
-function recordedAtOf(
-  set: SetLike,
-  workout: WorkoutWithExercises,
-  asOf: Date,
-): string {
-  return (
-    set.confirmed_at ||
-    set.created_at ||
-    workout.created_at ||
-    asOf.toISOString()
-  );
+/** Deterministic marker when DB `created_at` is missing. Never client `asOf`. */
+export const MISSING_SERVER_TIMESTAMP = "1970-01-01T00:00:00.000Z";
+
+function serverRecordedAt(...values: Array<string | null | undefined>): string {
+  for (const value of values) {
+    if (value != null && value !== "") return value;
+  }
+  return MISSING_SERVER_TIMESTAMP;
+}
+
+function recordedAtOf(set: SetLike, workout: WorkoutWithExercises): string {
+  // A6: server record time only (`created_at` / DB now()). Never client
+  // `confirmed_at` and never the adapter's `asOf` clock.
+  return serverRecordedAt(set.created_at, workout.created_at);
 }
 
 /**
@@ -136,7 +140,6 @@ export function eventsFromWorkouts(
   options: AdaptOptions,
 ): LedgerEvent[] {
   const { timezone } = resolveTimezone(options.timezone);
-  const asOf = options.asOf ?? new Date();
   let ledger: Ledger = emptyLedger();
   const setsByWorkout = new Map<string, SetLike[]>();
   for (const set of sets) {
@@ -151,8 +154,7 @@ export function eventsFromWorkouts(
 
   for (const workout of sorted) {
     const localDate: DateString = workout.date;
-    const workoutRecordedAt =
-      workout.created_at || asOf.toISOString();
+    const workoutRecordedAt = serverRecordedAt(workout.created_at);
     const workoutSets = setsByWorkout.get(workout.id) ?? [];
 
     for (const exercise of workout.exercises) {
@@ -166,7 +168,7 @@ export function eventsFromWorkouts(
         const capturedAt = set.confirmed_at ?? null;
         const event = setLoggedEvent({
           user_id: options.userId,
-          recorded_at: recordedAtOf(set, workout, asOf),
+          recorded_at: recordedAtOf(set, workout),
           seq: nextSeq(ledger.events),
           idempotency_key: `set:${exercise.id}:${set.set_index}:${set.side ?? "both"}:1`,
           local_date: localDate,
@@ -231,19 +233,23 @@ export function pinIdentityOverride(input: {
   seq: number;
   eventId?: string;
   timezone?: string;
+  /** Stable client id for this override. Retries reuse it; a new pin does not. */
+  clientOverrideId: string;
+  idempotency_key?: string;
   payload: Parameters<typeof identityOverrideEvent>[0]["payload"];
 }): ReturnType<typeof identityOverrideEvent> {
   const tz = resolveTimezone(input.timezone);
-  // Include recorded_at + seq (+ event id when present) so a second override
-  // on the same (instanceId, classification_version) is not dropped (A6).
-  // K-3 conflict_unknown is a distinct blocked reason, not an override key.
-  const eventId = input.eventId ?? "";
+  // Offline-retry key: instance + classification version + target exercise +
+  // client override id. Never seq or a random eventId (those break dedupe).
+  const idempotency_key =
+    input.idempotency_key ??
+    `identity:${input.instanceId}:${input.payload.classification_version}:${input.payload.exercise_instance_id}:${input.clientOverrideId}`;
   return identityOverrideEvent({
     event_id: input.eventId,
     user_id: input.userId,
     recorded_at: input.recordedAt,
     seq: input.seq,
-    idempotency_key: `identity:${input.instanceId}:${input.payload.classification_version}:${input.recordedAt}:${input.seq}:${eventId}`,
+    idempotency_key,
     local_date: input.localDate,
     timezone: tz.timezone,
     timezone_fallback: tz.timezone_fallback,

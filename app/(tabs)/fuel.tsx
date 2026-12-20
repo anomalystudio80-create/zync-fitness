@@ -25,7 +25,7 @@ import {
   mealReadyToSave,
   type ParsedFood,
 } from "@/lib/fuel/parseMealText";
-import { entrySourceForFood, persistableMacros, sumFuelDay } from "@/lib/fuel/totals";
+import { entrySourceForFood, persistableFuelName, persistableMacros, sumFuelDay } from "@/lib/fuel/totals";
 import { afterSessionFoods, beforeSessionFoods } from "@/lib/fuel/suggestions";
 import { foodDisplayName } from "@/lib/fuel/displayName";
 import { computeFuelTarget, type ComputedFuelTarget } from "@/lib/fuel/targets";
@@ -182,7 +182,7 @@ export default function FuelScreen() {
         await addFuelEntry(session.userId, {
           date: today(),
           slot: logSlot,
-          name: food.name,
+          name: persistableFuelName(food),
           calories: macros.calories,
           protein_g: macros.protein_g,
           carbs_g: macros.carbs_g,

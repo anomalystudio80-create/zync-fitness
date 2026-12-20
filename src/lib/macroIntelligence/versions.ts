@@ -33,8 +33,14 @@ export const MAX_WEEKLY_KCAL_STEP = 150 as const;
 export const WEEKLY_STEP_PCT = 0.05 as const;
 /** Hard relative cap: step never exceeds 7% of current target. */
 export const WEEKLY_STEP_HARD_PCT = 0.07 as const;
-/** Hold when |raw target − current| is inside this band (legacy absolute). */
+/** Hold when |raw target − current| is inside this band (energy-balance only). */
 export const TDEE_HOLD_BAND_KCAL = 100 as const;
+/** Frozen spec §3.5.2: protein-hit weight in the trust-weighted adherence score. */
+export const ADHERENCE_PROTEIN_WEIGHT = 0.6 as const;
+/** Frozen spec §3.5.2: calorie-hit weight in the trust-weighted adherence score. */
+export const ADHERENCE_CALORIE_WEIGHT = 0.4 as const;
+/** Calorie-hit window around the daily target. */
+export const ADHERENCE_KCAL_HIT_BAND = 0.1 as const;
 /** Protein floor for Hypertrophy / Strength / Fat Loss (§3.5). */
 export const PROTEIN_FLOOR_G_PER_KG = 1.8 as const;
 /** Protein floor for General Health / Marathon. */

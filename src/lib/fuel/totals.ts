@@ -1,4 +1,5 @@
 import { macrosKnown, type ParsedFood } from "@/lib/fuel/parseMealText";
+import { tagPhotoOriginName } from "@/lib/fuel/photoOrigin";
 import type { FuelEntry, FuelSource } from "@/types/database";
 
 export type FuelDayTotals = {
@@ -55,8 +56,8 @@ export function sumFuelDay(entries: FuelEntry[]): FuelDayTotals {
 /**
  * Live `fuel_entries_source_check` is still (`text | template | manual`).
  * Do not write `photo` until `20261220002000_macro_intelligence_ledger.sql`
- * is applied live. Photo certainty persists as `text`; the read adapter
- * still maps a stored `photo` row to unconfirmed AI if one ever exists.
+ * is applied live. Photo certainty persists as `text` **plus** a name origin
+ * tag so `fromFuel` never treats the row as `user_confirmed`.
  */
 export const LIVE_FUEL_SOURCES = ["text", "template", "manual"] as const;
 export type LiveFuelSource = (typeof LIVE_FUEL_SOURCES)[number];
@@ -64,6 +65,11 @@ export type LiveFuelSource = (typeof LIVE_FUEL_SOURCES)[number];
 export function persistableFuelSource(source: FuelSource): LiveFuelSource {
   if (source === "photo") return "text";
   return source;
+}
+
+export function persistableFuelName(food: ParsedFood): string {
+  if (food.certainty === "photo") return tagPhotoOriginName(food.name);
+  return food.name;
 }
 
 export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): LiveFuelSource {

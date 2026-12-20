@@ -106,8 +106,8 @@ export function unknownSideCount(sets: readonly LiveSet[]): number {
 }
 
 /**
- * M-PROG-05: both sides posted a top-of-range set at RIR >= target_rir.
- * Presence of any left and right set is not enough.
+ * M-PROG-05: ALL credited working sets on BOTH left and right cleared
+ * top-of-range at RIR >= target_rir. One qualifying set per side is not enough.
  */
 export function bothSidesClearedTop(input: {
   sets: readonly LiveSet[];
@@ -117,15 +117,15 @@ export function bothSidesClearedTop(input: {
 }): boolean {
   if (input.laterality !== "unilateral") return true;
   const live = input.sets.filter(isCompletedVolumeSet);
+  const left = live.filter((set) => set.payload.side === "left");
+  const right = live.filter((set) => set.payload.side === "right");
+  if (left.length === 0 || right.length === 0) return false;
   const clears = (set: LiveSet): boolean => {
     if (set.payload.reps == null) return false;
     const rir = rirOf(set);
     return set.payload.reps >= input.rangeMax && rir != null && rir >= input.targetRir;
   };
-  return (
-    live.some((set) => set.payload.side === "left" && clears(set)) &&
-    live.some((set) => set.payload.side === "right" && clears(set))
-  );
+  return left.every(clears) && right.every(clears);
 }
 
 function clamp(value: number, min: number, max: number): number {

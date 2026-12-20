@@ -861,6 +861,7 @@ test("Phase 3 capture migration is local-only and uses the v1.0-rc5 enum", () =>
   assert.match(sql, /accepted_prefill/);
   assert.match(sql, /load_convention/);
   assert.match(sql, /assistance_kg/);
+  assert.match(sql, /assistance_kg is null or assistance_kg > 0/);
   assert.match(sql, /users read own workout sets/);
   assert.match(sql, /users insert own workout sets/);
   assert.match(sql, /drop policy if exists "users manage own workout sets"/);

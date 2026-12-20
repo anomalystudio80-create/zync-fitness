@@ -15,7 +15,12 @@
 --
 -- RF-3 / AS-64: clients may SELECT and INSERT their own rows. Confirmed
 -- rows cannot be UPDATE'd or DELETE'd from the client — corrections are
--- soft voids (next server phase). The previous FOR ALL policy is replaced.
+-- soft voids.
+--
+-- C3 / next server phase: a write RPC for `confirmed` inserts and
+-- non-destructive plan replacement on days that already have a Completed
+-- workout. Client RLS already blocks UPDATE/DELETE; createWorkout never
+-- hard-deletes Completed workouts. The previous FOR ALL policy is replaced.
 
 -- NOT APPLIED LIVE
 
@@ -98,7 +103,7 @@ alter table public.workout_sets
 
 alter table public.workout_sets
   add constraint workout_sets_assistance_kg_check
-  check (assistance_kg is null or assistance_kg >= 0);
+  check (assistance_kg is null or assistance_kg > 0);
 
 -- Allow explicit `unknown` for unilateral lifts without inventing L/R (PRIN-11).
 -- NULL remains the bilateral / not-applicable value.
@@ -166,7 +171,7 @@ comment on column public.workout_sets.load_convention is
   'Stamped total | per_side | unknown. NULL when classification is missing.';
 
 comment on column public.workout_sets.assistance_kg is
-  'Assisted load in kg. NULL when not captured.';
+  'Assisted load in kg (D14: strictly > 0). NULL when not captured.';
 
 comment on column public.workout_sets.side is
   'Unilateral L/R, or unknown when the athlete did not pick a side. NULL if bilateral.';

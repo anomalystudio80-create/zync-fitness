@@ -70,6 +70,10 @@ export function playerSetTypeOf(
   return null;
 }
 
+/**
+ * Stamped load convention only. Unknown / unclassified names stay null —
+ * never filled from a name guess (C1).
+ */
 export function capturedLoadConvention(
   exerciseName: string,
 ): WorkoutSetLoadConvention | null {
@@ -85,7 +89,7 @@ export type PlayerConfirmFields = {
   confirmation_state: Extract<WorkoutSetConfirmationState, "confirmed">;
   confirmed_at: TimestampString;
   confirmed_by: string;
-  value_origin: WorkoutSetValueOrigin;
+  value_origin: WorkoutSetValueOrigin | null;
   load_convention: WorkoutSetLoadConvention | null;
   assistance_kg: number | null;
   rir: number | null;
@@ -104,16 +108,20 @@ export function playerConfirmFields(input: {
   assistanceKg?: number | null;
 }): PlayerConfirmFields {
   return {
-    set_type:
-      playerSetTypeOf(input.setType) ??
-      (input.setType === null ? null : defaultPlayerSetType()),
+    set_type: playerSetTypeOf(input.setType),
     source: "player",
     confirmation_state: "confirmed",
     confirmed_at: input.capturedAt ?? new Date().toISOString(),
     confirmed_by: input.confirmedBy ?? "player",
-    value_origin: input.valueOrigin ?? "typed",
-    load_convention: input.loadConvention ?? capturedLoadConvention(input.exerciseName),
-    assistance_kg: input.assistanceKg ?? null,
+    value_origin: input.valueOrigin ?? null,
+    load_convention:
+      input.loadConvention !== undefined
+        ? input.loadConvention
+        : capturedLoadConvention(input.exerciseName),
+    assistance_kg:
+      input.assistanceKg != null && input.assistanceKg > 0
+        ? input.assistanceKg
+        : null,
     rir: clampPlayerRir(input.rir),
     side: capturedSide({ exerciseName: input.exerciseName, side: input.side }),
   };

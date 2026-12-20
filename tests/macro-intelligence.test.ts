@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { addDays } from "../src/lib/calendar.ts";
 import {
   adaptiveTdee,
+  adherenceScore7d,
   appendEvent,
   buildMacroIntelligence,
   combinedCoachInsight,
@@ -16,6 +17,7 @@ import {
   formatCombinedIntelligence,
   formatMacroIntelligence,
   intelligenceFromFuelLogs,
+  mifflinBmr,
   isVerifiedItem,
   latestTarget,
   liveMeals,
@@ -35,6 +37,7 @@ import {
   proteinFloorPerKg,
   calorieFloorKcal,
   MIN_DAILY_KCAL,
+  weeklyStepCap,
   rolling7d,
   snapshotJson,
   weekBounds,
@@ -158,13 +161,24 @@ function target(
   });
 }
 
-function confirmedDay(date: string, seq: number, kcal = 2500): LedgerEvent {
+function confirmedDay(date: string, seq: number, kcal = 2500, protein = 160): LedgerEvent {
   return meal({
     id: `day-${date}`,
     date,
     seq,
-    items: [item({ name: "Bowl", calories: kcal, protein_g: 150, carbs_g: 250, fat_g: 70 })],
+    items: [item({ name: "Bowl", calories: kcal, protein_g: protein, carbs_g: 250, fat_g: 70 })],
   });
+}
+
+function slopeWeighIns(startKg: number, endKg: number): Array<[string, number]> {
+  const skip = new Set([1, 5, 9, 13]);
+  return Array.from({ length: 14 }, (_, idx) => 13 - idx)
+    .filter((i) => !skip.has(i))
+    .map((i) => {
+      const t = (13 - i) / 13;
+      const kg = Math.round((startKg + (endKg - startKg) * t) * 100) / 100;
+      return [addDays(ON, -i), kg] as [string, number];
+    });
 }
 
 function windowEvents(input: {
@@ -202,7 +216,9 @@ function windowEvents(input: {
       seq += 1;
       continue;
     }
-    events.push(confirmedDay(date, seq, input.kcal ?? 2500));
+    events.push(
+      confirmedDay(date, seq, input.kcal ?? 2500, input.targetProtein ?? 160),
+    );
     seq += 1;
   }
   const skip = new Set([1, 5, 9, 13]);
@@ -443,7 +459,12 @@ test("adaptive TDEE uses 14-day trend, completeness gate, bounded step, and prot
   assert.match(fatLoss.explain.rationale_code, /N-TDEE-01|N-HOLD-01|N-PROT-01/);
 
   const hold = adaptiveTdee({
-    events: windowEvents({ kcal: 2500, targetKcal: 3200, targetProtein: 180 }),
+    events: windowEvents({
+      kcal: 2500,
+      targetKcal: 2500,
+      targetProtein: 160,
+      weighIns: slopeWeighIns(80, 80),
+    }),
     onDate: ON,
     asOf: NOW,
     objective: "General Health",
@@ -508,13 +529,21 @@ test("adaptive TDEE uses 14-day trend, completeness gate, bounded step, and prot
 });
 
 test("bounded weekly kcal step never swings more than MAX_WEEKLY_KCAL_STEP", () => {
-  const events = windowEvents({ kcal: 1800, targetKcal: 3500, targetProtein: 180 });
+  const events = windowEvents({
+    kcal: 3500,
+    targetKcal: 3500,
+    targetProtein: 180,
+    weighIns: slopeWeighIns(79, 81),
+  });
   const adj = adaptiveTdee({
     events,
     onDate: ON,
     asOf: NOW,
     objective: "Fat Loss",
   });
+  assert.equal(adj.adjustment_blocked_reason, null);
+  assert.equal(adj.recommended_delta_kcal, -weeklyStepCap(3500));
+  assert.equal(adj.recommended_delta_kcal, -150);
   assert.ok(Math.abs(adj.recommended_delta_kcal) <= MAX_WEEKLY_KCAL_STEP);
   assert.equal(MIN_WEIGH_INS, 10);
   assert.equal(MAX_WEEKLY_KCAL_STEP, 150);
@@ -522,6 +551,68 @@ test("bounded weekly kcal step never swings more than MAX_WEEKLY_KCAL_STEP", () 
   assert.equal(PROTEIN_FLOOR_GENERAL_G_PER_KG, 1.6);
   assert.equal(MIN_DAILY_KCAL, 1400);
   assert.ok(calorieFloorKcal({ age: 30, height_cm: 180, biological_sex: "male" }, 80) >= 1400);
+
+  const small = windowEvents({
+    kcal: 2000,
+    targetKcal: 2000,
+    targetProtein: 160,
+    weighIns: slopeWeighIns(81, 79),
+  });
+  const hypertrophy = adaptiveTdee({
+    events: small,
+    onDate: ON,
+    asOf: NOW,
+    objective: "Hypertrophy",
+  });
+  assert.equal(hypertrophy.recommended_delta_kcal, weeklyStepCap(2000));
+  assert.equal(hypertrophy.recommended_delta_kcal, 100);
+});
+
+test("trust-weighted adherence is 0.6 protein-hit + 0.4 calorie-hit", () => {
+  const day = {
+    local_date: ON,
+    verified: { calories: 2500, protein_g: 160, carbs_g: 250, fat_g: 70 },
+    flagged: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+    logged_meal_count: 1,
+    confirmed_item_count: 1,
+    unconfirmed_item_count: 0,
+    has_confirmed_intake: true,
+    day_trust: 1,
+  };
+  const target = { calories: 2500, protein_g: 160, carbs_g: 250, fat_g: 70 };
+  assert.equal(adherenceScore7d([day], target), 1);
+  assert.equal(
+    adherenceScore7d([{ ...day, verified: { ...day.verified, protein_g: 100 } }], target),
+    0.4,
+  );
+  assert.equal(
+    adherenceScore7d([{ ...day, verified: { ...day.verified, calories: 2200 } }], target),
+    0.6,
+  );
+});
+
+test("adaptive TDEE uses profile BMR for the calorie floor", () => {
+  const profile = { age: 30, height_cm: 180, biological_sex: "male" as const };
+  const bmr = mifflinBmr(profile, 80)!;
+  const floor = Math.max(1400, Math.round(bmr * 1.1));
+  const events = windowEvents({
+    kcal: 1500,
+    targetKcal: 1500,
+    targetProtein: 80,
+    weighIns: slopeWeighIns(80, 80),
+  });
+  const adj = adaptiveTdee({
+    events,
+    onDate: ON,
+    asOf: NOW,
+    objective: "General Health",
+    profile,
+  });
+  assert.equal(adj.adjustment_blocked_reason, null);
+  assert.ok(adj.recommended_target != null);
+  assert.ok(adj.recommended_target.calories >= floor);
+  assert.equal(calorieFloorKcal(profile, 80), floor);
+  assert.ok(floor > 1400);
 });
 
 test("macro_target_set is versioned by effective local_date; latest as-of wins", () => {
@@ -563,7 +654,7 @@ test("eventsFromFuel maps photo rows to unconfirmed ai_estimate and never invent
 });
 
 test("Muscle and Macro ledgers stay decoupled; combined Coach context is read-only", () => {
-  const macroEvents = windowEvents({ kcal: 2000, targetKcal: 2500 });
+  const macroEvents = windowEvents({ kcal: 2000, targetKcal: 2000, targetProtein: 160 });
   const macro = buildMacroIntelligence({
     events: macroEvents,
     now: NOW,
@@ -608,6 +699,8 @@ test("Muscle and Macro ledgers stay decoupled; combined Coach context is read-on
   assert.match(prompt, /formatCombinedIntelligence\(context\.muscle_intelligence, context\.macro_intelligence\)/);
   assert.match(prompt, /Never write the nutrition ledger/);
   assert.match(chat, /intelligenceFromFuelLogs/);
+  assert.match(chat, /height_cm: profile.height_cm/);
+  assert.match(chat, /weight_kg: profile.weight_kg/);
   assert.match(chat, /fetchFuelEntriesInRange/);
   assert.match(edge, /Never write the nutrition ledger/);
   assert.match(edge, /formatMacroIntelligence\(context\.macro_intelligence\)/);

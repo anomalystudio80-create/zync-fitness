@@ -132,7 +132,7 @@ export function confirmedSetsForExercise(
       rir: set.rir,
       side: set.side,
       capturedAt: stamp,
-      valueOrigin: set.value_origin ?? "typed",
+      valueOrigin: set.value_origin ?? null,
       confirmedBy: set.confirmed_by ?? "player",
     });
     return [

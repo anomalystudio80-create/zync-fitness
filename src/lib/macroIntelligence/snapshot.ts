@@ -71,6 +71,8 @@ export function buildMacroIntelligence(input: SnapshotInput): MacroIntelligenceS
     onDate: localDate,
     asOf: now,
     objective: input.objective ?? null,
+    // B3: pass profile so the calorie floor is max(1400, BMR * 1.1)
+    // instead of always falling back to 1400.
     profile: input.profile ?? null,
   });
 

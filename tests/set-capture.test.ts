@@ -47,21 +47,26 @@ test("v1.0-rc5 set_type enum is working | warmup | other | unclassified, never w
   assert.equal(isSetType("unclassified"), true);
 });
 
-test("player confirm defaults to working, source player, and confirmed evidence", () => {
+test("player confirm does not invent set_type, value_origin, or load_convention", () => {
   const fields = playerConfirmFields({
     exerciseName: "Barbell Bench Press",
     capturedAt: STAMP,
   });
-  assert.equal(fields.set_type, "working");
+  assert.equal(fields.set_type, null);
   assert.equal(fields.source, "player");
   assert.equal(fields.confirmation_state, "confirmed");
   assert.equal(fields.confirmed_at, STAMP);
   assert.equal(fields.confirmed_by, "player");
-  assert.equal(fields.value_origin, "typed");
+  assert.equal(fields.value_origin, null);
   assert.equal(fields.load_convention, "total");
   assert.equal(fields.assistance_kg, null);
   assert.equal(fields.rir, null);
   assert.equal(fields.side, null);
+  const unknown = playerConfirmFields({
+    exerciseName: "Invented twist",
+    capturedAt: STAMP,
+  });
+  assert.equal(unknown.load_convention, null);
   assert.equal(defaultPlayerSetType(), "working");
   assert.equal(toggleWarmup("working"), "warmup");
   assert.equal(toggleWarmup("warmup"), "working");

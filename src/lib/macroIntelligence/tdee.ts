@@ -5,6 +5,9 @@ import {
   liveWeighIns,
 } from "@/lib/macroIntelligence/averages";
 import {
+  ADHERENCE_CALORIE_WEIGHT,
+  ADHERENCE_KCAL_HIT_BAND,
+  ADHERENCE_PROTEIN_WEIGHT,
   BMR_FLOOR_FACTOR,
   KCAL_PER_KG,
   MAX_TDEE_KCAL,
@@ -95,6 +98,23 @@ export function weeklyStepCap(currentKcal: number): number {
   );
 }
 
+/** Objective trend bands in % body-mass per week. */
+export type ObjectiveTrendBand = { min: number; max: number };
+
+export function objectiveTrendBand(
+  objective: Objective | null | undefined,
+): ObjectiveTrendBand {
+  switch (objective) {
+    case "Fat Loss":
+      return { min: -1.0, max: -0.5 };
+    case "Hypertrophy":
+    case "Strength":
+      return { min: 0.25, max: 0.5 };
+    default:
+      return { min: -0.25, max: 0.25 };
+  }
+}
+
 export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
   const from = addDays(input.onDate, -(TREND_WINDOW_DAYS - 1));
   const window = { from, to: input.onDate, days: TREND_WINDOW_DAYS };
@@ -117,7 +137,7 @@ export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
     rows.length === 0
       ? 0
       : rows.reduce((sum, row) => sum + row.day_trust, 0) / rows.length;
-  const adherence = adherence7d(currentWeek, current?.calories ?? null);
+  const adherence = adherenceScore7d(currentWeek, current);
 
   const blocked = completenessGate({
     weighIns,
@@ -169,29 +189,39 @@ export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
     floorKcal,
     MAX_TDEE_KCAL,
   );
-  const goalDelta = objectiveDelta(input.objective ?? null);
-  const rawTarget = roundTo10(Math.max(floorKcal, estimated + goalDelta));
   const weeklySlope = weekDelta;
   const energy = energyBalance(meanIntake, estimated);
+  const priorKg = mean(
+    weighIns
+      .filter((row) => {
+        const from = addDays(input.onDate, -13);
+        const to = addDays(input.onDate, -7);
+        return row.local_date >= from && row.local_date <= to;
+      })
+      .map((row) => row.weight_kg),
+  );
+  const trendPct = priorKg != null && priorKg > 0 ? (weekDelta / priorKg) * 100 : 0;
+  const band = objectiveTrendBand(input.objective ?? null);
 
   let recommendedDelta = 0;
-  let rationale = "N-TDEE-01";
-  let recommendedCalories = rawTarget;
+  let rationale = "N-HOLD-01";
+  let recommendedCalories = current
+    ? Math.max(floorKcal, current.calories)
+    : Math.max(floorKcal, estimated);
   if (current) {
-    const gap = rawTarget - current.calories;
-    const band = Math.max(TDEE_HOLD_BAND_KCAL, Math.abs(current.calories) * WEEKLY_STEP_PCT);
-    if (Math.abs(gap) < band) {
-      recommendedDelta = 0;
-      recommendedCalories = Math.max(floorKcal, current.calories);
-      rationale = "N-HOLD-01";
+    const cap = weeklyStepCap(current.calories);
+    if (trendPct > band.max) {
+      recommendedDelta = -cap;
+      rationale = "N-TDEE-01";
+    } else if (trendPct < band.min) {
+      recommendedDelta = cap;
+      rationale = "N-TDEE-01";
     } else {
-      const cap = weeklyStepCap(current.calories);
-      recommendedDelta = clamp(gap, -cap, cap);
-      recommendedCalories = Math.max(floorKcal, current.calories + recommendedDelta);
-      recommendedDelta = recommendedCalories - current.calories;
+      recommendedDelta = 0;
+      rationale = "N-HOLD-01";
     }
-  } else {
-    recommendedCalories = Math.max(floorKcal, rawTarget);
+    recommendedCalories = Math.max(floorKcal, current.calories + recommendedDelta);
+    recommendedDelta = recommendedCalories - current.calories;
   }
 
   const macros = macrosFor(
@@ -209,9 +239,9 @@ export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
     window,
     trigger: [
       `weight_slope_kg_per_week:${round2(weeklySlope)}`,
+      `trend_pct_per_week:${round2(trendPct)}`,
       `intake_kcal:${Math.round(meanIntake)}`,
       `tdee_kcal:${estimated}`,
-      `goal_delta:${goalDelta}`,
       `adherence_7d:${round2(adherence)}`,
       `avg_day_trust:${round2(avgTrust)}`,
     ].join("|"),
@@ -405,21 +435,6 @@ function proteinRate(objective: Objective | null): number {
   }
 }
 
-function objectiveDelta(objective: Objective | null): number {
-  switch (objective) {
-    case "Hypertrophy":
-    case "Strength":
-      return 250;
-    case "Fat Loss":
-      return -400;
-    case "Marathon":
-      return 150;
-    case "General Health":
-    default:
-      return 0;
-  }
-}
-
 function energyBalance(intake: number, tdee: number): EnergyBalance {
   if (intake < tdee - TDEE_HOLD_BAND_KCAL) return "deficit";
   if (intake > tdee + TDEE_HOLD_BAND_KCAL) return "surplus";
@@ -447,16 +462,38 @@ function sevenVsSeven(
   return current - prior;
 }
 
-function adherence7d(rows: readonly DailyMacroRow[], targetKcal: number | null): number {
+/**
+ * Frozen spec §3.5.2: 0.6 protein-hit + 0.4 calorie-hit (within ±10%),
+ * weighted by that day's trust. Mean over the 7-day window.
+ */
+export function adherenceScore7d(
+  rows: readonly DailyMacroRow[],
+  target: MacroTotals | null,
+): number {
   if (rows.length === 0) return 0;
-  if (targetKcal != null && targetKcal > 0) {
-    const sum = rows.reduce(
-      (acc, row) => acc + Math.min(1, row.verified.calories / targetKcal),
-      0,
+  if (target == null || target.calories <= 0) {
+    return (
+      rows.reduce(
+        (sum, row) => sum + row.day_trust * (row.has_confirmed_intake ? 1 : 0),
+        0,
+      ) / rows.length
     );
-    return sum / rows.length;
   }
-  return rows.filter((row) => row.has_confirmed_intake).length / rows.length;
+  const sum = rows.reduce((acc, row) => {
+    const kcalHit =
+      Math.abs(row.verified.calories - target.calories) / target.calories <=
+      ADHERENCE_KCAL_HIT_BAND
+        ? 1
+        : 0;
+    const proteinHit =
+      target.protein_g <= 0 || row.verified.protein_g >= target.protein_g ? 1 : 0;
+    return (
+      acc +
+      row.day_trust *
+        (ADHERENCE_PROTEIN_WEIGHT * proteinHit + ADHERENCE_CALORIE_WEIGHT * kcalHit)
+    );
+  }, 0);
+  return sum / rows.length;
 }
 
 function mean(values: readonly number[]): number | null {
@@ -498,10 +535,6 @@ function rec(
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-function roundTo10(value: number): number {
-  return Math.round(value / 10) * 10;
 }
 
 function round2(value: number): number {

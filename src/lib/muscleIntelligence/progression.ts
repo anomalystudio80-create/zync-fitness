@@ -202,8 +202,11 @@ export function nextTarget(input: {
     });
   }
   if (identity.laterality === "unknown") {
-    return blocked("pending_resolution", range ?? ABSENT_RANGE, setCount, source, {
-      rationale_code: "K-2",
+    // K-3 / conflict_unknown: laterality is unknown. Do not emit K-2
+    // `pending_resolution` (that code is reserved for a true pending
+    // identity resolution, not an unknown/conflict classification).
+    return blocked("conflict_unknown", range ?? ABSENT_RANGE, setCount, source, {
+      rationale_code: "K-3",
       trigger_metric: "laterality_unknown",
     });
   }
@@ -262,13 +265,25 @@ export function nextTarget(input: {
       (set) => set.reps != null && set.reps >= range.max,
     );
 
+  const load = sameLoad(views);
+  const uc = unknownSideCount(current.sets);
+  const blockUnilateralProgression =
+    identity.laterality === "unilateral" && uc > 0;
+  // M-PROG-05a: Uc > 0 blocks every unilateral branch, including hold.
+  if (blockUnilateralProgression) {
+    return blocked("unequal_exposure", range, setCount, source, {
+      trigger_metric: `sides:${JSON.stringify(countSides(current.sets))}`,
+      rationale_code: "M-PROG-05a",
+    });
+  }
+
   if (anyBelow) {
     const flags = prevBelow ? ["stall"] : [];
     return target(
       "hold",
       range,
       setCount,
-      sameLoad(views),
+      load,
       range.min,
       prevBelow ? ["M-PROG-03", "M-STALL-01"] : ["M-PROG-03"],
       source,
@@ -280,11 +295,6 @@ export function nextTarget(input: {
       },
     );
   }
-
-  const load = sameLoad(views);
-  const uc = unknownSideCount(current.sets);
-  const blockUnilateralProgression =
-    identity.laterality === "unilateral" && uc > 0;
 
   if (allMax && load != null) {
     if (holdHard) {
@@ -303,12 +313,6 @@ export function nextTarget(input: {
           rationale_code: "M-EFF-04",
         },
       );
-    }
-    if (blockUnilateralProgression) {
-      return blocked("unequal_exposure", range, setCount, source, {
-        trigger_metric: `sides:${JSON.stringify(countSides(current.sets))}`,
-        rationale_code: "M-PROG-05a",
-      });
     }
     if (
       identity.laterality === "unilateral" &&
@@ -383,12 +387,6 @@ export function nextTarget(input: {
   }
 
   if (allMin) {
-    if (blockUnilateralProgression) {
-      return blocked("unequal_exposure", range, setCount, source, {
-        trigger_metric: `sides:${JSON.stringify(countSides(current.sets))}`,
-        rationale_code: "M-PROG-05a",
-      });
-    }
     const bump = canAccelerate ? 2 : 1;
     const nextReps = Math.min(range.max, best + bump);
     return target(

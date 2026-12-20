@@ -301,6 +301,11 @@ class SupabaseBackend implements Backend {
     // RF-3 / AS-64: never cascade a hard delete onto a Completed workout
     // or its workout_sets. Plan-replace only clears Pending/Skipped rows.
     // Finish never takes this path — it updates exercise rows in place.
+    //
+    // C3 / next server phase: a write RPC for `confirmed` inserts and
+    // non-destructive plan replacement on days that already have a
+    // Completed workout. Client RLS already blocks UPDATE/DELETE;
+    // this client path never hard-deletes Completed workouts.
     const { data: completed, error: completedError } = await supabase
       .from("workouts")
       .select("*")
