@@ -835,7 +835,7 @@ test("live workout_sets insert payload writes Phase 3 capture fields", () => {
 
 test("Phase 3 capture migration is local-only and uses the v1.0-rc5 enum", () => {
   const sql = readFileSync(
-    path.join(root, "supabase/migrations/20261220002000_workout_sets_phase3_capture.sql"),
+    path.join(root, "supabase/migrations/20261220003000_workout_sets_phase3_capture.sql"),
     "utf8",
   );
   assert.match(sql, /NOT APPLIED LIVE/);

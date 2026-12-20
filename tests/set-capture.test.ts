@@ -249,7 +249,7 @@ test("player and capture UI never write warm_up", () => {
     "src/lib/muscleIntelligence/evidence.ts",
     "src/components/session/SetCaptureBar.tsx",
     "src/services/supabaseBackend.ts",
-    "supabase/migrations/20261220002000_workout_sets_phase3_capture.sql",
+    "supabase/migrations/20261220003000_workout_sets_phase3_capture.sql",
   ];
   for (const file of files) {
     const body = readFileSync(path.join(root, file), "utf8");
