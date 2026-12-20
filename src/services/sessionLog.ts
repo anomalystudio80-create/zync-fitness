@@ -56,7 +56,7 @@ export async function finishSession(
       user_feedback: resolved.user_feedback,
     });
     const decayed = await fetchMuscleStates(userId);
-    const patches = stimulusPatches(decayed, resolved);
+    const patches = stimulusPatches(decayed, resolved, setRows);
     if (patches.length > 0) {
       await patchMuscleStates(userId, patches);
     }

@@ -2,6 +2,7 @@ import { coachStyleBlock } from "@/lib/coachStyle";
 import { formatExerciseVolume } from "@/lib/exerciseLog";
 import { FATIGUE } from "@/lib/fatigue";
 import { MUSCLE_GROUPS, muscleLabel } from "@/lib/muscles";
+import { formatMuscleIntelligence } from "@/lib/muscleIntelligence";
 import {
   avoidMuscles,
   freshMuscles,
@@ -79,6 +80,8 @@ export function buildSystemPrompt(
     formatMuscleBand("ACTIVE RECOVERY — mobility or very light work only.", recovering),
     formatMuscleBand("FRESH — safe to load.", fresh),
     "",
+    formatMuscleIntelligence(context.muscle_intelligence),
+    "",
     "USER TARGETS TODAY",
     "The athlete tapped these groups on the Today avatar. You CAN see them — they are injected below. Never say you cannot see the avatar or visual information.",
     "If they ask what is targeted, name these groups.",
@@ -140,6 +143,7 @@ export function buildSystemPrompt(
     "- Name the logged foods in FUEL when they ask what they ate. Do not change today's lifts because a meal was light.",
     "- If sleep_quality is rough, keep TODAY'S PLAN unless they ask to ease, swap, or cut volume. One set off the first lift is enough.",
     "- target_muscles must use the ids above. Never invent muscle names.",
+    "- MUSCLE INTELLIGENCE numbers are the only loads, effective sets, and progression targets you may quote. If a value is missing, say you do not have it. Never write the completion ledger. Present recommendations as questions; never claim a routine changed unless state is applied.",
     coachStyleBlock(context.coach_tone),
     "",
     language === "es"
