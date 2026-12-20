@@ -1,10 +1,12 @@
 import { today } from "@/lib/dates";
 import type { ExerciseLog } from "@/lib/exerciseLog";
+import { persistLoggedExercises } from "@/lib/persistWorkoutLogs";
 import { stimulusPatches } from "@/lib/stimulus";
 import {
   fetchFatigueSnapshot,
   fetchMuscleStates,
   fetchRecentWorkouts,
+  insertWorkoutSets,
   patchMuscleStates,
   recordStreakCheckin,
   updateExercise,
@@ -12,7 +14,7 @@ import {
   type FatigueSnapshot,
 } from "@/services/database";
 import type { StreakResult } from "@/services/backendTypes";
-import type { WorkoutWithExercises } from "@/types/database";
+import type { WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 
 export const SESSION_HISTORY_LIMIT = 20;
 
@@ -26,18 +28,22 @@ export type LoggedSession = {
 
 /**
  * Shared finish path for a training session *and* an active-recovery check-in.
- * Writes logged sets first (stimulus reads the in-memory exercises), marks the
- * row complete, patches fatigue, then re-reads heatmap + history from storage
- * so Flex Card / Progress never paint a pre-commit snapshot.
+ * Writes the per-exercise summary first (stimulus reads the in-memory exercises),
+ * then best-effort per-set rows, marks the workout complete, patches fatigue,
+ * then re-reads heatmap + history from storage so Flex Card / Progress never
+ * paint a pre-commit snapshot.
  */
 export async function finishSession(
   userId: string,
   workout: WorkoutWithExercises,
   logs: ExerciseLog[] = [],
   feedback: string | null = null,
+  setRows: WorkoutSetDraft[] = [],
 ): Promise<LoggedSession> {
   const alreadyDone = workout.status === "Completed";
-  const exercises = alreadyDone ? workout.exercises : await persistLogs(workout, logs);
+  const exercises = alreadyDone
+    ? workout.exercises
+    : await persistLogs(workout, logs, setRows);
   const resolved = {
     ...workout,
     exercises,
@@ -73,19 +79,20 @@ export async function finishSession(
 async function persistLogs(
   workout: WorkoutWithExercises,
   logs: ExerciseLog[],
+  setRows: WorkoutSetDraft[],
 ): Promise<WorkoutWithExercises["exercises"]> {
   if (logs.length === 0) return workout.exercises;
 
-  const updated = await Promise.all(
-    logs.map((log) =>
+  const updated = await persistLoggedExercises(logs, setRows, {
+    writeSummary: (log) =>
       updateExercise(log.id, {
         sets: log.sets,
         reps: log.reps,
         weight_used: log.weight_used,
         time_minutes: log.time_minutes,
       }),
-    ),
-  );
+    writeSets: (rows) => insertWorkoutSets(workout.user_id, workout.id, rows),
+  });
   const byId = new Map(updated.map((exercise) => [exercise.id, exercise]));
   return workout.exercises.map((exercise) => byId.get(exercise.id) ?? exercise);
 }

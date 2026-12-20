@@ -46,7 +46,7 @@ import {
   type LoggedSession,
 } from "@/services/sessionLog";
 import type { ChatController } from "@/types/chat";
-import type { WorkoutWithExercises } from "@/types/database";
+import type { WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 import { getLanguage, t } from "@/i18n";
 
 type TodayBoardValue = {
@@ -67,7 +67,11 @@ type TodayBoardValue = {
   markRecovered: (muscles: MuscleGroup[]) => Promise<void>;
   targetToday: (muscles: MuscleGroup[]) => void;
   clearTargets: () => void;
-  finishToday: (logs?: ExerciseLog[], feedback?: string | null) => Promise<void>;
+  finishToday: (
+    logs?: ExerciseLog[],
+    feedback?: string | null,
+    setRows?: WorkoutSetDraft[],
+  ) => Promise<void>;
   resetDemo: () => Promise<void>;
   flexCard: FlexCardData | null;
   dismissFlexCard: () => void;
@@ -469,14 +473,24 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const finishToday = useCallback(
-    async (logs: ExerciseLog[] = [], feedback: string | null = null) => {
+    async (
+      logs: ExerciseLog[] = [],
+      feedback: string | null = null,
+      setRows: WorkoutSetDraft[] = [],
+    ) => {
       if (!session || !todaySession || todaySession.status === "Completed" || logging) {
         return;
       }
       clearRest();
       setLogging(true);
       try {
-        const result = await finishSession(session.userId, todaySession, logs, feedback);
+        const result = await finishSession(
+          session.userId,
+          todaySession,
+          logs,
+          feedback,
+          setRows,
+        );
         await applyLogged(result);
         const card = toFlexCardData(
           result.workout,

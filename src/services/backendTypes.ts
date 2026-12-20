@@ -10,6 +10,8 @@ import type {
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutStatus,
   WorkoutType,
   WorkoutWithExercises,
@@ -150,6 +152,16 @@ export type Backend = {
       Pick<WorkoutExercise, "sets" | "reps" | "weight_used" | "time_minutes">
     >,
   ): Promise<WorkoutExercise>;
+  /**
+   * Insert confirmed working sets. Finish never deletes first, so a failed
+   * insert cannot wipe rows. Throws on error; the session logger catches it.
+   */
+  insertWorkoutSets(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void>;
+  getWorkoutSets(workoutId: string): Promise<WorkoutSet[]>;
 
   // --- streaks --------------------------------------------------------------
   recordStreakCheckin(userId: string, date: DateString): Promise<StreakResult>;

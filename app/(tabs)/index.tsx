@@ -509,7 +509,7 @@ export default function TodayScreen() {
             <ActiveSessionCard
               key={pending.id}
               workout={pending}
-              onFinish={(logs, feedback) => finishToday(logs, feedback)}
+              onFinish={(logs, feedback, setRows) => finishToday(logs, feedback, setRows)}
               onSetLogged={startRest}
               logging={logging}
             />
@@ -659,8 +659,8 @@ export default function TodayScreen() {
           visible={playerOpen}
           logging={logging}
           onMinimize={() => setPlayerOpen(false)}
-          onFinish={async (logs, feedback) => {
-            await finishToday(logs, feedback);
+          onFinish={async (logs, feedback, setRows) => {
+            await finishToday(logs, feedback, setRows);
             setPlayerOpen(false);
           }}
         />

@@ -3,7 +3,12 @@ import {
   EXERCISE_LIMITS,
   type ExerciseLog,
 } from "@/lib/exerciseLog";
-import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import type {
+  WorkoutExercise,
+  WorkoutSetDraft,
+  WorkoutSetSide,
+  WorkoutWithExercises,
+} from "@/types/database";
 
 export type GhostLoad = {
   reps: number | null;
@@ -14,6 +19,10 @@ export type SetDraft = {
   reps: number | null;
   weightKg: number | null;
   confirmed: boolean;
+  /** Optional RIR. The runner does not collect this yet; save stores null. */
+  rir?: number | null;
+  /** Optional left/right. The runner does not collect this yet; save stores null. */
+  side?: WorkoutSetSide | null;
 };
 
 /**
@@ -68,11 +77,51 @@ export function emptySets(count: number): SetDraft[] {
 }
 
 export function confirmSet(set: SetDraft, ghost: GhostLoad): SetDraft {
-  return {
+  const next: SetDraft = {
     reps: set.reps ?? ghost.reps,
     weightKg: set.weightKg ?? ghost.weightKg,
     confirmed: true,
   };
+  if (set.rir != null) next.rir = set.rir;
+  if (set.side != null) next.side = set.side;
+  return next;
+}
+
+function normalizeSide(side: SetDraft["side"]): WorkoutSetSide | null {
+  return side === "left" || side === "right" ? side : null;
+}
+
+/**
+ * Confirmed working sets to persist on `workout_sets`. Unconfirmed rows are
+ * dropped. `set_index` is 1-based planned order (gaps remain if a set is skipped).
+ * Effort (`rir`) and `side` stay null unless the runner filled them.
+ */
+export function confirmedSetsForExercise(
+  exerciseId: string,
+  sets: SetDraft[],
+): WorkoutSetDraft[] {
+  return sets.flatMap((set, index) => {
+    if (!set.confirmed) return [];
+    return [
+      {
+        workout_exercise_id: exerciseId,
+        set_index: index + 1,
+        reps: clampExerciseValue(set.reps, EXERCISE_LIMITS.reps),
+        weight_kg: clampExerciseValue(set.weightKg, EXERCISE_LIMITS.weight, 1),
+        rir: clampExerciseValue(set.rir ?? null, EXERCISE_LIMITS.rir),
+        side: normalizeSide(set.side),
+      },
+    ];
+  });
+}
+
+export function collectConfirmedSets(
+  exercises: readonly { id: string }[],
+  setsByExercise: Record<string, SetDraft[]>,
+): WorkoutSetDraft[] {
+  return exercises.flatMap((exercise) =>
+    confirmedSetsForExercise(exercise.id, setsByExercise[exercise.id] ?? []),
+  );
 }
 
 /** Collapse per-set checkmarks into the exercise row the database stores. */

@@ -93,6 +93,36 @@ export type WorkoutExercise = {
   position: number;
 };
 
+export const WORKOUT_SET_SIDES = ["left", "right"] as const;
+export type WorkoutSetSide = (typeof WORKOUT_SET_SIDES)[number];
+
+/** One confirmed working set in `public.workout_sets`. */
+export type WorkoutSet = {
+  id: string;
+  user_id: string;
+  workout_id: string;
+  workout_exercise_id: string;
+  /** 1-based planned order within the exercise. */
+  set_index: number;
+  reps: number | null;
+  weight_kg: number | null;
+  /** Optional reps-in-reserve. Null when the runner did not capture effort. */
+  rir: number | null;
+  side: WorkoutSetSide | null;
+  created_at: TimestampString;
+  updated_at: TimestampString;
+};
+
+/** Client payload for replacing the sets of one workout. */
+export type WorkoutSetDraft = {
+  workout_exercise_id: string;
+  set_index: number;
+  reps?: number | null;
+  weight_kg?: number | null;
+  rir?: number | null;
+  side?: WorkoutSetSide | null;
+};
+
 /** A workout joined with its exercises, which is how the UI consumes it. */
 export type WorkoutWithExercises = Workout & {
   exercises: WorkoutExercise[];
@@ -238,6 +268,40 @@ export type Database = {
             columns: ["workout_id"];
             isOneToOne: false;
             referencedRelation: "workouts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workout_sets: {
+        Row: WorkoutSet;
+        Insert: Omit<WorkoutSet, "id" | "created_at" | "updated_at" | "rir" | "side"> & {
+          id?: string;
+          created_at?: TimestampString;
+          updated_at?: TimestampString;
+          rir?: number | null;
+          side?: WorkoutSetSide | null;
+        };
+        Update: Partial<Omit<WorkoutSet, "id" | "user_id" | "workout_id" | "workout_exercise_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "workout_sets_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workout_sets_workout_id_fkey";
+            columns: ["workout_id"];
+            isOneToOne: false;
+            referencedRelation: "workouts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workout_sets_workout_exercise_id_fkey";
+            columns: ["workout_exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_exercises";
             referencedColumns: ["id"];
           },
         ];

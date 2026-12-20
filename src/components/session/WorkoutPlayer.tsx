@@ -32,6 +32,7 @@ import {
 } from "@/lib/exerciseLog";
 import { TYPE } from "@/lib/fonts";
 import {
+  collectConfirmedSets,
   emptySets,
   foldConfirmedSets,
   ghostForExercise,
@@ -62,7 +63,7 @@ import {
 } from "@/lib/workoutRunner";
 import { fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
-import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import type { WorkoutExercise, WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
 
 type Phase = "work" | "rest" | "finish";
@@ -73,7 +74,11 @@ type Props = {
   visible: boolean;
   logging: boolean;
   onMinimize: () => void;
-  onFinish: (logs: ExerciseLog[], feedback: string | null) => void | Promise<void>;
+  onFinish: (
+    logs: ExerciseLog[],
+    feedback: string | null,
+    setRows?: WorkoutSetDraft[],
+  ) => void | Promise<void>;
   /** Preview/screenshot helper — pin starting phase. */
   previewPhase?: Phase;
   /** Preview/screenshot helper — seed logged reps so the ring shows a gradient. */
@@ -83,8 +88,8 @@ type Props = {
 /**
  * Full-screen workout player (mockup frames 02/03). Stays mounted while the
  * session is open so closing (X) only minimises it; nothing logged is lost.
- * Storage is unchanged: per-set SetDrafts fold into one exercise row on finish,
- * exactly like the previous inline logger.
+ * On finish, per-set drafts fold into the exercise summary row (sets / last
+ * reps / last weight) and each confirmed set is also persisted separately.
  */
 export function WorkoutPlayer({
   workout,
@@ -319,7 +324,11 @@ export function WorkoutPlayer({
   const finish = async () => {
     setError(null);
     try {
-      await onFinish(logs.map(sanitizeLog), composeFeedback(feel, note));
+      await onFinish(
+        logs.map(sanitizeLog),
+        composeFeedback(feel, note),
+        collectConfirmedSets(exercises, sets),
+      );
     } catch (finishError) {
       setError(finishError instanceof Error ? finishError.message : t("session.logError"));
     }
