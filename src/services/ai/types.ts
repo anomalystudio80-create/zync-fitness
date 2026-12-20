@@ -1,5 +1,6 @@
 import type { CoachTone } from "@/lib/coachStyle";
 import { today } from "@/lib/dates";
+import type { MacroIntelligenceSnapshot } from "@/lib/macroIntelligence";
 import type { MuscleIntelligenceSnapshot } from "@/lib/muscleIntelligence";
 import type { MuscleGroup } from "@/lib/muscles";
 import type { ExerciseDraft, WorkoutDraft } from "@/services/backendTypes";
@@ -123,6 +124,11 @@ export type TrainerContext = {
    * numbers and must never write the completion ledger.
    */
   muscle_intelligence?: MuscleIntelligenceSnapshot;
+  /**
+   * Deterministic Macro Intelligence snapshot. Coach may only quote these
+   * numbers and must never write the nutrition ledger.
+   */
+  macro_intelligence?: MacroIntelligenceSnapshot;
 };
 
 /**

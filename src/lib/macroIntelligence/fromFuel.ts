@@ -1,0 +1,111 @@
+import { DEFAULT_TIMEZONE, NUTRITION_RULE_SET_VERSION } from "@/lib/macroIntelligence/versions";
+import {
+  appendEvent,
+  emptyLedger,
+  macroTargetSetEvent,
+  mealLoggedEvent,
+  nextSeq,
+  type Ledger,
+} from "@/lib/macroIntelligence/ledger";
+import type {
+  ConfirmationState,
+  LedgerEvent,
+  SourceType,
+} from "@/lib/macroIntelligence/types";
+import type { FuelEntry, FuelSource, FuelTarget } from "@/types/database";
+
+export type FuelAdaptOptions = {
+  userId: string;
+  timezone?: string;
+  asOf?: Date;
+};
+
+/**
+ * Project existing `fuel_entries` / `fuel_targets` into ledger events.
+ *
+ * Photo rows become `ai_estimate` + `unconfirmed` so they never count as
+ * verified nutrition truth until a `meal_corrected` confirms them. Nothing
+ * is inferred: missing weigh-ins stay missing.
+ */
+export function eventsFromFuel(
+  entries: readonly FuelEntry[],
+  target: FuelTarget | null,
+  options: FuelAdaptOptions,
+): LedgerEvent[] {
+  const timezone = options.timezone ?? DEFAULT_TIMEZONE;
+  let ledger: Ledger = emptyLedger();
+  const sorted = [...entries].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return a.created_at.localeCompare(b.created_at);
+  });
+
+  if (target) {
+    const firstDate = sorted[0]?.date ?? target.updated_at.slice(0, 10);
+    const event = macroTargetSetEvent({
+      event_id: `fuel-target:${options.userId}:${target.updated_at}`,
+      user_id: options.userId,
+      recorded_at: target.updated_at,
+      seq: nextSeq(ledger.events),
+      idempotency_key: `macro_target_set:fuel:${options.userId}:${target.updated_at}`,
+      local_date: firstDate,
+      timezone,
+      source: "legacy",
+      payload: {
+        calories: target.calories,
+        protein_g: target.protein_g,
+        carbs_g: target.carbs_g,
+        fat_g: target.fat_g,
+        effective_local_date: firstDate,
+        nutrition_rule_set_version: NUTRITION_RULE_SET_VERSION,
+      },
+    });
+    ledger = appendEvent(ledger, event).ledger;
+  }
+
+  for (const entry of sorted) {
+    const sourceType = sourceTypeOf(entry.source);
+    const confirmation = confirmationOf(entry.source);
+    const event = mealLoggedEvent({
+      event_id: `fuel-entry:${entry.id}`,
+      user_id: options.userId,
+      recorded_at: entry.created_at,
+      seq: nextSeq(ledger.events),
+      idempotency_key: `meal_logged:fuel:${entry.id}`,
+      local_date: entry.date,
+      timezone,
+      source: confirmation === "confirmed" ? "player_confirmed" : "ai",
+      payload: {
+        meal_id: entry.id,
+        slot: entry.slot,
+        raw_input: entry.name,
+        portion: { grams: entry.grams, confirmed: confirmation === "confirmed" },
+        items: [
+          {
+            name: entry.name,
+            calories: entry.calories,
+            protein_g: entry.protein_g,
+            carbs_g: entry.carbs_g,
+            fat_g: entry.fat_g,
+            grams: entry.grams,
+            source_type: sourceType,
+            confirmation_state: confirmation,
+          },
+        ],
+        nutrition_rule_set_version: NUTRITION_RULE_SET_VERSION,
+      },
+    });
+    ledger = appendEvent(ledger, event).ledger;
+  }
+
+  return ledger.events;
+}
+
+export function sourceTypeOf(source: FuelSource): SourceType {
+  if (source === "photo") return "ai_estimate";
+  if (source === "manual") return "user_manual";
+  return "nutrition_db";
+}
+
+export function confirmationOf(source: FuelSource): ConfirmationState {
+  return source === "photo" ? "unconfirmed" : "confirmed";
+}
