@@ -1,5 +1,5 @@
 import { libraryLiftName, EXERCISE_LIBRARY } from "@/lib/routines/exerciseLibrary";
-import { normalizeMuscleGroups, type MuscleGroup } from "@/lib/muscles";
+import { type MuscleGroup } from "@/lib/muscles";
 import { CLASSIFICATION_VERSION } from "@/lib/muscleIntelligence/versions";
 import type {
   ExerciseClass,
@@ -16,11 +16,16 @@ export type ResolvedIdentity = {
   laterality: Laterality;
   load_convention: LoadConvention;
   classification_version: typeof CLASSIFICATION_VERSION;
-  /** True when primary came from the library / alias table, not a guess. */
+  /** True when primary came from stamped classification metadata, not a guess. */
   classified: boolean;
   conflict_unknown: boolean;
 };
 
+/**
+ * Stamped classification table for muscle-class-1.0.0 (PD-3 / PRIN-11).
+ * These sets are the registry, not runtime name inference: unknown keys
+ * never fall through to `"bilateral"` / `"total"`.
+ */
 const UNILATERAL_KEYS = new Set([
   "db_row",
   "walking_lunge",
@@ -186,7 +191,11 @@ function libraryMuscles(key: string): MuscleGroup[] {
   return lift ? [...lift.target_muscles] : [];
 }
 
-function defaultClass(key: string, loaded: boolean): ExerciseClass {
+function isStampedKey(key: string): boolean {
+  return key in CLASS_BY_KEY || key in CUSTOM_CLASS || libraryMuscles(key).length > 0;
+}
+
+function stampedClass(key: string, loaded: boolean): ExerciseClass {
   if (CUSTOM_CLASS[key]) return CUSTOM_CLASS[key].exercise_class;
   const mapped = CLASS_BY_KEY[key];
   if (mapped === "bodyweight" && loaded) {
@@ -195,10 +204,25 @@ function defaultClass(key: string, loaded: boolean): ExerciseClass {
   return mapped ?? "isolation";
 }
 
+function unknownIdentity(key: string): ResolvedIdentity {
+  return {
+    exercise_key: key,
+    exercise_class: "isolation",
+    primary: null,
+    secondary: [],
+    laterality: "unknown",
+    load_convention: "unknown",
+    classification_version: CLASSIFICATION_VERSION,
+    classified: false,
+    conflict_unknown: false,
+  };
+}
+
 /**
- * Canonical identity for an exercise instance. Stored muscles win when they
- * are a non-empty catalog list; empty custom names fall through to the
- * library / alias table. Overrides (DI-6) replace the whole instance.
+ * Canonical identity for an exercise instance. Reads stamped
+ * `classification_version` metadata only (PD-3 / PRIN-11). Stored
+ * `target_muscles` order is never used as primary/secondary. Unknown
+ * names stay `"unknown"` laterality/load and earn 0 muscle credit (§2.5.4).
  */
 export function resolveIdentity(input: {
   name: string;
@@ -223,22 +247,20 @@ export function resolveIdentity(input: {
   }
 
   const key = resolveExerciseKey(input.name);
-  const fromStore = normalizeMuscleGroups(input.storedMuscles ?? []);
-  const fromLibrary = libraryMuscles(key);
-  const muscles = fromStore.length > 0 ? fromStore : fromLibrary;
+  if (!isStampedKey(key)) return unknownIdentity(key);
+
+  const muscles = libraryMuscles(key);
   const primary = muscles[0] ?? null;
   const secondary = muscles.slice(1);
   const loaded = (input.weightKg ?? 0) > 0;
-  const laterality: Laterality = UNILATERAL_KEYS.has(key) ? "unilateral" : "bilateral";
-  const load_convention: LoadConvention = PER_SIDE_KEYS.has(key) ? "per_side" : "total";
 
   return {
     exercise_key: key,
-    exercise_class: defaultClass(key, loaded),
+    exercise_class: stampedClass(key, loaded),
     primary,
     secondary,
-    laterality,
-    load_convention,
+    laterality: UNILATERAL_KEYS.has(key) ? "unilateral" : "bilateral",
+    load_convention: PER_SIDE_KEYS.has(key) ? "per_side" : "total",
     classification_version: CLASSIFICATION_VERSION,
     classified: primary != null,
     conflict_unknown: false,
@@ -256,9 +278,9 @@ export function applyOverride(
   });
 }
 
-/** Laterality from classification metadata. Never invents a side. */
+/** Laterality from stamped classification. Unknown names stay `"unknown"`. */
 export function lateralityOfName(name: string): Laterality {
-  return UNILATERAL_KEYS.has(resolveExerciseKey(name)) ? "unilateral" : "bilateral";
+  return resolveIdentity({ name }).laterality;
 }
 
 export function isUnilateralExercise(name: string): boolean {

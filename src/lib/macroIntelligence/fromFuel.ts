@@ -73,12 +73,12 @@ export function eventsFromFuel(
       idempotency_key: `meal_logged:fuel:${entry.id}`,
       local_date: entry.date,
       timezone,
-      source: confirmation === "confirmed" ? "player_confirmed" : "ai",
+      source: confirmation === "unconfirmed" ? "ai" : "player_confirmed",
       payload: {
         meal_id: entry.id,
         slot: entry.slot,
         raw_input: entry.name,
-        portion: { grams: entry.grams, confirmed: confirmation === "confirmed" },
+        portion: { grams: entry.grams, confirmed: confirmation !== "unconfirmed" },
         items: [
           {
             name: entry.name,
@@ -107,5 +107,5 @@ export function sourceTypeOf(source: FuelSource): SourceType {
 }
 
 export function confirmationOf(source: FuelSource): ConfirmationState {
-  return source === "photo" ? "unconfirmed" : "confirmed";
+  return source === "photo" ? "unconfirmed" : "user_confirmed";
 }

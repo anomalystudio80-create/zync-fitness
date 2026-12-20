@@ -1,8 +1,12 @@
-import { RULE_SET_VERSION } from "@/lib/muscleIntelligence/versions";
 import {
-  bothSidesCleared,
+  DEFAULT_TARGET_RIR,
+  RULE_SET_VERSION,
+} from "@/lib/muscleIntelligence/versions";
+import {
+  bothSidesClearedTop,
   countSides,
   rirOf,
+  unknownSideCount,
 } from "@/lib/muscleIntelligence/credit";
 import { isCompletedVolumeSet } from "@/lib/muscleIntelligence/evidence";
 import type { ResolvedIdentity } from "@/lib/muscleIntelligence/identity";
@@ -24,6 +28,8 @@ export type Exposure = {
   plannedSets?: number | null;
   plannedReps?: number | null;
   plannedRange?: RepRange | null;
+  /** Relative RIR gate. Missing RIR blocks instead of guessing. */
+  targetRir?: number | null;
 };
 
 function roundStep(value: number): number {
@@ -107,6 +113,8 @@ function sameLoad(sets: readonly WorkingSetView[]): number | null {
   return first;
 }
 
+const ABSENT_RANGE: RepRange = { min: 0, max: 0 };
+
 function blocked(
   reason: ProgressionBlockedReason,
   range: RepRange,
@@ -160,6 +168,13 @@ function target(
   };
 }
 
+function effortRuleId(rir: number, targetRir: number): string {
+  if (rir >= targetRir + 1) return "M-EFF-01";
+  if (rir >= targetRir) return "M-EFF-02";
+  if (rir >= targetRir - 1) return "M-EFF-03";
+  return "M-EFF-04";
+}
+
 /**
  * Deterministic next-session target. Coach may only present this object —
  * it never writes the completion ledger.
@@ -171,26 +186,36 @@ export function nextTarget(input: {
 }): NextTarget {
   const { current } = input;
   const identity = current.identity;
-  const range =
-    current.plannedRange ??
-    parseRepRange(current.plannedReps) ??
-    { min: 8, max: 12 };
+  const range = current.plannedRange ?? parseRepRange(current.plannedReps);
   const views = workingViews(current.sets);
   const setCount = Math.max(
     views.length,
     current.plannedSets ?? input.defaultSets ?? 3,
   );
   const source = [current.workoutId];
+  const targetRir = current.targetRir ?? DEFAULT_TARGET_RIR;
 
-  if (identity.conflict_unknown || identity.laterality === "unknown") {
-    return blocked("pending_resolution", range, setCount, source, {
+  if (identity.conflict_unknown) {
+    return blocked("conflict_unknown", range ?? ABSENT_RANGE, setCount, source, {
       rationale_code: "K-3",
+      trigger_metric: "conflict_unknown",
+    });
+  }
+  if (identity.laterality === "unknown") {
+    return blocked("pending_resolution", range ?? ABSENT_RANGE, setCount, source, {
+      rationale_code: "K-2",
       trigger_metric: "laterality_unknown",
     });
   }
   if (identity.load_convention === "unknown") {
-    return blocked("unknown_load_convention", range, setCount, source, {
+    return blocked("unknown_load_convention", range ?? ABSENT_RANGE, setCount, source, {
       trigger_metric: "load_convention",
+    });
+  }
+  if (range == null) {
+    return blocked("missing_planned_range", ABSENT_RANGE, setCount, source, {
+      trigger_metric: "planned_range",
+      rationale_code: "M-BLOCK-RANGE",
     });
   }
   if (views.length === 0) {
@@ -200,30 +225,41 @@ export function nextTarget(input: {
     });
   }
 
-  const load = sameLoad(views);
-  const reps = views.map((set) => set.reps ?? 0);
-  const allMax = reps.every((n) => n >= range.max);
-  const allMin = reps.every((n) => n >= range.min);
-  const anyBelow = reps.some((n) => n < range.min);
-  const best = Math.max(...reps);
+  const timed = identity.exercise_class === "timed";
+  if (!timed && views.some((set) => set.reps == null)) {
+    return blocked("insufficient_working_sets", range, setCount, source, {
+      trigger_metric: "missing_reps",
+      rationale_code: "missing_reps",
+    });
+  }
+
   const rir = hardestRir(current.sets);
-  const effortRule =
-    rir == null ? "M-EFF-06" : rir >= 3 ? "M-EFF-01" : rir >= 2 ? "M-EFF-02" : rir >= 1 ? "M-EFF-03" : "M-EFF-04";
-  const confidence: NextTarget["confidence"] = rir == null ? "medium" : "high";
-  const canAccelerate = rir != null && rir >= 3;
-  const holdHard = rir != null && rir < 1;
-  const smallStep = rir != null && rir >= 1 && rir < 2;
+  if (!timed && rir == null) {
+    return blocked("insufficient_working_sets", range, setCount, source, {
+      trigger_metric: "missing_rir",
+      rationale_code: "M-EFF-06",
+    });
+  }
+
+  const reps = views.map((set) => set.reps).filter((n): n is number => n != null);
+  const allMax = reps.length > 0 && reps.every((n) => n >= range.max);
+  const allMin = reps.length > 0 && reps.every((n) => n >= range.min);
+  const anyBelow = reps.some((n) => n < range.min);
+  const best = reps.length > 0 ? Math.max(...reps) : 0;
+  const effortRule = rir == null ? "M-EFF-06" : effortRuleId(rir, targetRir);
+  const confidence: NextTarget["confidence"] = "high";
+  const canAccelerate = rir != null && rir >= targetRir + 1;
+  const holdHard = rir != null && rir < targetRir - 1;
+  const smallStep = rir != null && rir >= targetRir - 1 && rir < targetRir;
 
   const prevBelow =
     input.previous != null &&
-    workingViews(input.previous.sets).some(
-      (set) => (set.reps ?? 0) < range.min,
-    );
+    workingViews(input.previous.sets).some((set) => set.reps != null && set.reps < range.min);
   const prevHard =
     input.previous != null &&
-    (hardestRir(input.previous.sets) ?? 99) < 1 &&
+    (hardestRir(input.previous.sets) ?? 99) < targetRir - 1 &&
     workingViews(input.previous.sets).every(
-      (set) => (set.reps ?? 0) >= range.max,
+      (set) => set.reps != null && set.reps >= range.max,
     );
 
   if (anyBelow) {
@@ -232,7 +268,7 @@ export function nextTarget(input: {
       "hold",
       range,
       setCount,
-      load,
+      sameLoad(views),
       range.min,
       prevBelow ? ["M-PROG-03", "M-STALL-01"] : ["M-PROG-03"],
       source,
@@ -244,6 +280,11 @@ export function nextTarget(input: {
       },
     );
   }
+
+  const load = sameLoad(views);
+  const uc = unknownSideCount(current.sets);
+  const blockUnilateralProgression =
+    identity.laterality === "unilateral" && uc > 0;
 
   if (allMax && load != null) {
     if (holdHard) {
@@ -263,10 +304,24 @@ export function nextTarget(input: {
         },
       );
     }
-    if (identity.laterality === "unilateral" && !bothSidesCleared(current.sets, identity.laterality)) {
+    if (blockUnilateralProgression) {
       return blocked("unequal_exposure", range, setCount, source, {
         trigger_metric: `sides:${JSON.stringify(countSides(current.sets))}`,
-        rationale_code: "PD-4",
+        rationale_code: "M-PROG-05a",
+      });
+    }
+    if (
+      identity.laterality === "unilateral" &&
+      !bothSidesClearedTop({
+        sets: current.sets,
+        laterality: identity.laterality,
+        rangeMax: range.max,
+        targetRir,
+      })
+    ) {
+      return blocked("unequal_exposure", range, setCount, source, {
+        trigger_metric: `sides:${JSON.stringify(countSides(current.sets))}`,
+        rationale_code: "M-PROG-05",
       });
     }
     if (identity.exercise_class === "bodyweight" || identity.exercise_class === "timed") {
@@ -328,6 +383,12 @@ export function nextTarget(input: {
   }
 
   if (allMin) {
+    if (blockUnilateralProgression) {
+      return blocked("unequal_exposure", range, setCount, source, {
+        trigger_metric: `sides:${JSON.stringify(countSides(current.sets))}`,
+        rationale_code: "M-PROG-05a",
+      });
+    }
     const bump = canAccelerate ? 2 : 1;
     const nextReps = Math.min(range.max, best + bump);
     return target(
@@ -338,7 +399,7 @@ export function nextTarget(input: {
       nextReps,
       ["M-PROG-02", effortRule],
       source,
-      rir == null ? "medium" : confidence,
+      confidence,
       {
         trigger_metric: `best_reps:${best}`,
         recommended_delta: `reps+${nextReps - best}`,

@@ -556,12 +556,23 @@ class MockBackend implements Backend {
     const db = await this.load();
     const date = draft.date ?? today();
 
-    // One workout per day keeps "today's plan" unambiguous, so a second
-    // creation for the same date replaces the first. Mirrors Postgres:
-    // deleting the workout cascades to workout_exercises and workout_sets.
-    // Finish never takes this path (it updates exercise rows in place).
+    // RF-3 / AS-64: never cascade a hard delete onto a Completed workout
+    // or its workout_sets. Plan-replace only clears Pending/Skipped rows.
+    const completed = db.workouts.find(
+      (workout) =>
+        workout.user_id === userId &&
+        workout.date === date &&
+        workout.status === "Completed",
+    );
+    if (completed) {
+      return this.hydrate(completed, db);
+    }
+
     const previous = db.workouts.filter(
-      (workout) => workout.user_id === userId && workout.date === date,
+      (workout) =>
+        workout.user_id === userId &&
+        workout.date === date &&
+        (workout.status === "Pending" || workout.status === "Skipped"),
     );
     const staleIds = new Set(previous.map((workout) => workout.id));
     if (staleIds.size > 0) {
@@ -573,7 +584,7 @@ class MockBackend implements Backend {
       );
     }
     db.workouts = db.workouts.filter(
-      (workout) => !(workout.user_id === userId && workout.date === date),
+      (workout) => !staleIds.has(workout.id),
     );
 
     const workout: Workout = {
@@ -668,6 +679,10 @@ class MockBackend implements Backend {
         source: row.source ?? null,
         confirmation_state: row.confirmation_state ?? null,
         confirmed_at: row.confirmed_at ?? null,
+        confirmed_by: row.confirmed_by ?? null,
+        value_origin: row.value_origin ?? null,
+        load_convention: row.load_convention ?? null,
+        assistance_kg: row.assistance_kg ?? null,
         created_at: now,
         updated_at: now,
       });
@@ -905,6 +920,10 @@ function hydrateWorkoutSet(row: WorkoutSet): WorkoutSet {
     source: row.source ?? null,
     confirmation_state: row.confirmation_state ?? null,
     confirmed_at: row.confirmed_at ?? null,
+    confirmed_by: row.confirmed_by ?? null,
+    value_origin: row.value_origin ?? null,
+    load_convention: row.load_convention ?? null,
+    assistance_kg: row.assistance_kg ?? null,
     side: row.side ?? null,
     rir: row.rir ?? null,
   };

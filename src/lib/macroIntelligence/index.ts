@@ -7,9 +7,18 @@ export {
   MIN_WEIGH_INS,
   MIN_WEIGH_IN_SPAN_DAYS,
   MIN_CONFIRMED_LOG_DAYS,
+  MIN_LOGGING_DAYS_PER_WEEK,
+  MIN_AVG_DAY_TRUST,
+  MIN_ADHERENCE_7D,
   MAX_WEEKLY_KCAL_STEP,
+  WEEKLY_STEP_PCT,
+  WEEKLY_STEP_HARD_PCT,
   TDEE_HOLD_BAND_KCAL,
   PROTEIN_FLOOR_G_PER_KG,
+  PROTEIN_FLOOR_GENERAL_G_PER_KG,
+  MIN_DAILY_KCAL,
+  BMR_FLOOR_FACTOR,
+  MIN_TDEE_KCAL,
 } from "@/lib/macroIntelligence/versions";
 
 export {
@@ -38,7 +47,14 @@ export {
   totalsFromMeals,
 } from "@/lib/macroIntelligence/averages";
 
-export { adaptiveTdee, tdeeRecommendations } from "@/lib/macroIntelligence/tdee";
+export {
+  adaptiveTdee,
+  tdeeRecommendations,
+  proteinFloorPerKg,
+  calorieFloorKcal,
+  weeklyStepCap,
+  mifflinBmr,
+} from "@/lib/macroIntelligence/tdee";
 
 export { eventsFromFuel, sourceTypeOf, confirmationOf } from "@/lib/macroIntelligence/fromFuel";
 export type { FuelAdaptOptions } from "@/lib/macroIntelligence/fromFuel";
@@ -53,7 +69,12 @@ export { formatMacroIntelligence } from "@/lib/macroIntelligence/coach";
 
 export { formatCombinedIntelligence, combinedCoachInsight } from "@/lib/macroIntelligence/combined";
 
-export { localDateInZone, weekBounds, inLocalWeek } from "@/lib/macroIntelligence/weeks";
+export {
+  localDateInZone,
+  weekBounds,
+  inLocalWeek,
+  resolveTimezone,
+} from "@/lib/macroIntelligence/weeks";
 
 export type {
   LedgerEvent,
@@ -63,3 +84,4 @@ export type {
   MealItem,
   DailyMacroRow,
 } from "@/lib/macroIntelligence/types";
+export { CONFIRMATION_STATES } from "@/lib/macroIntelligence/types";

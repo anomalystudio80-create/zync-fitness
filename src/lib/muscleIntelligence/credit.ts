@@ -6,8 +6,6 @@ import type { SetSide } from "@/lib/muscleIntelligence/types";
 
 export const PRIMARY_CREDIT = 1;
 export const SECONDARY_CREDIT = 0.5;
-/** Very easy working sets (RIR ≥ 5) count half. Warm-ups count 0. */
-export const EASY_SET_FACTOR = 0.5;
 
 export type SideCounts = {
   left: number;
@@ -43,6 +41,7 @@ export function exerciseCompletedSets(
   identity: ResolvedIdentity,
 ): number {
   if (identity.conflict_unknown || identity.laterality === "unknown") return 0;
+  if (!identity.classified || identity.primary == null) return 0;
   const sides = countSides(sets);
   if (identity.laterality === "unilateral") return unilateralCompletedSets(sides);
   return sides.left + sides.right + sides.unspecified;
@@ -55,15 +54,9 @@ export function rirOf(set: LiveSet): number | null {
   return null;
 }
 
-function effortFactor(set: LiveSet): number {
-  const rir = rirOf(set);
-  if (rir != null && rir >= 5) return EASY_SET_FACTOR;
-  return 1;
-}
-
 /**
  * Weighted completed-set units for one exercise instance after laterality
- * folding. Easy sets shrink the unit, not the side formula.
+ * folding. V1 does not apply an effort-based discount (§2.5.4).
  */
 export function weightedCompletedUnits(
   sets: readonly LiveSet[],
@@ -71,11 +64,7 @@ export function weightedCompletedUnits(
 ): number {
   const countable = sets.filter(isCompletedVolumeSet);
   if (countable.length === 0) return 0;
-  const raw = exerciseCompletedSets(countable, identity);
-  if (raw === 0) return 0;
-  const ease =
-    countable.reduce((sum, set) => sum + effortFactor(set), 0) / countable.length;
-  return raw * ease;
+  return exerciseCompletedSets(countable, identity);
 }
 
 export type MuscleCredit = {
@@ -110,6 +99,33 @@ export function bothSidesCleared(
   if (laterality !== "unilateral") return true;
   const sides = countSides(sets);
   return sides.left > 0 && sides.right > 0;
+}
+
+export function unknownSideCount(sets: readonly LiveSet[]): number {
+  return countSides(sets).unspecified;
+}
+
+/**
+ * M-PROG-05: both sides posted a top-of-range set at RIR >= target_rir.
+ * Presence of any left and right set is not enough.
+ */
+export function bothSidesClearedTop(input: {
+  sets: readonly LiveSet[];
+  laterality: ResolvedIdentity["laterality"];
+  rangeMax: number;
+  targetRir: number;
+}): boolean {
+  if (input.laterality !== "unilateral") return true;
+  const live = input.sets.filter(isCompletedVolumeSet);
+  const clears = (set: LiveSet): boolean => {
+    if (set.payload.reps == null) return false;
+    const rir = rirOf(set);
+    return set.payload.reps >= input.rangeMax && rir != null && rir >= input.targetRir;
+  };
+  return (
+    live.some((set) => set.payload.side === "left" && clears(set)) &&
+    live.some((set) => set.payload.side === "right" && clears(set))
+  );
 }
 
 function clamp(value: number, min: number, max: number): number {

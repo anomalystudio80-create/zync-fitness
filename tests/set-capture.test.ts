@@ -9,6 +9,7 @@ import {
   clampPlayerRir,
   defaultPlayerSetType,
   playerConfirmFields,
+  playerSetTypeOf,
   toggleWarmup,
 } from "../src/lib/setCapture.ts";
 import {
@@ -55,11 +56,19 @@ test("player confirm defaults to working, source player, and confirmed evidence"
   assert.equal(fields.source, "player");
   assert.equal(fields.confirmation_state, "confirmed");
   assert.equal(fields.confirmed_at, STAMP);
+  assert.equal(fields.confirmed_by, "player");
+  assert.equal(fields.value_origin, "typed");
+  assert.equal(fields.load_convention, "total");
+  assert.equal(fields.assistance_kg, null);
   assert.equal(fields.rir, null);
   assert.equal(fields.side, null);
   assert.equal(defaultPlayerSetType(), "working");
   assert.equal(toggleWarmup("working"), "warmup");
   assert.equal(toggleWarmup("warmup"), "working");
+  assert.equal(playerSetTypeOf(null), null);
+  assert.equal(playerSetTypeOf(undefined), null);
+  assert.equal(playerSetTypeOf("working"), "working");
+  assert.equal(playerSetTypeOf("unclassified"), "unclassified");
 });
 
 test("RIR is 0–5 or null and is never fabricated when omitted", () => {
@@ -238,6 +247,8 @@ test("confirmSet keeps warmup / rir / side from the runner", () => {
   assert.equal(next.rir, 4);
   assert.equal(next.side, "left");
   assert.equal(next.reps, 10);
+  assert.equal(next.value_origin, "edited");
+  assert.equal(next.confirmed_by, "player");
 });
 
 test("player and capture UI never write warm_up", () => {

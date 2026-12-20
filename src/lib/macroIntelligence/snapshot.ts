@@ -9,21 +9,22 @@ import {
 import { activeMeals, flaggedMeals } from "@/lib/macroIntelligence/meals";
 import { adaptiveTdee, tdeeRecommendations } from "@/lib/macroIntelligence/tdee";
 import {
-  DEFAULT_TIMEZONE,
   NUTRITION_RULE_SET_VERSION,
   SNAPSHOT_SCHEMA_VERSION,
   TREND_WINDOW_DAYS,
 } from "@/lib/macroIntelligence/versions";
-import { localDateInZone, weekBounds } from "@/lib/macroIntelligence/weeks";
+import { localDateInZone, resolveTimezone, weekBounds } from "@/lib/macroIntelligence/weeks";
 import { eventsFromFuel, type FuelAdaptOptions } from "@/lib/macroIntelligence/fromFuel";
 import type { LedgerEvent, MacroIntelligenceSnapshot } from "@/lib/macroIntelligence/types";
 import type { FuelEntry, FuelTarget, Objective } from "@/types/database";
+import type { TdeeProfile } from "@/lib/macroIntelligence/tdee";
 
 export type SnapshotInput = {
   events: readonly LedgerEvent[];
   now?: Date;
   timezone?: string;
   objective?: Objective | null;
+  profile?: TdeeProfile | null;
 };
 
 export function intelligenceFromFuelLogs(input: {
@@ -33,6 +34,7 @@ export function intelligenceFromFuelLogs(input: {
   now?: Date;
   timezone?: string;
   objective?: Objective | null;
+  profile?: TdeeProfile | null;
 }): MacroIntelligenceSnapshot {
   const now = input.now ?? new Date();
   const events = eventsFromFuel(input.entries, input.target ?? null, {
@@ -45,6 +47,7 @@ export function intelligenceFromFuelLogs(input: {
     now,
     timezone: input.timezone,
     objective: input.objective,
+    profile: input.profile,
   });
 }
 
@@ -53,7 +56,8 @@ export function intelligenceFromFuelLogs(input: {
  * events + same `as of` + same `ruleset_version` → byte-identical JSON.
  */
 export function buildMacroIntelligence(input: SnapshotInput): MacroIntelligenceSnapshot {
-  const timezone = input.timezone ?? DEFAULT_TIMEZONE;
+  const tz = resolveTimezone(input.timezone);
+  const timezone = tz.timezone;
   const now = input.now ?? new Date();
   const asOf = now.toISOString();
   const localDate = localDateInZone(now, timezone);
@@ -67,6 +71,7 @@ export function buildMacroIntelligence(input: SnapshotInput): MacroIntelligenceS
     onDate: localDate,
     asOf: now,
     objective: input.objective ?? null,
+    profile: input.profile ?? null,
   });
 
   return {
@@ -75,6 +80,7 @@ export function buildMacroIntelligence(input: SnapshotInput): MacroIntelligenceS
     as_of: asOf,
     local_date: localDate,
     timezone,
+    timezone_fallback: tz.timezone_fallback,
     week,
     profile: { objective: input.objective ?? null },
     today,

@@ -1,14 +1,19 @@
 import { clampExerciseValue } from "@/lib/exerciseLog";
 import { isSetType } from "@/lib/muscleIntelligence/evidence";
-import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
+import {
+  isUnilateralExercise,
+  resolveIdentity,
+} from "@/lib/muscleIntelligence/identity";
 import type { SetType } from "@/lib/muscleIntelligence/types";
 import type {
   TimestampString,
   WorkoutSetConfirmationState,
   WorkoutSetDraft,
+  WorkoutSetLoadConvention,
   WorkoutSetSide,
   WorkoutSetSource,
   WorkoutSetType,
+  WorkoutSetValueOrigin,
 } from "@/types/database";
 
 /** Player capture is 0–5. Never fabricate a value when omitted. */
@@ -34,7 +39,7 @@ export function clampPlayerRir(value: number | null | undefined): number | null 
 /**
  * PRIN-11: never invent L/R. Bilateral stays null. Unilateral without a tap
  * is explicit `unknown`. A missing name keeps an explicit L/R if the runner
- * already stored one.
+ * already stored one. Unknown classification does not invent laterality.
  */
 export function capturedSide(input: {
   exerciseName: string;
@@ -47,20 +52,42 @@ export function capturedSide(input: {
   return null;
 }
 
+/**
+ * PRIN-11: null `set_type` stays null (or unclassified at persist). Never
+ * default a stored null to `"working"`.
+ */
 export function playerSetTypeOf(
   value: SetType | WorkoutSetType | null | undefined,
-): WorkoutSetType {
-  if (value === "warmup" || value === "other" || value === "unclassified") {
+): WorkoutSetType | null {
+  if (
+    value === "warmup" ||
+    value === "other" ||
+    value === "unclassified" ||
+    value === "working"
+  ) {
     return value;
   }
-  return "working";
+  return null;
+}
+
+export function capturedLoadConvention(
+  exerciseName: string,
+): WorkoutSetLoadConvention | null {
+  const identity = resolveIdentity({ name: exerciseName });
+  if (!identity.classified) return null;
+  if (identity.load_convention === "unknown") return null;
+  return identity.load_convention;
 }
 
 export type PlayerConfirmFields = {
-  set_type: WorkoutSetType;
+  set_type: WorkoutSetType | null;
   source: Extract<WorkoutSetSource, "player">;
   confirmation_state: Extract<WorkoutSetConfirmationState, "confirmed">;
   confirmed_at: TimestampString;
+  confirmed_by: string;
+  value_origin: WorkoutSetValueOrigin;
+  load_convention: WorkoutSetLoadConvention | null;
+  assistance_kg: number | null;
   rir: number | null;
   side: WorkoutSetSide | null;
 };
@@ -71,12 +98,22 @@ export function playerConfirmFields(input: {
   rir?: number | null;
   side?: WorkoutSetSide | null;
   capturedAt?: string;
+  valueOrigin?: WorkoutSetValueOrigin | null;
+  confirmedBy?: string | null;
+  loadConvention?: WorkoutSetLoadConvention | null;
+  assistanceKg?: number | null;
 }): PlayerConfirmFields {
   return {
-    set_type: playerSetTypeOf(input.setType),
+    set_type:
+      playerSetTypeOf(input.setType) ??
+      (input.setType === null ? null : defaultPlayerSetType()),
     source: "player",
     confirmation_state: "confirmed",
     confirmed_at: input.capturedAt ?? new Date().toISOString(),
+    confirmed_by: input.confirmedBy ?? "player",
+    value_origin: input.valueOrigin ?? "typed",
+    load_convention: input.loadConvention ?? capturedLoadConvention(input.exerciseName),
+    assistance_kg: input.assistanceKg ?? null,
     rir: clampPlayerRir(input.rir),
     side: capturedSide({ exerciseName: input.exerciseName, side: input.side }),
   };
@@ -91,6 +128,8 @@ export function toPlayerSetDraft(
     set_type?: SetType | WorkoutSetType | null;
     rir?: number | null;
     side?: WorkoutSetSide | null;
+    value_origin?: WorkoutSetValueOrigin | null;
+    assistance_kg?: number | null;
   },
   capturedAt?: string,
 ): WorkoutSetDraft {
@@ -100,6 +139,8 @@ export function toPlayerSetDraft(
     rir: set.rir,
     side: set.side,
     capturedAt,
+    valueOrigin: set.value_origin,
+    assistanceKg: set.assistance_kg,
   });
   return {
     workout_exercise_id: exercise.id,

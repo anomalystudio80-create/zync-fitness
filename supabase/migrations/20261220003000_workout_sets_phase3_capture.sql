@@ -10,6 +10,12 @@
 --   side: left | right | unknown | NULL (NULL = bilateral)
 --   source: player | coach | import | legacy
 --   confirmation_state: confirmed | unconfirmed
+--   value_origin: typed | edited | accepted_prefill
+--   load_convention: total | per_side | unknown
+--
+-- RF-3 / AS-64: clients may SELECT and INSERT their own rows. Confirmed
+-- rows cannot be UPDATE'd or DELETE'd from the client — corrections are
+-- soft voids (next server phase). The previous FOR ALL policy is replaced.
 
 -- NOT APPLIED LIVE
 
@@ -24,6 +30,18 @@ alter table public.workout_sets
 
 alter table public.workout_sets
   add column if not exists confirmed_at timestamptz;
+
+alter table public.workout_sets
+  add column if not exists confirmed_by text;
+
+alter table public.workout_sets
+  add column if not exists value_origin text;
+
+alter table public.workout_sets
+  add column if not exists load_convention text;
+
+alter table public.workout_sets
+  add column if not exists assistance_kg double precision;
 
 alter table public.workout_sets
   drop constraint if exists workout_sets_set_type_check;
@@ -55,6 +73,33 @@ alter table public.workout_sets
     or confirmation_state in ('confirmed', 'unconfirmed')
   );
 
+alter table public.workout_sets
+  drop constraint if exists workout_sets_value_origin_check;
+
+alter table public.workout_sets
+  add constraint workout_sets_value_origin_check
+  check (
+    value_origin is null
+    or value_origin in ('typed', 'edited', 'accepted_prefill')
+  );
+
+alter table public.workout_sets
+  drop constraint if exists workout_sets_load_convention_check;
+
+alter table public.workout_sets
+  add constraint workout_sets_load_convention_check
+  check (
+    load_convention is null
+    or load_convention in ('total', 'per_side', 'unknown')
+  );
+
+alter table public.workout_sets
+  drop constraint if exists workout_sets_assistance_kg_check;
+
+alter table public.workout_sets
+  add constraint workout_sets_assistance_kg_check
+  check (assistance_kg is null or assistance_kg >= 0);
+
 -- Allow explicit `unknown` for unilateral lifts without inventing L/R (PRIN-11).
 -- NULL remains the bilateral / not-applicable value.
 alter table public.workout_sets
@@ -63,6 +108,41 @@ alter table public.workout_sets
 alter table public.workout_sets
   add constraint workout_sets_side_check
   check (side is null or side in ('left', 'right', 'unknown'));
+
+-- RF-3 / AS-64: drop the overly permissive FOR ALL policy. Clients cannot
+-- UPDATE or DELETE confirmed workout_sets (soft voids only).
+drop policy if exists "users manage own workout sets" on public.workout_sets;
+drop policy if exists "users read own workout sets" on public.workout_sets;
+drop policy if exists "users insert own workout sets" on public.workout_sets;
+
+create policy "users read own workout sets"
+  on public.workout_sets for select
+  to authenticated
+  using (
+    (select auth.uid()) = user_id
+    and exists (
+      select 1 from public.workouts w
+      where w.id = workout_sets.workout_id
+        and w.user_id = (select auth.uid())
+    )
+  );
+
+create policy "users insert own workout sets"
+  on public.workout_sets for insert
+  to authenticated
+  with check (
+    (select auth.uid()) = user_id
+    and exists (
+      select 1 from public.workouts w
+      where w.id = workout_sets.workout_id
+        and w.user_id = (select auth.uid())
+    )
+    and exists (
+      select 1 from public.workout_exercises e
+      where e.id = workout_sets.workout_exercise_id
+        and e.workout_id = workout_sets.workout_id
+    )
+  );
 
 comment on column public.workout_sets.set_type is
   'v1.0-rc5: working | warmup | other | unclassified. NULL on legacy rows (PD-5).';
@@ -76,5 +156,20 @@ comment on column public.workout_sets.confirmation_state is
 comment on column public.workout_sets.confirmed_at is
   'When the athlete tapped confirm in the player. NULL when unconfirmed or legacy.';
 
+comment on column public.workout_sets.confirmed_by is
+  'Who confirmed the set. Player rows store player. NULL on legacy rows.';
+
+comment on column public.workout_sets.value_origin is
+  'typed | edited | accepted_prefill. NULL on legacy rows.';
+
+comment on column public.workout_sets.load_convention is
+  'Stamped total | per_side | unknown. NULL when classification is missing.';
+
+comment on column public.workout_sets.assistance_kg is
+  'Assisted load in kg. NULL when not captured.';
+
 comment on column public.workout_sets.side is
   'Unilateral L/R, or unknown when the athlete did not pick a side. NULL if bilateral.';
+
+comment on table public.workout_sets is
+  'One confirmed working set. Clients may SELECT/INSERT; UPDATE/DELETE of confirmed rows is server-only (soft voids).';

@@ -1,6 +1,5 @@
 import {
   CLASSIFICATION_VERSION,
-  DEFAULT_TIMEZONE,
   RULE_SET_VERSION,
 } from "@/lib/muscleIntelligence/versions";
 import {
@@ -13,6 +12,7 @@ import {
   nextSeq,
 } from "@/lib/muscleIntelligence/ledger";
 import { isSetType } from "@/lib/muscleIntelligence/evidence";
+import { resolveTimezone } from "@/lib/muscleIntelligence/weeks";
 import type {
   LedgerEvent,
   LedgerSource,
@@ -24,6 +24,7 @@ import type {
   WorkoutSet,
   WorkoutSetConfirmationState,
   WorkoutSetSource,
+  WorkoutSetValueOrigin,
   WorkoutWithExercises,
 } from "@/types/database";
 
@@ -44,6 +45,8 @@ export type SetLike = Pick<
   source?: LedgerSource | WorkoutSetSource | null;
   confirmation_state?: WorkoutSetConfirmationState | null;
   confirmed_at?: string | null;
+  confirmed_by?: string | null;
+  value_origin?: WorkoutSetValueOrigin | null;
   voided?: boolean;
 };
 
@@ -52,24 +55,34 @@ export type AdaptOptions = {
   timezone?: string;
   asOf?: Date;
   /**
-   * PD-2 default: only rows that already carry `set_type` + player source
-   * become completed volume. Never invent those fields from a summary.
+   * PD-2: only stored `confirmation_state === 'confirmed'` + non-null
+   * `confirmed_at` (and `value_origin` when present) become completed volume.
+   * Never invent those fields from `set_type` or `source`.
    */
 };
 
-function isExplicitlyUnconfirmed(set: SetLike): boolean {
-  return set.confirmation_state === "unconfirmed";
+const VALUE_ORIGINS: readonly WorkoutSetValueOrigin[] = [
+  "typed",
+  "edited",
+  "accepted_prefill",
+];
+
+function isValueOrigin(value: unknown): value is WorkoutSetValueOrigin {
+  return (
+    typeof value === "string" &&
+    (VALUE_ORIGINS as readonly string[]).includes(value)
+  );
 }
 
+/**
+ * PD-2 / PRIN-11 / AS-25: no inference. `set_type` / `source` never mint
+ * `player_confirmed` or synthesize `completion_evidence`.
+ */
 function hasConfirmationEvidence(set: SetLike): boolean {
-  if (isExplicitlyUnconfirmed(set)) return false;
-  if (set.confirmation_state === "confirmed") return true;
-  if (set.source === "player" || set.source === "player_confirmed") {
-    return isSetType(set.set_type);
-  }
-  // Adapter tests / Phase 3 rows that already carry `set_type` without a
-  // confirmation column still count. Missing both stays legacy (PD-5).
-  return isSetType(set.set_type) && set.source == null;
+  if (set.confirmation_state !== "confirmed") return false;
+  if (set.confirmed_at == null || set.confirmed_at === "") return false;
+  if (set.value_origin != null && !isValueOrigin(set.value_origin)) return false;
+  return true;
 }
 
 function ledgerSide(side: SetLike["side"]): SetSide | null {
@@ -88,25 +101,41 @@ function sourceOf(set: SetLike): LedgerSource {
   ) {
     return raw;
   }
-  if (raw === "player" || raw === "player_confirmed") {
+  if (raw === "player_confirmed") {
     return hasConfirmationEvidence(set) ? "player_confirmed" : "legacy";
   }
-  return hasConfirmationEvidence(set) ? "player_confirmed" : "legacy";
+  if (raw === "player") {
+    return hasConfirmationEvidence(set) ? "player_confirmed" : "legacy";
+  }
+  return "legacy";
+}
+
+function recordedAtOf(
+  set: SetLike,
+  workout: WorkoutWithExercises,
+  asOf: Date,
+): string {
+  return (
+    set.confirmed_at ||
+    set.created_at ||
+    workout.created_at ||
+    asOf.toISOString()
+  );
 }
 
 /**
  * Project existing workouts / `workout_sets` into ledger events.
  *
- * Legacy rows (no `set_type`, no completion evidence) are still recorded so
- * replay is honest, but {@link isCompletedVolumeSet} rejects them. Summary
- * rows on `workout_exercises` are never turned into working-set volume.
+ * Legacy rows (no confirmation evidence) are still recorded so replay is
+ * honest, but {@link isCompletedVolumeSet} rejects them. Summary rows on
+ * `workout_exercises` are never turned into working-set volume.
  */
 export function eventsFromWorkouts(
   workouts: readonly WorkoutWithExercises[],
   sets: readonly SetLike[],
   options: AdaptOptions,
 ): LedgerEvent[] {
-  const timezone = options.timezone ?? DEFAULT_TIMEZONE;
+  const { timezone } = resolveTimezone(options.timezone);
   const asOf = options.asOf ?? new Date();
   let ledger: Ledger = emptyLedger();
   const setsByWorkout = new Map<string, SetLike[]>();
@@ -122,7 +151,8 @@ export function eventsFromWorkouts(
 
   for (const workout of sorted) {
     const localDate: DateString = workout.date;
-    const recordedAt = workoutStamp(workout.date, asOf);
+    const workoutRecordedAt =
+      workout.created_at || asOf.toISOString();
     const workoutSets = setsByWorkout.get(workout.id) ?? [];
 
     for (const exercise of workout.exercises) {
@@ -132,15 +162,16 @@ export function eventsFromWorkouts(
       for (const set of ofExercise) {
         const src = sourceOf(set);
         const setType = isSetType(set.set_type) ? set.set_type : null;
-        const confirmed = src === "player_confirmed" && setType != null && hasConfirmationEvidence(set);
-        const capturedAt = set.confirmed_at || set.created_at || recordedAt;
+        const confirmed = hasConfirmationEvidence(set);
+        const capturedAt = set.confirmed_at ?? null;
         const event = setLoggedEvent({
           user_id: options.userId,
-          recorded_at: set.created_at || recordedAt,
+          recorded_at: recordedAtOf(set, workout, asOf),
           seq: nextSeq(ledger.events),
           idempotency_key: `set:${exercise.id}:${set.set_index}:${set.side ?? "both"}:1`,
           local_date: localDate,
           timezone,
+          timezone_fallback: resolveTimezone(options.timezone).timezone_fallback,
           source: src,
           payload: {
             workout_id: workout.id,
@@ -157,9 +188,10 @@ export function eventsFromWorkouts(
             side: ledgerSide(set.side),
             rule_set_version: RULE_SET_VERSION,
             classification_version: CLASSIFICATION_VERSION,
-            completion_evidence: confirmed
-              ? { confirmed: true, captured_at: capturedAt }
-              : null,
+            completion_evidence:
+              confirmed && capturedAt != null
+                ? { confirmed: true, captured_at: capturedAt }
+                : null,
           },
         });
         const appended = appendEvent(ledger, event);
@@ -170,11 +202,12 @@ export function eventsFromWorkouts(
     if (workout.status === "Completed") {
       const done = workoutCompletedEvent({
         user_id: options.userId,
-        recorded_at: recordedAt,
+        recorded_at: workoutRecordedAt,
         seq: nextSeq(ledger.events),
         idempotency_key: `workout_completed:${workout.id}`,
         local_date: localDate,
         timezone,
+        timezone_fallback: resolveTimezone(options.timezone).timezone_fallback,
         source: "player_confirmed",
         payload: {
           workout_id: workout.id,
@@ -190,30 +223,30 @@ export function eventsFromWorkouts(
   return ledger.events;
 }
 
-function workoutStamp(date: DateString, asOf: Date): string {
-  const parsed = Date.parse(`${date}T12:00:00.000Z`);
-  if (!Number.isFinite(parsed)) return asOf.toISOString();
-  const stamp = new Date(parsed);
-  if (stamp.getTime() > asOf.getTime()) return asOf.toISOString();
-  return stamp.toISOString();
-}
-
 export function pinIdentityOverride(input: {
   userId: string;
   instanceId: string;
   localDate: DateString;
   recordedAt: string;
   seq: number;
+  eventId?: string;
   timezone?: string;
   payload: Parameters<typeof identityOverrideEvent>[0]["payload"];
 }): ReturnType<typeof identityOverrideEvent> {
+  const tz = resolveTimezone(input.timezone);
+  // Include recorded_at + seq (+ event id when present) so a second override
+  // on the same (instanceId, classification_version) is not dropped (A6).
+  // K-3 conflict_unknown is a distinct blocked reason, not an override key.
+  const eventId = input.eventId ?? "";
   return identityOverrideEvent({
+    event_id: input.eventId,
     user_id: input.userId,
     recorded_at: input.recordedAt,
     seq: input.seq,
-    idempotency_key: `identity:${input.instanceId}:${input.payload.classification_version}`,
+    idempotency_key: `identity:${input.instanceId}:${input.payload.classification_version}:${input.recordedAt}:${input.seq}:${eventId}`,
     local_date: input.localDate,
-    timezone: input.timezone ?? DEFAULT_TIMEZONE,
+    timezone: tz.timezone,
+    timezone_fallback: tz.timezone_fallback,
     source: "player_confirmed",
     payload: input.payload,
   });

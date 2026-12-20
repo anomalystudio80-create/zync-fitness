@@ -13,7 +13,11 @@ export const SOURCE_TYPES = [
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
-export const CONFIRMATION_STATES = ["confirmed", "unconfirmed"] as const;
+export const CONFIRMATION_STATES = [
+  "unconfirmed",
+  "user_confirmed",
+  "user_corrected",
+] as const;
 export type ConfirmationState = (typeof CONFIRMATION_STATES)[number];
 
 export const LEDGER_SOURCES = [
@@ -40,6 +44,7 @@ export const ADJUSTMENT_BLOCKED_REASONS = [
   "insufficient_logged_days",
   "insufficient_confirmed_intake",
   "insufficient_trend_span",
+  "low_adherence",
 ] as const;
 export type AdjustmentBlockedReason = (typeof ADJUSTMENT_BLOCKED_REASONS)[number];
 
@@ -149,6 +154,8 @@ export type DailyMacroRow = {
   confirmed_item_count: number;
   unconfirmed_item_count: number;
   has_confirmed_intake: boolean;
+  /** 0–1. confirmed items / all items; empty days are 0. */
+  day_trust: number;
 };
 
 export type WindowAverage = {
@@ -198,6 +205,7 @@ export type MacroIntelligenceSnapshot = {
   as_of: string;
   local_date: DateString;
   timezone: string;
+  timezone_fallback: boolean;
   week: { from: DateString; to: DateString };
   profile: {
     objective: Objective | null;

@@ -112,6 +112,17 @@ export const WORKOUT_SET_CONFIRMATION_STATES = ["confirmed", "unconfirmed"] as c
 export type WorkoutSetConfirmationState =
   (typeof WORKOUT_SET_CONFIRMATION_STATES)[number];
 
+export const WORKOUT_SET_VALUE_ORIGINS = [
+  "typed",
+  "edited",
+  "accepted_prefill",
+] as const;
+export type WorkoutSetValueOrigin = (typeof WORKOUT_SET_VALUE_ORIGINS)[number];
+
+export const WORKOUT_SET_LOAD_CONVENTIONS = ["total", "per_side", "unknown"] as const;
+export type WorkoutSetLoadConvention =
+  (typeof WORKOUT_SET_LOAD_CONVENTIONS)[number];
+
 /** One confirmed working set in `public.workout_sets`. */
 export type WorkoutSet = {
   id: string;
@@ -132,6 +143,12 @@ export type WorkoutSet = {
   source: WorkoutSetSource | null;
   confirmation_state: WorkoutSetConfirmationState | null;
   confirmed_at: TimestampString | null;
+  /** Who tapped confirm. Player rows store `"player"`. */
+  confirmed_by: string | null;
+  /** How the logged numbers were produced. Null on legacy rows. */
+  value_origin: WorkoutSetValueOrigin | null;
+  load_convention: WorkoutSetLoadConvention | null;
+  assistance_kg: number | null;
   created_at: TimestampString;
   updated_at: TimestampString;
 };
@@ -148,6 +165,10 @@ export type WorkoutSetDraft = {
   source?: WorkoutSetSource | null;
   confirmation_state?: WorkoutSetConfirmationState | null;
   confirmed_at?: TimestampString | null;
+  confirmed_by?: string | null;
+  value_origin?: WorkoutSetValueOrigin | null;
+  load_convention?: WorkoutSetLoadConvention | null;
+  assistance_kg?: number | null;
 };
 
 /** A workout joined with its exercises, which is how the UI consumes it. */
@@ -312,6 +333,10 @@ export type Database = {
           | "source"
           | "confirmation_state"
           | "confirmed_at"
+          | "confirmed_by"
+          | "value_origin"
+          | "load_convention"
+          | "assistance_kg"
         > & {
           id?: string;
           created_at?: TimestampString;
@@ -322,6 +347,10 @@ export type Database = {
           source?: WorkoutSetSource | null;
           confirmation_state?: WorkoutSetConfirmationState | null;
           confirmed_at?: TimestampString | null;
+          confirmed_by?: string | null;
+          value_origin?: WorkoutSetValueOrigin | null;
+          load_convention?: WorkoutSetLoadConvention | null;
+          assistance_kg?: number | null;
         };
         Update: Partial<Omit<WorkoutSet, "id" | "user_id" | "workout_id" | "workout_exercise_id">>;
         Relationships: [

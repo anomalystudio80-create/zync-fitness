@@ -31,6 +31,10 @@ import {
   NUTRITION_RULE_SET_VERSION,
   orderedEvents,
   PROTEIN_FLOOR_G_PER_KG,
+  PROTEIN_FLOOR_GENERAL_G_PER_KG,
+  proteinFloorPerKg,
+  calorieFloorKcal,
+  MIN_DAILY_KCAL,
   rolling7d,
   snapshotJson,
   weekBounds,
@@ -79,7 +83,7 @@ function item(input: {
     fat_g: input.fat_g ?? 0,
     grams: input.grams ?? 100,
     source_type: input.source_type ?? "nutrition_db",
-    confirmation_state: input.confirmation_state ?? "confirmed",
+    confirmation_state: input.confirmation_state ?? "user_confirmed",
   };
 }
 
@@ -201,12 +205,16 @@ function windowEvents(input: {
     events.push(confirmedDay(date, seq, input.kcal ?? 2500));
     seq += 1;
   }
-  const weigh = input.weighIns ?? [
-    [addDays(ON, -13), 80],
-    [addDays(ON, -9), 79.6],
-    [addDays(ON, -5), 79.2],
-    [ON, 78.8],
-  ];
+  const skip = new Set([1, 5, 9, 13]);
+  const weigh = input.weighIns ?? Array.from({ length: 14 }, (_, idx) => {
+    const i = 13 - idx;
+    return i;
+  })
+    .filter((i) => !skip.has(i))
+    .map((i) => {
+      const kg = Math.round((80.4 - (13 - i) * (1 / 13)) * 100) / 100;
+      return [addDays(ON, -i), kg] as [string, number];
+    });
   for (const [date, kg] of weigh) {
     events.push(weighIn(date, seq, kg));
     seq += 1;
@@ -450,7 +458,7 @@ test("adaptive TDEE uses 14-day trend, completeness gate, bounded step, and prot
     objective: "General Health",
   });
   const latestKg = liveWeighIns(complete, addDays(ON, -13), ON, NOW).at(-1)!.weight_kg;
-  const floorG = Math.round(latestKg * PROTEIN_FLOOR_G_PER_KG);
+  const floorG = Math.round(latestKg * proteinFloorPerKg("General Health"));
   assert.ok(floor.recommended_target != null);
   assert.ok(floor.recommended_target.protein_g >= floorG);
   assert.equal(floor.protein_floor_applied, true);
@@ -482,22 +490,17 @@ test("adaptive TDEE uses 14-day trend, completeness gate, bounded step, and prot
     onDate: ON,
     asOf: NOW,
   });
-  assert.equal(shortSpan.adjustment_blocked_reason, "insufficient_trend_span");
+  assert.equal(shortSpan.adjustment_blocked_reason, "insufficient_weigh_ins");
 
-  const fewLogs: LedgerEvent[] = [
-    target(addDays(ON, -13), 1, 2500),
-    confirmedDay(ON, 2),
-    confirmedDay(addDays(ON, -1), 3),
-    weighIn(addDays(ON, -13), 4, 80),
-    weighIn(addDays(ON, -9), 5, 79.6),
-    weighIn(addDays(ON, -5), 6, 79.2),
-    weighIn(ON, 7, 78.8),
-  ];
-  const missingLogs = adaptiveTdee({ events: fewLogs, onDate: ON, asOf: NOW });
+  const missingLogs = adaptiveTdee({
+    events: windowEvents({ days: 2 }),
+    onDate: ON,
+    asOf: NOW,
+  });
   assert.equal(missingLogs.adjustment_blocked_reason, "insufficient_logged_days");
   assert.ok((missingLogs.explain.source_window.to === ON));
 
-  const photoDays = Array.from({ length: MIN_CONFIRMED_LOG_DAYS }, (_, i) => addDays(ON, -i));
+  const photoDays = Array.from({ length: 14 }, (_, i) => addDays(ON, -i));
   const onlyAi = windowEvents({ photoDays });
   const unconfirmed = adaptiveTdee({ events: onlyAi, onDate: ON, asOf: NOW });
   assert.equal(unconfirmed.adjustment_blocked_reason, "insufficient_confirmed_intake");
@@ -513,7 +516,12 @@ test("bounded weekly kcal step never swings more than MAX_WEEKLY_KCAL_STEP", () 
     objective: "Fat Loss",
   });
   assert.ok(Math.abs(adj.recommended_delta_kcal) <= MAX_WEEKLY_KCAL_STEP);
-  assert.equal(MIN_WEIGH_INS, 4);
+  assert.equal(MIN_WEIGH_INS, 10);
+  assert.equal(MAX_WEEKLY_KCAL_STEP, 150);
+  assert.equal(PROTEIN_FLOOR_G_PER_KG, 1.8);
+  assert.equal(PROTEIN_FLOOR_GENERAL_G_PER_KG, 1.6);
+  assert.equal(MIN_DAILY_KCAL, 1400);
+  assert.ok(calorieFloorKcal({ age: 30, height_cm: 180, biological_sex: "male" }, 80) >= 1400);
 });
 
 test("macro_target_set is versioned by effective local_date; latest as-of wins", () => {

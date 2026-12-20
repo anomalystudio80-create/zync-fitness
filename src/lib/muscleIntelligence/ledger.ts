@@ -1,5 +1,5 @@
 import { createId } from "@/lib/id";
-import { DEFAULT_TIMEZONE } from "@/lib/muscleIntelligence/versions";
+import { resolveTimezone } from "@/lib/muscleIntelligence/weeks";
 import type {
   IdentityOverrideEvent,
   LedgerEvent,
@@ -79,6 +79,7 @@ function envelope<T extends LedgerEventType, P>(input: {
   payload: P;
   local_date: DateString;
   timezone?: string;
+  timezone_fallback?: boolean;
   source: LedgerSource;
   idempotency_key: string;
   recorded_at: TimestampString;
@@ -93,9 +94,11 @@ function envelope<T extends LedgerEventType, P>(input: {
   idempotency_key: string;
   local_date: DateString;
   timezone: string;
+  timezone_fallback: boolean;
   source: LedgerSource;
   payload: P;
 } {
+  const tz = resolveTimezone(input.timezone);
   return {
     event_id: input.event_id ?? createId(),
     user_id: input.user_id,
@@ -104,15 +107,21 @@ function envelope<T extends LedgerEventType, P>(input: {
     seq: input.seq,
     idempotency_key: input.idempotency_key,
     local_date: input.local_date,
-    timezone: input.timezone ?? DEFAULT_TIMEZONE,
+    timezone: tz.timezone,
+    timezone_fallback: input.timezone_fallback ?? tz.timezone_fallback,
     source: input.source,
     payload: input.payload,
   };
 }
 
-type EventDraft<T extends LedgerEvent> = Omit<T, "event_type" | "event_id"> & {
+type EventDraft<T extends LedgerEvent> = Omit<
+  T,
+  "event_type" | "event_id" | "timezone" | "timezone_fallback"
+> & {
   event_type?: T["event_type"];
   event_id?: string;
+  timezone?: string;
+  timezone_fallback?: boolean;
 };
 
 export function setLoggedEvent(input: EventDraft<SetLoggedEvent>): SetLoggedEvent {

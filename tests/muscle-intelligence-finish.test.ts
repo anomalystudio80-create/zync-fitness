@@ -9,8 +9,8 @@ import {
 import { stimulusPatches } from "../src/lib/stimulus.ts";
 import { DEMO_USER_ID, mockBackend } from "../src/services/mockBackend.ts";
 
-const NOW = new Date("2026-12-16T18:00:00.000Z");
-const DATE = "2026-12-16";
+const DATE = "2099-06-01";
+const NOW = new Date(`${DATE}T18:00:00.000Z`);
 
 test("finish → workout_sets without set_type is 0 completed volume; Body Map stimulus still fires", async () => {
   await mockBackend.reset();
@@ -81,6 +81,9 @@ test("finish → workout_sets without set_type is 0 completed volume; Body Map s
       ...row,
       created_at: `${DATE}T15:00:00.000Z`,
       set_type: "working" as const,
+      source: "player" as const,
+      confirmation_state: "confirmed" as const,
+      confirmed_at: `${DATE}T15:00:00.000Z`,
     })),
     { userId: DEMO_USER_ID, asOf: NOW },
   );
@@ -197,6 +200,9 @@ test("partial session only credits exercises that have confirmed working sets", 
         side: null,
         created_at: `${DATE}T15:00:00.001Z`,
         set_type: "working",
+        source: "player",
+        confirmation_state: "confirmed",
+        confirmed_at: `${DATE}T15:00:00.001Z`,
       },
     ],
     { userId: DEMO_USER_ID, asOf: NOW },

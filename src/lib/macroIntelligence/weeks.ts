@@ -2,21 +2,40 @@ import { endOfLocalWeek, startOfLocalWeek } from "@/lib/calendar";
 import type { DateString } from "@/types/database";
 import { DEFAULT_TIMEZONE } from "@/lib/macroIntelligence/versions";
 
+export type ResolvedTimezone = {
+  timezone: string;
+  timezone_fallback: boolean;
+};
+
+export function resolveTimezone(timezone?: string | null): ResolvedTimezone {
+  const trimmed = typeof timezone === "string" ? timezone.trim() : "";
+  if (!trimmed) {
+    return { timezone: DEFAULT_TIMEZONE, timezone_fallback: true };
+  }
+  try {
+    Intl.DateTimeFormat("en-CA", { timeZone: trimmed }).format(new Date());
+    return { timezone: trimmed, timezone_fallback: false };
+  } catch {
+    return { timezone: DEFAULT_TIMEZONE, timezone_fallback: true };
+  }
+}
+
 /**
  * Sunday–Saturday local weeks, computed on read. Never persist a week
  * bucket — timezone or a late offline event would make it lie.
  */
 export function localDateInZone(
   at: Date | string,
-  timeZone: string = DEFAULT_TIMEZONE,
+  timeZone?: string,
 ): DateString {
+  const { timezone } = resolveTimezone(timeZone);
   const date = typeof at === "string" ? new Date(at) : at;
   if (!Number.isFinite(date.getTime())) {
     return startOfLocalWeek("1970-01-04");
   }
   try {
     const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
+      timeZone: timezone,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",

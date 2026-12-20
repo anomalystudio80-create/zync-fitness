@@ -80,6 +80,10 @@ test("confirmedSetsForExercise persists every confirmed set and drops the rest",
     source: "player",
     confirmation_state: "confirmed",
     confirmed_at: stamp,
+    confirmed_by: "player",
+    value_origin: "typed",
+    load_convention: null,
+    assistance_kg: null,
   });
   assert.deepEqual(rows[1], {
     workout_exercise_id: "ex-bench",
@@ -92,6 +96,10 @@ test("confirmedSetsForExercise persists every confirmed set and drops the rest",
     source: "player",
     confirmation_state: "confirmed",
     confirmed_at: stamp,
+    confirmed_by: "player",
+    value_origin: "typed",
+    load_convention: null,
+    assistance_kg: null,
   });
 });
 
@@ -250,7 +258,7 @@ test("updateExercise (finish path) does not delete workout_sets", async () => {
   assert.equal(sets[0]?.weight_kg, 100);
 });
 
-test("createWorkout replacing a day cascades workout_sets away with the old exercises", async () => {
+test("createWorkout does not hard-delete a Completed workout or its workout_sets", async () => {
   await mockBackend.reset();
   const first = await mockBackend.createWorkout(DEMO_USER_ID, {
     type: "Workout",
@@ -291,9 +299,53 @@ test("createWorkout replacing a day cascades workout_sets away with the old exer
     ],
   });
 
+  assert.equal(second.id, first.id);
+  assert.equal((await mockBackend.getWorkoutSets(first.id)).length, 1);
+  assert.equal(second.exercises[0]?.exercise_name, "Deadlift");
+});
+
+test("createWorkout replacing a Pending day still clears that day's pending sets", async () => {
+  await mockBackend.reset();
+  const first = await mockBackend.createWorkout(DEMO_USER_ID, {
+    type: "Workout",
+    date: "2099-01-04",
+    status: "Pending",
+    exercises: [
+      {
+        exercise_name: "Deadlift",
+        sets: 3,
+        reps: 5,
+        weight_used: 140,
+        target_muscles: ["hamstrings"],
+      },
+    ],
+  });
+  await mockBackend.insertWorkoutSets(DEMO_USER_ID, first.id, [
+    {
+      workout_exercise_id: first.exercises[0]!.id,
+      set_index: 1,
+      reps: 5,
+      weight_kg: 140,
+    },
+  ]);
+
+  const second = await mockBackend.createWorkout(DEMO_USER_ID, {
+    type: "Workout",
+    date: "2099-01-04",
+    status: "Pending",
+    exercises: [
+      {
+        exercise_name: "Romanian deadlift",
+        sets: 3,
+        reps: 8,
+        weight_used: 90,
+        target_muscles: ["hamstrings"],
+      },
+    ],
+  });
+
   assert.notEqual(second.id, first.id);
   assert.equal((await mockBackend.getWorkoutSets(first.id)).length, 0);
-  assert.equal((await mockBackend.getWorkoutSets(second.id)).length, 0);
   assert.equal(second.exercises[0]?.exercise_name, "Romanian deadlift");
 });
 
@@ -333,6 +385,8 @@ test("finish path updates exercises in place; only createWorkout deletes them", 
   assert.match(live, /\.from\("workout_sets"\)\s*\.insert\(/);
   assert.doesNotMatch(live, /\.from\("workout_sets"\)\s*\.delete\(/);
   assert.match(live, /\.from\("workouts"\)\s*\.delete\(/);
+  assert.match(live, /\.in\("status", \["Pending", "Skipped"\]\)/);
+  assert.match(live, /status", "Completed"/);
 
   assert.match(mock, /db\.workout_sets = db\.workout_sets\.filter/);
   assert.match(session, /persistLoggedExercises/);

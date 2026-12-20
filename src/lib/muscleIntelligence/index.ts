@@ -3,6 +3,7 @@ export {
   CLASSIFICATION_VERSION,
   SNAPSHOT_SCHEMA_VERSION,
   DEFAULT_TIMEZONE,
+  DEFAULT_TARGET_RIR,
 } from "@/lib/muscleIntelligence/versions";
 
 export {
@@ -44,6 +45,8 @@ export {
   weightedCompletedUnits,
   muscleCredits,
   bothSidesCleared,
+  bothSidesClearedTop,
+  unknownSideCount,
   PRIMARY_CREDIT,
   SECONDARY_CREDIT,
 } from "@/lib/muscleIntelligence/credit";
@@ -61,7 +64,7 @@ export { nextTarget, parseRepRange, loadIncrement, lastExposures } from "@/lib/m
 
 export { engineFlags } from "@/lib/muscleIntelligence/flags";
 
-export { eventsFromWorkouts } from "@/lib/muscleIntelligence/fromWorkouts";
+export { eventsFromWorkouts, pinIdentityOverride } from "@/lib/muscleIntelligence/fromWorkouts";
 export type { SetLike, AdaptOptions } from "@/lib/muscleIntelligence/fromWorkouts";
 
 export {
@@ -72,7 +75,12 @@ export {
 
 export { formatMuscleIntelligence } from "@/lib/muscleIntelligence/coach";
 
-export { localDateInZone, weekBounds, inLocalWeek } from "@/lib/muscleIntelligence/weeks";
+export {
+  localDateInZone,
+  weekBounds,
+  inLocalWeek,
+  resolveTimezone,
+} from "@/lib/muscleIntelligence/weeks";
 
 export type {
   LedgerEvent,

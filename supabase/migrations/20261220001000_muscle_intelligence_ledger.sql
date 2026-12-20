@@ -1,10 +1,15 @@
--- Muscle Intelligence snapshot ledger (v1.0-rc5).
+-- Muscle Intelligence snapshot ledger (v1.0-rc5). M2.
 --
 -- NOT APPLIED LIVE. Local file only until someone pushes this migration.
+-- Depends on M3 rule-set registry (20261220000500_rule_set_registry.sql).
 -- Server-only writes: authenticated clients may SELECT their own rows.
 -- Inserts go through a security-definer function (not granted here as a
 -- live deploy). No UPDATE or DELETE — corrections are `set_voided` /
 -- `workout_voided` events. Replay order is (recorded_at, seq).
+--
+-- PR #9 delivers the deterministic pure-TS read projection + local schema.
+-- The server write RPC, workout lock, and K-2 resolution flow are scoped
+-- as the next server phase and are NOT granted here.
 --
 -- Does not rewrite public.workout_sets. Phase 3 capture fields (set_type,
 -- completion evidence) live on this ledger, not as inferred columns.

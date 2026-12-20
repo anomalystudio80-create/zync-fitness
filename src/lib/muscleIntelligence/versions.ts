@@ -11,6 +11,8 @@ export const CLASSIFICATION_VERSION = "muscle-class-1.0.0" as const;
 export const SNAPSHOT_SCHEMA_VERSION = 1 as const;
 
 export const DEFAULT_TIMEZONE = "America/Bogota" as const;
+/** Default target RIR for progression gates (§2.5.1). Never a hardcoded 3/2/1. */
+export const DEFAULT_TARGET_RIR = 2 as const;
 
 export type RuleSetVersion = typeof RULE_SET_VERSION;
 export type ClassificationVersion = typeof CLASSIFICATION_VERSION;

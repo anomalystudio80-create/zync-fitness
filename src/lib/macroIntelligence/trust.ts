@@ -6,7 +6,10 @@ import type { MealItem, SourceType } from "@/lib/macroIntelligence/types";
  * explicit athlete action (mirrors pending/unknown sets in Muscle Intelligence).
  */
 export function isVerifiedItem(item: MealItem): boolean {
-  return item.confirmation_state === "confirmed";
+  return (
+    item.confirmation_state === "user_confirmed" ||
+    item.confirmation_state === "user_corrected"
+  );
 }
 
 export function isFlaggedEstimate(item: MealItem): boolean {

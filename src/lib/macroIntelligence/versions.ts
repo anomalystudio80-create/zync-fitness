@@ -15,19 +15,35 @@ export const DEFAULT_TIMEZONE = "America/Bogota" as const;
 export const KCAL_PER_KG = 7700 as const;
 /** Adaptive TDEE looks at this many local days ending on `as of`. */
 export const TREND_WINDOW_DAYS = 14 as const;
-/** Completeness gate: weigh-ins required inside the window. */
-export const MIN_WEIGH_INS = 4 as const;
+/** Completeness gate: weigh-ins required in the last 14 local days. */
+export const MIN_WEIGH_INS = 10 as const;
 /** Completeness gate: first-to-last weigh-in span (days). */
 export const MIN_WEIGH_IN_SPAN_DAYS = 7 as const;
+/** Completeness gate: logged days required in each of the last 2 weeks. */
+export const MIN_LOGGING_DAYS_PER_WEEK = 5 as const;
+/** Completeness gate: average day trust over the 14-day window. */
+export const MIN_AVG_DAY_TRUST = 0.7 as const;
+/** Adaptive step requires 7-day adherence at least this. */
+export const MIN_ADHERENCE_7D = 0.75 as const;
 /** Completeness gate: local days with confirmed (verified) intake. */
 export const MIN_CONFIRMED_LOG_DAYS = 10 as const;
 /** Max |Δkcal| applied to the current daily target in one weekly step. */
-export const MAX_WEEKLY_KCAL_STEP = 200 as const;
-/** Hold when |raw target − current| is inside this band. */
+export const MAX_WEEKLY_KCAL_STEP = 150 as const;
+/** Objective trend / step band: ±5% of current target. */
+export const WEEKLY_STEP_PCT = 0.05 as const;
+/** Hard relative cap: step never exceeds 7% of current target. */
+export const WEEKLY_STEP_HARD_PCT = 0.07 as const;
+/** Hold when |raw target − current| is inside this band (legacy absolute). */
 export const TDEE_HOLD_BAND_KCAL = 100 as const;
-/** Hard protein floor. Never recommend below this g/kg. */
-export const PROTEIN_FLOOR_G_PER_KG = 1.6 as const;
-export const MIN_TDEE_KCAL = 1200 as const;
+/** Protein floor for Hypertrophy / Strength / Fat Loss (§3.5). */
+export const PROTEIN_FLOOR_G_PER_KG = 1.8 as const;
+/** Protein floor for General Health / Marathon. */
+export const PROTEIN_FLOOR_GENERAL_G_PER_KG = 1.6 as const;
+/** Absolute calorie floor. Combined with BMR * 1.1. */
+export const MIN_DAILY_KCAL = 1400 as const;
+export const BMR_FLOOR_FACTOR = 1.1 as const;
+/** @deprecated Use calorieFloorKcal. Kept as the absolute daily floor. */
+export const MIN_TDEE_KCAL = MIN_DAILY_KCAL;
 export const MAX_TDEE_KCAL = 6000 as const;
 
 export type NutritionRuleSetVersion = typeof NUTRITION_RULE_SET_VERSION;

@@ -5,20 +5,27 @@ import {
   liveWeighIns,
 } from "@/lib/macroIntelligence/averages";
 import {
+  BMR_FLOOR_FACTOR,
   KCAL_PER_KG,
   MAX_TDEE_KCAL,
   MAX_WEEKLY_KCAL_STEP,
-  MIN_CONFIRMED_LOG_DAYS,
-  MIN_TDEE_KCAL,
+  MIN_ADHERENCE_7D,
+  MIN_AVG_DAY_TRUST,
+  MIN_DAILY_KCAL,
+  MIN_LOGGING_DAYS_PER_WEEK,
   MIN_WEIGH_INS,
   MIN_WEIGH_IN_SPAN_DAYS,
   NUTRITION_RULE_SET_VERSION,
+  PROTEIN_FLOOR_GENERAL_G_PER_KG,
   PROTEIN_FLOOR_G_PER_KG,
   TDEE_HOLD_BAND_KCAL,
   TREND_WINDOW_DAYS,
+  WEEKLY_STEP_HARD_PCT,
+  WEEKLY_STEP_PCT,
 } from "@/lib/macroIntelligence/versions";
 import type {
   AdjustmentBlockedReason,
+  DailyMacroRow,
   EnergyBalance,
   EngineRecommendation,
   LedgerEvent,
@@ -26,14 +33,67 @@ import type {
   NutritionExplain,
   TdeeAdjustment,
 } from "@/lib/macroIntelligence/types";
-import type { DateString, Objective } from "@/types/database";
+import type { BiologicalSex, DateString, Objective } from "@/types/database";
+
+export type TdeeProfile = {
+  biological_sex?: BiologicalSex | null;
+  age?: number | null;
+  height_cm?: number | null;
+  weight_kg?: number | null;
+};
 
 export type TdeeInput = {
   events: readonly LedgerEvent[];
   onDate: DateString;
   asOf?: Date | string;
   objective?: Objective | null;
+  profile?: TdeeProfile | null;
 };
+
+export function proteinFloorPerKg(objective: Objective | null | undefined): number {
+  switch (objective) {
+    case "Hypertrophy":
+    case "Strength":
+    case "Fat Loss":
+      return PROTEIN_FLOOR_G_PER_KG;
+    case "Marathon":
+    case "General Health":
+    default:
+      return PROTEIN_FLOOR_GENERAL_G_PER_KG;
+  }
+}
+
+export function mifflinBmr(
+  profile: TdeeProfile | null | undefined,
+  weightKg: number | null,
+): number | null {
+  const kg = profile?.weight_kg ?? weightKg;
+  const cm = profile?.height_cm;
+  const age = profile?.age;
+  if (kg == null || cm == null || age == null) return null;
+  if (kg <= 0 || cm <= 0 || age <= 0) return null;
+  const sexOffset = profile?.biological_sex === "female" ? -161 : 5;
+  return 10 * kg + 6.25 * cm - 5 * age + sexOffset;
+}
+
+/** Calorie floor: max(1400, BMR * 1.1). Without BMR inputs, 1400. */
+export function calorieFloorKcal(
+  profile: TdeeProfile | null | undefined,
+  weightKg: number | null,
+): number {
+  const bmr = mifflinBmr(profile, weightKg);
+  if (bmr == null) return MIN_DAILY_KCAL;
+  return Math.max(MIN_DAILY_KCAL, Math.round(bmr * BMR_FLOOR_FACTOR));
+}
+
+export function weeklyStepCap(currentKcal: number): number {
+  const abs = Math.abs(currentKcal);
+  return Math.min(
+    MAX_WEEKLY_KCAL_STEP,
+    abs * WEEKLY_STEP_PCT,
+    abs * WEEKLY_STEP_HARD_PCT,
+  );
+}
 
 export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
   const from = addDays(input.onDate, -(TREND_WINDOW_DAYS - 1));
@@ -43,11 +103,31 @@ export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
   const confirmedDays = rows.filter((row) => row.has_confirmed_intake);
   const loggedDays = rows.filter((row) => row.logged_meal_count > 0);
   const current = latestTarget(input.events, input.onDate, input.asOf);
-  const latestKg = weighIns.at(-1)?.weight_kg ?? null;
+  const latestKg = weighIns.at(-1)?.weight_kg ?? input.profile?.weight_kg ?? null;
+  const proteinPerKg = proteinFloorPerKg(input.objective ?? null);
   const proteinFloor =
-    latestKg != null ? Math.round(latestKg * PROTEIN_FLOOR_G_PER_KG) : null;
+    latestKg != null ? Math.round(latestKg * proteinPerKg) : null;
+  const floorKcal = calorieFloorKcal(input.profile, latestKg);
 
-  const blocked = completenessGate(weighIns, confirmedDays.length, loggedDays.length);
+  const currentWeek = rows.slice(-7);
+  const priorWeek = rows.slice(0, 7);
+  const loggingCurrent = currentWeek.filter((row) => row.logged_meal_count > 0).length;
+  const loggingPrior = priorWeek.filter((row) => row.logged_meal_count > 0).length;
+  const avgTrust =
+    rows.length === 0
+      ? 0
+      : rows.reduce((sum, row) => sum + row.day_trust, 0) / rows.length;
+  const adherence = adherence7d(currentWeek, current?.calories ?? null);
+
+  const blocked = completenessGate({
+    weighIns,
+    confirmedDays: confirmedDays.length,
+    loggedDays: loggedDays.length,
+    loggingCurrent,
+    loggingPrior,
+    avgTrust,
+    adherence,
+  });
   if (blocked) {
     return blockedAdjustment({
       window,
@@ -67,20 +147,31 @@ export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
   const meanIntake =
     confirmedDays.reduce((sum, row) => sum + row.verified.calories, 0) /
     confirmedDays.length;
-  const slope = olsSlope(
-    weighIns.map((row) => ({
-      x: daysBetween(from, row.local_date),
-      y: row.weight_kg,
-    })),
-  );
+  const weekDelta = sevenVsSeven(weighIns, input.onDate);
+  if (weekDelta == null) {
+    return blockedAdjustment({
+      window,
+      current,
+      proteinFloor,
+      reason: "insufficient_trend_span",
+      weighIns: weighIns.length,
+      confirmedDays: confirmedDays.length,
+      loggedDays: loggedDays.length,
+      span:
+        weighIns.length >= 2
+          ? daysBetween(weighIns[0]!.local_date, weighIns.at(-1)!.local_date)
+          : 0,
+    });
+  }
+  const dailySlope = weekDelta / 7;
   const estimated = clamp(
-    Math.round(meanIntake - slope * KCAL_PER_KG),
-    MIN_TDEE_KCAL,
+    Math.round(meanIntake - dailySlope * KCAL_PER_KG),
+    floorKcal,
     MAX_TDEE_KCAL,
   );
   const goalDelta = objectiveDelta(input.objective ?? null);
-  const rawTarget = roundTo10(estimated + goalDelta);
-  const weeklySlope = slope * 7;
+  const rawTarget = roundTo10(Math.max(floorKcal, estimated + goalDelta));
+  const weeklySlope = weekDelta;
   const energy = energyBalance(meanIntake, estimated);
 
   let recommendedDelta = 0;
@@ -88,14 +179,19 @@ export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
   let recommendedCalories = rawTarget;
   if (current) {
     const gap = rawTarget - current.calories;
-    if (Math.abs(gap) < TDEE_HOLD_BAND_KCAL) {
+    const band = Math.max(TDEE_HOLD_BAND_KCAL, Math.abs(current.calories) * WEEKLY_STEP_PCT);
+    if (Math.abs(gap) < band) {
       recommendedDelta = 0;
-      recommendedCalories = current.calories;
+      recommendedCalories = Math.max(floorKcal, current.calories);
       rationale = "N-HOLD-01";
     } else {
-      recommendedDelta = clamp(gap, -MAX_WEEKLY_KCAL_STEP, MAX_WEEKLY_KCAL_STEP);
-      recommendedCalories = current.calories + recommendedDelta;
+      const cap = weeklyStepCap(current.calories);
+      recommendedDelta = clamp(gap, -cap, cap);
+      recommendedCalories = Math.max(floorKcal, current.calories + recommendedDelta);
+      recommendedDelta = recommendedCalories - current.calories;
     }
+  } else {
+    recommendedCalories = Math.max(floorKcal, rawTarget);
   }
 
   const macros = macrosFor(
@@ -116,6 +212,8 @@ export function adaptiveTdee(input: TdeeInput): TdeeAdjustment {
       `intake_kcal:${Math.round(meanIntake)}`,
       `tdee_kcal:${estimated}`,
       `goal_delta:${goalDelta}`,
+      `adherence_7d:${round2(adherence)}`,
+      `avg_day_trust:${round2(avgTrust)}`,
     ].join("|"),
     delta: recommendedDelta,
     rationale: proteinFloorApplied ? "N-PROT-01" : rationale,
@@ -176,25 +274,33 @@ export function tdeeRecommendations(tdee: TdeeAdjustment): EngineRecommendation[
     rec(
       "tdee_adjust",
       ["N-TDEE-01"],
-      `Por la tendencia de 14 días, te sugiero ${direction} ${abs} kcal al día esta semana. Confirma antes de cambiar el objetivo.`,
+      `Por la tendencia de 7 vs 7 días, te sugiero ${direction} ${abs} kcal al día esta semana. Confirma antes de cambiar el objetivo.`,
       { ...explain, rationale_code: "N-TDEE-01" },
     ),
   );
   return out;
 }
 
-function completenessGate(
-  weighIns: readonly { local_date: DateString }[],
-  confirmedDays: number,
-  loggedDays: number,
-): AdjustmentBlockedReason | null {
-  if (weighIns.length < MIN_WEIGH_INS) return "insufficient_weigh_ins";
-  const span = daysBetween(weighIns[0]!.local_date, weighIns.at(-1)!.local_date);
+function completenessGate(input: {
+  weighIns: readonly { local_date: DateString }[];
+  confirmedDays: number;
+  loggedDays: number;
+  loggingCurrent: number;
+  loggingPrior: number;
+  avgTrust: number;
+  adherence: number;
+}): AdjustmentBlockedReason | null {
+  if (input.weighIns.length < MIN_WEIGH_INS) return "insufficient_weigh_ins";
+  const span = daysBetween(input.weighIns[0]!.local_date, input.weighIns.at(-1)!.local_date);
   if (span < MIN_WEIGH_IN_SPAN_DAYS) return "insufficient_trend_span";
-  if (loggedDays < MIN_CONFIRMED_LOG_DAYS && confirmedDays < MIN_CONFIRMED_LOG_DAYS) {
+  if (
+    input.loggingCurrent < MIN_LOGGING_DAYS_PER_WEEK ||
+    input.loggingPrior < MIN_LOGGING_DAYS_PER_WEEK
+  ) {
     return "insufficient_logged_days";
   }
-  if (confirmedDays < MIN_CONFIRMED_LOG_DAYS) return "insufficient_confirmed_intake";
+  if (input.avgTrust < MIN_AVG_DAY_TRUST) return "insufficient_confirmed_intake";
+  if (input.adherence < MIN_ADHERENCE_7D) return "low_adherence";
   return null;
 }
 
@@ -239,6 +345,8 @@ function blockedCode(reason: AdjustmentBlockedReason): string {
       return "N-BLOCK-LOG";
     case "insufficient_confirmed_intake":
       return "N-BLOCK-CONFIRM";
+    case "low_adherence":
+      return "N-BLOCK-ADHERE";
   }
 }
 
@@ -252,6 +360,8 @@ function blockedSummary(reason: AdjustmentBlockedReason): string {
       return "Faltan días con comida registrada. Sin eso no ajusto calorías.";
     case "insufficient_confirmed_intake":
       return "Hay estimaciones de IA sin confirmar. Confírmalas antes de usarlas como verdad nutricional.";
+    case "low_adherence":
+      return "La adherencia de 7 días está por debajo de 75%. No ajusto calorías hasta que el registro se estabilice.";
   }
 }
 
@@ -291,7 +401,7 @@ function proteinRate(objective: Objective | null): number {
     case "Marathon":
     case "General Health":
     default:
-      return Math.max(PROTEIN_FLOOR_G_PER_KG, 1.6);
+      return proteinFloorPerKg(objective);
   }
 }
 
@@ -316,20 +426,42 @@ function energyBalance(intake: number, tdee: number): EnergyBalance {
   return "maintenance";
 }
 
-function olsSlope(points: Array<{ x: number; y: number }>): number {
-  if (points.length < 2) return 0;
-  const n = points.length;
-  const meanX = points.reduce((sum, p) => sum + p.x, 0) / n;
-  const meanY = points.reduce((sum, p) => sum + p.y, 0) / n;
-  let num = 0;
-  let den = 0;
-  for (const point of points) {
-    const dx = point.x - meanX;
-    num += dx * (point.y - meanY);
-    den += dx * dx;
+function sevenVsSeven(
+  weighIns: readonly { local_date: DateString; weight_kg: number }[],
+  onDate: DateString,
+): number | null {
+  const currentFrom = addDays(onDate, -6);
+  const priorFrom = addDays(onDate, -13);
+  const priorTo = addDays(onDate, -7);
+  const current = mean(
+    weighIns
+      .filter((row) => row.local_date >= currentFrom && row.local_date <= onDate)
+      .map((row) => row.weight_kg),
+  );
+  const prior = mean(
+    weighIns
+      .filter((row) => row.local_date >= priorFrom && row.local_date <= priorTo)
+      .map((row) => row.weight_kg),
+  );
+  if (current == null || prior == null) return null;
+  return current - prior;
+}
+
+function adherence7d(rows: readonly DailyMacroRow[], targetKcal: number | null): number {
+  if (rows.length === 0) return 0;
+  if (targetKcal != null && targetKcal > 0) {
+    const sum = rows.reduce(
+      (acc, row) => acc + Math.min(1, row.verified.calories / targetKcal),
+      0,
+    );
+    return sum / rows.length;
   }
-  if (den === 0) return 0;
-  return num / den;
+  return rows.filter((row) => row.has_confirmed_intake).length / rows.length;
+}
+
+function mean(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 function makeExplain(input: {

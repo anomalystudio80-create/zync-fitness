@@ -10,6 +10,7 @@ import type {
   WorkoutSetDraft,
   WorkoutSetSide,
   WorkoutSetType,
+  WorkoutSetValueOrigin,
   WorkoutWithExercises,
 } from "@/types/database";
 
@@ -28,6 +29,8 @@ export type SetDraft = {
   rir?: number | null;
   /** Unilateral L/R. Null on bilateral; `unknown` if the athlete skipped. */
   side?: WorkoutSetSide | null;
+  value_origin?: WorkoutSetValueOrigin | null;
+  confirmed_by?: string | null;
 };
 
 /**
@@ -82,12 +85,25 @@ export function emptySets(count: number): SetDraft[] {
   }));
 }
 
+export function valueOriginForConfirm(set: SetDraft, ghost: GhostLoad): WorkoutSetValueOrigin {
+  const hadReps = set.reps != null;
+  const hadWeight = set.weightKg != null;
+  if (!hadReps && !hadWeight) return "accepted_prefill";
+  const changedGhost =
+    (ghost.reps != null && set.reps != null && set.reps !== ghost.reps) ||
+    (ghost.weightKg != null && set.weightKg != null && set.weightKg !== ghost.weightKg);
+  if (changedGhost || set.value_origin === "edited") return "edited";
+  return "typed";
+}
+
 export function confirmSet(set: SetDraft, ghost: GhostLoad): SetDraft {
   const next: SetDraft = {
     reps: set.reps ?? ghost.reps,
     weightKg: set.weightKg ?? ghost.weightKg,
     confirmed: true,
     set_type: playerSetTypeOf(set.set_type),
+    value_origin: valueOriginForConfirm(set, ghost),
+    confirmed_by: set.confirmed_by ?? "player",
   };
   if (set.rir != null) next.rir = set.rir;
   if (set.side != null) next.side = set.side;
@@ -116,6 +132,8 @@ export function confirmedSetsForExercise(
       rir: set.rir,
       side: set.side,
       capturedAt: stamp,
+      valueOrigin: set.value_origin ?? "typed",
+      confirmedBy: set.confirmed_by ?? "player",
     });
     return [
       {

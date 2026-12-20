@@ -298,16 +298,30 @@ class SupabaseBackend implements Backend {
     const supabase = getSupabase();
     const date = draft.date ?? today();
 
-    // Replace any existing plan for the day. Deleting the workout row
-    // cascades to workout_exercises AND workout_sets. Finish never takes
-    // this path — it updates exercise rows in place. Plan-replace flows
-    // (Today queue, day switch, coach proposal, Progress plan) are the
-    // only delete+reinsert of exercises; they wipe set rows by design.
+    // RF-3 / AS-64: never cascade a hard delete onto a Completed workout
+    // or its workout_sets. Plan-replace only clears Pending/Skipped rows.
+    // Finish never takes this path — it updates exercise rows in place.
+    const { data: completed, error: completedError } = await supabase
+      .from("workouts")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("date", date)
+      .eq("status", "Completed")
+      .maybeSingle();
+    if (completedError) {
+      throw new Error(`Failed to read existing workout: ${completedError.message}`);
+    }
+    if (completed) {
+      const [hydrated] = await this.hydrate([completed]);
+      return hydrated!;
+    }
+
     const { error: deleteError } = await supabase
       .from("workouts")
       .delete()
       .eq("user_id", userId)
-      .eq("date", date);
+      .eq("date", date)
+      .in("status", ["Pending", "Skipped"]);
     if (deleteError) {
       throw new Error(`Failed to clear existing plan: ${deleteError.message}`);
     }
@@ -406,6 +420,10 @@ class SupabaseBackend implements Backend {
           source: row.source ?? null,
           confirmation_state: row.confirmation_state ?? null,
           confirmed_at: row.confirmed_at ?? null,
+          confirmed_by: row.confirmed_by ?? null,
+          value_origin: row.value_origin ?? null,
+          load_convention: row.load_convention ?? null,
+          assistance_kg: row.assistance_kg ?? null,
           updated_at: now,
         })),
       );

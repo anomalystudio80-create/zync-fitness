@@ -52,12 +52,24 @@ export function sumFuelDay(entries: FuelEntry[]): FuelDayTotals {
   };
 }
 
-export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): FuelSource {
+/**
+ * Live `fuel_entries_source_check` is still (`text | template | manual`).
+ * Do not write `photo` until `20261220002000_macro_intelligence_ledger.sql`
+ * is applied live. Photo certainty persists as `text`; the read adapter
+ * still maps a stored `photo` row to unconfirmed AI if one ever exists.
+ */
+export const LIVE_FUEL_SOURCES = ["text", "template", "manual"] as const;
+export type LiveFuelSource = (typeof LIVE_FUEL_SOURCES)[number];
+
+export function persistableFuelSource(source: FuelSource): LiveFuelSource {
+  if (source === "photo") return "text";
+  return source;
+}
+
+export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): LiveFuelSource {
   if (food.certainty === "corrected" && !macrosKnown(food)) return "manual";
-  // Photo estimates stay tagged as photo so Macro Intelligence can treat
-  // them as unconfirmed AI estimates until a ledger correction confirms them.
-  if (food.certainty === "photo") return "photo";
-  return fallback;
+  if (food.certainty === "photo") return persistableFuelSource("photo");
+  return persistableFuelSource(fallback);
 }
 
 export function persistableMacros(food: ParsedFood): {

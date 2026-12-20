@@ -1,14 +1,14 @@
 import { recoveryBand } from "@/lib/bodyMap";
 import { FATIGUE } from "@/lib/fatigue";
 import { MUSCLE_GROUPS, MUSCLE_META, type MuscleGroup } from "@/lib/muscles";
-import { DEFAULT_TIMEZONE, RULE_SET_VERSION, SNAPSHOT_SCHEMA_VERSION } from "@/lib/muscleIntelligence/versions";
+import { RULE_SET_VERSION, SNAPSHOT_SCHEMA_VERSION } from "@/lib/muscleIntelligence/versions";
 import { engineFlags } from "@/lib/muscleIntelligence/flags";
 import {
   instanceBundles,
   volumeForLocalWeek,
   volumeTrailing7d,
 } from "@/lib/muscleIntelligence/volume";
-import { localDateInZone, weekBounds } from "@/lib/muscleIntelligence/weeks";
+import { localDateInZone, resolveTimezone, weekBounds } from "@/lib/muscleIntelligence/weeks";
 import { lastExposures, nextTarget, parseRepRange, type Exposure } from "@/lib/muscleIntelligence/progression";
 import { completedWorkoutIds } from "@/lib/muscleIntelligence/ledger";
 import { isCompletedVolumeSet } from "@/lib/muscleIntelligence/evidence";
@@ -94,7 +94,8 @@ function plannedRange(exercise: WorkoutExercise | undefined): ReturnType<typeof 
 export function buildMuscleIntelligence(
   input: SnapshotInput,
 ): MuscleIntelligenceSnapshot {
-  const timezone = input.timezone ?? DEFAULT_TIMEZONE;
+  const tz = resolveTimezone(input.timezone);
+  const timezone = tz.timezone;
   const now = input.now ?? new Date();
   const asOf = now.toISOString();
   const localDate = localDateInZone(now, timezone);
@@ -159,7 +160,7 @@ export function buildMuscleIntelligence(
       exercise_class: current.identity.exercise_class,
       laterality: current.identity.laterality,
       load_convention: current.identity.load_convention,
-      rep_range: current.plannedRange ?? parseRepRange(current.plannedReps) ?? { min: 8, max: 12 },
+      rep_range: current.plannedRange ?? parseRepRange(current.plannedReps) ?? { min: 0, max: 0 },
       last_exposure:
         lastSet.length > 0
           ? {
@@ -233,6 +234,7 @@ export function buildMuscleIntelligence(
     as_of: asOf,
     local_date: localDate,
     timezone,
+    timezone_fallback: tz.timezone_fallback,
     week,
     profile: {
       objective: input.objective ?? null,

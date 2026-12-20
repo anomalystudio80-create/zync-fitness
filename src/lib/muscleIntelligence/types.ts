@@ -62,9 +62,11 @@ export type LoadConvention = (typeof LOAD_CONVENTIONS)[number];
 
 export const PROGRESSION_BLOCKED_REASONS = [
   "pending_resolution",
+  "conflict_unknown",
   "unknown_load_convention",
   "insufficient_working_sets",
   "unequal_exposure",
+  "missing_planned_range",
 ] as const;
 export type ProgressionBlockedReason = (typeof PROGRESSION_BLOCKED_REASONS)[number];
 
@@ -94,6 +96,8 @@ export type LedgerEnvelope<T extends LedgerEventType, P> = {
   idempotency_key: string;
   local_date: DateString;
   timezone: string;
+  /** DI-15: true when timezone was missing/invalid and DEFAULT_TIMEZONE was used. */
+  timezone_fallback: boolean;
   source: LedgerSource;
   payload: P;
 };
@@ -275,6 +279,7 @@ export type MuscleIntelligenceSnapshot = {
   as_of: string;
   local_date: DateString;
   timezone: string;
+  timezone_fallback: boolean;
   week: { from: DateString; to: DateString };
   profile: {
     objective: Objective | null;

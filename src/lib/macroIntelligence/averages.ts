@@ -72,6 +72,10 @@ export function dailyRow(
     confirmed_item_count,
     unconfirmed_item_count,
     has_confirmed_intake: confirmed_item_count > 0,
+    day_trust:
+      confirmed_item_count + unconfirmed_item_count === 0
+        ? 0
+        : confirmed_item_count / (confirmed_item_count + unconfirmed_item_count),
   };
 }
 

@@ -301,7 +301,7 @@ test("PD-2 / PRIN-11 / PD-5: only player-confirmed working sets with evidence co
   assert.equal(muscle(volumeForLocalWeek(events, ON, "intermediate", NOW), "chest").effective_sets, 1);
 });
 
-test("primary 1.0 / secondary 0.5 and easy RIR ≥ 5 halves units", () => {
+test("primary 1.0 / secondary 0.5 and easy RIR ≥ 5 does not discount units (§2.5.4)", () => {
   const hard = benchSets("w-hard", ON, 1, [10, 10, 10], 60, 2);
   const chestHard = muscle(volumeForLocalWeek(hard, ON, "intermediate", NOW), "chest");
   const triHard = muscle(volumeForLocalWeek(hard, ON, "intermediate", NOW), "triceps");
@@ -314,7 +314,7 @@ test("primary 1.0 / secondary 0.5 and easy RIR ≥ 5 halves units", () => {
 
   const easy = benchSets("w-easy", ON, 1, [10, 10, 10], 60, 5);
   const chestEasy = muscle(volumeForLocalWeek(easy, ON, "intermediate", NOW), "chest");
-  assert.equal(chestEasy.effective_sets, 1.5);
+  assert.equal(chestEasy.effective_sets, 3);
 });
 
 test("PD-1 / PD-4 unilateral credit uses max(Lc, Rc, ceil((Lc+Rc+Uc)/2)) and no pair_id", () => {
@@ -395,7 +395,7 @@ test("K-3 conflict marked unknown earns 0 completed volume (instance-wide DI-6)"
   const chest = muscle(volumeForLocalWeek(events, ON, "intermediate", NOW), "chest");
   assert.equal(chest.effective_sets, 0);
   const snap = buildMuscleIntelligence({ events, now: NOW });
-  assert.equal(snap.exercises[0]?.next_target.blocked_reason, "pending_resolution");
+  assert.equal(snap.exercises[0]?.next_target.blocked_reason, "conflict_unknown");
   assert.equal(snap.exercises[0]?.next_target.explain.rationale_code, "K-3");
 });
 
@@ -547,7 +547,7 @@ test("RIR rules, unknown load, missing working sets, and unequal unilateral expo
   });
   assert.equal(curl.laterality, "unilateral");
   assert.equal(leftOnly.blocked_reason, "unequal_exposure");
-  assert.equal(leftOnly.explain.rationale_code, "PD-4");
+  assert.equal(leftOnly.explain.rationale_code, "M-PROG-05");
 });
 
 test("identity aliases Fondos → dips (triceps primary) and empty stored muscles fall through", () => {
@@ -561,6 +561,8 @@ test("identity aliases Fondos → dips (triceps primary) and empty stored muscle
   const custom = resolveIdentity({ name: "Invented twist", storedMuscles: [] });
   assert.equal(custom.classified, false);
   assert.equal(custom.primary, null);
+  assert.equal(custom.laterality, "unknown");
+  assert.equal(custom.load_convention, "unknown");
 });
 
 test("linear fatigue decay still drives hours_until_ready", () => {
@@ -668,7 +670,11 @@ test("legacy workout_sets without set_type never become completed volume (PD-5)"
     ],
     { userId: USER, asOf: NOW },
   );
-  assert.equal(muscle(volumeForLocalWeek(adapted, ON, "intermediate", NOW), "chest").effective_sets, 1);
+  assert.equal(
+    muscle(volumeForLocalWeek(adapted, ON, "intermediate", NOW), "chest").effective_sets,
+    0,
+    "set_type alone never synthesizes player_confirmed volume",
+  );
 });
 
 test("empty workout_sets, rest days, and custom empty muscles do not invent volume", () => {
@@ -733,6 +739,9 @@ test("empty workout_sets, rest days, and custom empty muscles do not invent volu
         side: null,
         created_at: stamp(ON, 1),
         set_type: "working",
+        source: "player",
+        confirmation_state: "confirmed",
+        confirmed_at: stamp(ON, 1),
       },
     ],
     { userId: USER, asOf: NOW },
@@ -830,6 +839,10 @@ test("live workout_sets insert payload writes Phase 3 capture fields", () => {
   assert.match(insert, /set_type/);
   assert.match(insert, /confirmation_state/);
   assert.match(insert, /source/);
+  assert.match(insert, /confirmed_by/);
+  assert.match(insert, /value_origin/);
+  assert.match(insert, /load_convention/);
+  assert.match(insert, /assistance_kg/);
   assert.doesNotMatch(insert, /warm_up/);
 });
 
@@ -843,7 +856,33 @@ test("Phase 3 capture migration is local-only and uses the v1.0-rc5 enum", () =>
   assert.match(sql, /'player'/);
   assert.match(sql, /'confirmed'/);
   assert.match(sql, /'unknown'/);
+  assert.match(sql, /confirmed_by/);
+  assert.match(sql, /value_origin/);
+  assert.match(sql, /accepted_prefill/);
+  assert.match(sql, /load_convention/);
+  assert.match(sql, /assistance_kg/);
+  assert.match(sql, /users read own workout sets/);
+  assert.match(sql, /users insert own workout sets/);
+  assert.match(sql, /drop policy if exists "users manage own workout sets"/);
+  assert.doesNotMatch(sql, /create policy "users manage own workout sets"/);
   assert.doesNotMatch(sql, /'warm_up'/);
+});
+
+test("M3 rule-set registry migration is local-only and ordered before M2", () => {
+  const registry = readFileSync(
+    path.join(root, "supabase/migrations/20261220000500_rule_set_registry.sql"),
+    "utf8",
+  );
+  const ledger = readFileSync(
+    path.join(root, "supabase/migrations/20261220001000_muscle_intelligence_ledger.sql"),
+    "utf8",
+  );
+  assert.match(registry, /NOT APPLIED LIVE/);
+  assert.match(registry, /muscle_rule_sets/);
+  assert.match(registry, /muscle-rules-1\.0\.0/);
+  assert.match(registry, /next server phase/);
+  assert.match(ledger, /20261220000500_rule_set_registry/);
+  assert.match(ledger, /next server phase/);
 });
 
 test("ledger migration is local-only, append-only, and server-write", () => {
