@@ -1,27 +1,42 @@
-import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/ui/ScaledText";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { SheetChrome } from "@/components/ui/SheetChrome";
+import { InlineError } from "@/components/ui/StateViews";
 import { Body, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
-import { libraryForEquipment, libraryLiftName, type LibraryLift } from "@/lib/routines";
+import {
+  libraryForEquipment,
+  libraryLiftName,
+  parseExerciseDraft,
+  type ExerciseDraftError,
+  type ExerciseDraftErrorField,
+  type ExerciseDraftValues,
+  type LibraryLift,
+} from "@/lib/routines";
 import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import type { Equipment } from "@/types/database";
 import { t } from "@/i18n";
 
-export type ExerciseDraftValues = {
-  name: string;
-  sets: number;
-  reps: string;
-  restSeconds: number;
-  rpe: number | null;
-  weightKg: number | null;
-  target_muscles: LibraryLift["target_muscles"];
-};
+export type { ExerciseDraftValues };
+
+function fieldError(errors: ExerciseDraftError[], field: ExerciseDraftErrorField): string | undefined {
+  const hit = errors.find((error) => error.field === field);
+  return hit ? t(hit.messageKey) : undefined;
+}
 
 export function ExerciseEditorSheet({
   open,
@@ -34,66 +49,216 @@ export function ExerciseEditorSheet({
   equipment?: Equipment[];
   initial?: Partial<ExerciseDraftValues> | null;
   onClose: () => void;
-  onSave: (values: ExerciseDraftValues) => void;
+  onSave: (values: ExerciseDraftValues) => void | Promise<void>;
 }) {
   const insets = useSafeAreaInsets();
   const library = useMemo(() => libraryForEquipment(equipment), [equipment]);
-  const [name, setName] = useState(initial?.name ?? "");
-  const [sets, setSets] = useState(String(initial?.sets ?? 3));
-  const [reps, setReps] = useState(initial?.reps ?? "8-12");
-  const [rest, setRest] = useState(String(initial?.restSeconds ?? 90));
-  const [rpe, setRpe] = useState(initial?.rpe != null ? String(initial.rpe) : "");
-  const [weight, setWeight] = useState(initial?.weightKg != null ? String(initial.weightKg) : "");
-  const [muscles, setMuscles] = useState(initial?.target_muscles ?? ([] as LibraryLift["target_muscles"]));
+  const [name, setName] = useState("");
+  const [sets, setSets] = useState("3");
+  const [reps, setReps] = useState("8-12");
+  const [rest, setRest] = useState("90");
+  const [rpe, setRpe] = useState("");
+  const [weight, setWeight] = useState("");
+  const [muscles, setMuscles] = useState<LibraryLift["target_muscles"]>([]);
+  const [errors, setErrors] = useState<ExerciseDraftError[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(initial?.name ?? "");
+    setSets(String(initial?.sets ?? 3));
+    setReps(initial?.reps ?? "8-12");
+    setRest(String(initial?.restSeconds ?? 90));
+    setRpe(initial?.rpe != null ? String(initial.rpe) : "");
+    setWeight(initial?.weightKg != null ? String(initial.weightKg) : "");
+    setMuscles(initial?.target_muscles ? [...initial.target_muscles] : []);
+    setErrors([]);
+    setSaving(false);
+    // Snapshot fields when the sheet opens; later parent rerenders must not wipe typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const clearField = (field: ExerciseDraftErrorField) => {
+    setErrors((current) => current.filter((error) => error.field !== field && error.field !== "form"));
+  };
 
   const pick = (lift: LibraryLift) => {
     setName(libraryLiftName(lift));
     setSets(String(lift.defaultSets));
     setReps(lift.defaultReps);
     setMuscles([...lift.target_muscles]);
+    setErrors([]);
+    Keyboard.dismiss();
   };
 
-  const save = () => {
-    if (!name.trim() || muscles.length === 0) return;
-    onSave({
-      name: name.trim(),
-      sets: Math.max(1, Number.parseInt(sets, 10) || 3),
-      reps: reps.trim() || "8-12",
-      restSeconds: Math.max(0, Number.parseInt(rest, 10) || 90),
-      rpe: rpe ? Number.parseFloat(rpe) : null,
-      weightKg: weight ? Number.parseFloat(weight) : null,
+  const save = async () => {
+    const parsed = parseExerciseDraft({
+      name,
+      sets,
+      reps,
+      restSeconds: rest,
+      rpe,
+      weightKg: weight,
       target_muscles: muscles,
     });
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
+      return;
+    }
+    setSaving(true);
+    setErrors([]);
+    try {
+      await onSave(parsed.values);
+    } catch {
+      setErrors([{ field: "form", messageKey: "routines.err.saveFailed" }]);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  return (
-    <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
-      <SheetChrome dismissLabel={t("readiness.dismiss")} onDismiss={onClose} bottomInset={insets.bottom}>
-        <Text style={styles.title}>{t("routines.library")}</Text>
-        <ScrollView style={{ maxHeight: 180 }} testID="exercise-library">
-          {library.slice(0, 24).map((lift) => (
-            <Pressable key={lift.id} onPress={() => pick(lift)} style={styles.liftRow}>
-              <Text style={styles.liftName}>{libraryLiftName(lift)}</Text>
-              <Body style={styles.liftMeta}>
-                {lift.target_muscles.map((muscle) => t(`labels.muscle.${muscle}`)).join(" · ")}
-              </Body>
-            </Pressable>
-          ))}
-        </ScrollView>
+  const formError = fieldError(errors, "form");
 
-        <Label style={{ marginTop: 14 }}>{t("routines.addExercise")}</Label>
-        <Field label={t("routines.exerciseName")} value={name} onChangeText={setName} />
-        <View style={styles.row}>
-          <Field label={t("routines.sets")} value={sets} onChangeText={setSets} keyboardType="number-pad" style={{ flex: 1 }} />
-          <Field label={t("routines.reps")} value={reps} onChangeText={setReps} style={{ flex: 1 }} />
-        </View>
-        <View style={styles.row}>
-          <Field label={t("routines.rest")} value={rest} onChangeText={setRest} keyboardType="number-pad" style={{ flex: 1 }} />
-          <Field label={t("routines.rpe")} value={rpe} onChangeText={setRpe} keyboardType="decimal-pad" style={{ flex: 1 }} />
-          <Field label={t("routines.weight")} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" style={{ flex: 1 }} />
-        </View>
-        <GradientButton label={t("routines.saveExercise")} style={{ marginTop: 16 }} onPress={save} />
-      </SheetChrome>
+  return (
+    <Modal
+      visible={open}
+      animationType="slide"
+      transparent
+      presentationStyle="overFullScreen"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <KeyboardAvoidingView
+        style={styles.fill}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <SheetChrome
+          dismissLabel={t("readiness.dismiss")}
+          onDismiss={onClose}
+          bottomInset={insets.bottom}
+          style={styles.sheet}
+        >
+          {/* Inputs scroll inside the sheet so the iOS keyboard never covers them or Guardar. */}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+            testID="exercise-editor-scroll"
+          >
+            <View
+              style={keyboardVisible ? styles.libraryCollapsed : null}
+              pointerEvents={keyboardVisible ? "none" : "auto"}
+            >
+              <Text style={styles.title}>{t("routines.library")}</Text>
+              <ScrollView
+                style={styles.library}
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="handled"
+                testID="exercise-library"
+              >
+                {library.slice(0, 24).map((lift) => (
+                  <Pressable key={lift.id} onPress={() => pick(lift)} style={styles.liftRow}>
+                    <Text style={styles.liftName}>{libraryLiftName(lift)}</Text>
+                    <Body style={styles.liftMeta}>
+                      {lift.target_muscles.map((muscle) => t(`labels.muscle.${muscle}`)).join(" · ")}
+                    </Body>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+
+            <Label style={{ marginTop: keyboardVisible ? 0 : 14 }}>{t("routines.addExercise")}</Label>
+            <Field
+              label={t("routines.exerciseName")}
+              value={name}
+              onChangeText={(value) => {
+                setName(value);
+                clearField("name");
+              }}
+              error={fieldError(errors, "name")}
+              testID="exercise-name"
+            />
+            <View style={styles.row}>
+              <Field
+                label={t("routines.sets")}
+                value={sets}
+                onChangeText={(value) => {
+                  setSets(value);
+                  clearField("sets");
+                }}
+                keyboardType="number-pad"
+                error={fieldError(errors, "sets")}
+                style={{ flex: 1 }}
+              />
+              <Field
+                label={t("routines.reps")}
+                value={reps}
+                onChangeText={setReps}
+                style={{ flex: 1 }}
+              />
+            </View>
+            <View style={styles.row}>
+              <Field
+                label={t("routines.rest")}
+                value={rest}
+                onChangeText={(value) => {
+                  setRest(value);
+                  clearField("restSeconds");
+                }}
+                keyboardType="number-pad"
+                error={fieldError(errors, "restSeconds")}
+                style={{ flex: 1 }}
+              />
+              <Field
+                label={t("routines.rpe")}
+                value={rpe}
+                onChangeText={(value) => {
+                  setRpe(value);
+                  clearField("rpe");
+                }}
+                keyboardType="decimal-pad"
+                placeholder={t("routines.rpePlaceholder")}
+                error={fieldError(errors, "rpe")}
+                style={{ flex: 1 }}
+                testID="exercise-rpe"
+              />
+              <Field
+                label={t("routines.weight")}
+                value={weight}
+                onChangeText={(value) => {
+                  setWeight(value);
+                  clearField("weightKg");
+                }}
+                keyboardType="decimal-pad"
+                error={fieldError(errors, "weightKg")}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </ScrollView>
+
+          {formError ? <InlineError message={formError} style={{ marginTop: 12 }} /> : null}
+          <GradientButton
+            label={t("routines.saveExercise")}
+            style={{ marginTop: 16 }}
+            loading={saving}
+            onPress={() => void save()}
+            accessibilityLabel={t("routines.saveExercise")}
+          />
+        </SheetChrome>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -103,13 +268,19 @@ function Field({
   value,
   onChangeText,
   keyboardType,
+  placeholder,
+  error,
   style,
+  testID,
 }: {
   label: string;
   value: string;
   onChangeText: (v: string) => void;
   keyboardType?: "number-pad" | "decimal-pad";
+  placeholder?: string;
+  error?: string;
   style?: object;
+  testID?: string;
 }) {
   return (
     <View style={[{ marginTop: 10 }, style]}>
@@ -118,14 +289,30 @@ function Field({
         value={value}
         onChangeText={onChangeText}
         keyboardType={keyboardType}
+        placeholder={placeholder}
         placeholderTextColor={UI.muted}
-        style={styles.input}
+        testID={testID}
+        style={[styles.input, error ? styles.inputError : null]}
       />
+      {error ? <InlineError message={error} style={{ marginTop: 8 }} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  sheet: {
+    // Leaves the status bar and a sliver of backdrop visible with the keyboard up.
+    maxHeight: "92%",
+    overflow: "hidden",
+  },
+  body: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bodyContent: { paddingBottom: 4 },
+  library: { maxHeight: 180 },
+  libraryCollapsed: { height: 0, overflow: "hidden", marginBottom: 0, opacity: 0 },
   title: { ...TYPE.clash, fontSize: 22, color: ZYNC.ink, marginBottom: 10 },
   liftRow: {
     paddingVertical: 10,
@@ -134,7 +321,7 @@ const styles = StyleSheet.create({
   },
   liftName: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
   liftMeta: { marginTop: 2, fontSize: 12, color: ZYNC.ghost },
-  row: { flexDirection: "row", gap: 10 },
+  row: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   input: {
     ...TYPE.satoshi,
     borderRadius: MERGED.radius.chip,
@@ -145,5 +332,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
+  },
+  inputError: {
+    borderColor: ZYNC.ember,
   },
 });

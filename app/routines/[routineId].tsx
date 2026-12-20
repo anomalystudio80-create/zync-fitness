@@ -198,8 +198,8 @@ export default function RoutineEditorScreen() {
             : null
         }
         onClose={() => setSheetOpen(false)}
-        onSave={(values) => {
-          void replaceState((current) => {
+        onSave={async (values) => {
+          await replaceState((current) => {
             if (editExerciseId) {
               return updateExercise(current, routine.id, activeDay.id, editExerciseId, values);
             }
