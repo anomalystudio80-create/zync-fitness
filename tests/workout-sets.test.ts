@@ -62,11 +62,12 @@ test("foldConfirmedSets still stores set count plus the last confirmed reps/weig
 });
 
 test("confirmedSetsForExercise persists every confirmed set and drops the rest", () => {
+  const stamp = "2026-12-16T15:00:00.000Z";
   const rows = confirmedSetsForExercise("ex-bench", [
     draft({ reps: 10, weightKg: 50, confirmed: true }),
     draft({ reps: 9, weightKg: 52.5, confirmed: false }),
     draft({ reps: 6, weightKg: 60, confirmed: true, rir: 2, side: "left" }),
-  ]);
+  ], stamp);
   assert.equal(rows.length, 2);
   assert.deepEqual(rows[0], {
     workout_exercise_id: "ex-bench",
@@ -75,6 +76,10 @@ test("confirmedSetsForExercise persists every confirmed set and drops the rest",
     weight_kg: 50,
     rir: null,
     side: null,
+    set_type: "working",
+    source: "player",
+    confirmation_state: "confirmed",
+    confirmed_at: stamp,
   });
   assert.deepEqual(rows[1], {
     workout_exercise_id: "ex-bench",
@@ -83,6 +88,10 @@ test("confirmedSetsForExercise persists every confirmed set and drops the rest",
     weight_kg: 60,
     rir: 2,
     side: "left",
+    set_type: "working",
+    source: "player",
+    confirmation_state: "confirmed",
+    confirmed_at: stamp,
   });
 });
 

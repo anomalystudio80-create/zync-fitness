@@ -63,7 +63,7 @@ function working(input: {
   rir?: number | null;
   side?: "left" | "right" | null;
   source?: SetLoggedEvent["source"];
-  setType?: "working" | "warm_up" | null;
+  setType?: "working" | "warmup" | "other" | "unclassified" | null;
   evidence?: boolean;
 }): SetLoggedEvent {
   const setType = input.setType === undefined ? "working" : input.setType;
@@ -274,7 +274,10 @@ test("PD-2 / PRIN-11 / PD-5: only player-confirmed working sets with evidence co
   } as const;
   const cases: Array<{ id: string; patch: Partial<Parameters<typeof working>[0]>; reject?: string }> = [
     { id: "ok", patch: { seq: 1, setIndex: 1 } },
-    { id: "warm", patch: { seq: 2, setIndex: 2, setType: "warm_up" }, reject: "set_type:warm_up" },
+    { id: "warm", patch: { seq: 2, setIndex: 2, setType: "warmup" }, reject: "set_type:warmup" },
+    { id: "other", patch: { seq: 10, setIndex: 10, setType: "other" }, reject: "set_type:other" },
+    { id: "unclass", patch: { seq: 11, setIndex: 11, setType: "unclassified" }, reject: "set_type:unclassified" },
+    { id: "zero", patch: { seq: 12, setIndex: 12, reps: 0 }, reject: "zero_reps" },
     { id: "legacy", patch: { seq: 3, setIndex: 3, source: "legacy", setType: null, evidence: false }, reject: "source:legacy" },
     { id: "coach", patch: { seq: 4, setIndex: 4, source: "coach" }, reject: "source:coach" },
     { id: "import", patch: { seq: 5, setIndex: 5, source: "import" }, reject: "source:import" },
@@ -769,7 +772,7 @@ test("acute stimulus still uses summaries when set_type is missing, with primary
     decayed,
     { type: "Workout", exercises: [exercise] },
     [
-      { workout_exercise_id: "ex-bench", set_type: "warm_up", weight_kg: 40 },
+      { workout_exercise_id: "ex-bench", set_type: "warmup", weight_kg: 40 },
       { workout_exercise_id: "ex-bench", set_type: "working", weight_kg: 60 },
       { workout_exercise_id: "ex-bench", set_type: "working", weight_kg: 60 },
     ],
@@ -821,12 +824,26 @@ test("deload / gap flags are suggestions in LatAm Spanish and require confirmati
   }
 });
 
-test("live workout_sets insert payload still has no set_type (Phase 3 not on the table)", () => {
+test("live workout_sets insert payload writes Phase 3 capture fields", () => {
   const live = readFileSync(path.join(root, "src/services/supabaseBackend.ts"), "utf8");
-  const persist = readFileSync(path.join(root, "src/lib/persistWorkoutLogs.ts"), "utf8");
   const insert = live.slice(live.indexOf("async insertWorkoutSets"), live.indexOf("async getWorkoutSets"));
-  assert.doesNotMatch(insert, /set_type/);
-  assert.doesNotMatch(persist, /set_type/);
+  assert.match(insert, /set_type/);
+  assert.match(insert, /confirmation_state/);
+  assert.match(insert, /source/);
+  assert.doesNotMatch(insert, /warm_up/);
+});
+
+test("Phase 3 capture migration is local-only and uses the v1.0-rc5 enum", () => {
+  const sql = readFileSync(
+    path.join(root, "supabase/migrations/20261220002000_workout_sets_phase3_capture.sql"),
+    "utf8",
+  );
+  assert.match(sql, /NOT APPLIED LIVE/);
+  assert.match(sql, /working.*warmup.*other.*unclassified/s);
+  assert.match(sql, /'player'/);
+  assert.match(sql, /'confirmed'/);
+  assert.match(sql, /'unknown'/);
+  assert.doesNotMatch(sql, /'warm_up'/);
 });
 
 test("ledger migration is local-only, append-only, and server-write", () => {

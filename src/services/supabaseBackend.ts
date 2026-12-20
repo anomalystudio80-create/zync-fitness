@@ -402,6 +402,10 @@ class SupabaseBackend implements Backend {
           weight_kg: row.weight_kg ?? null,
           rir: row.rir ?? null,
           side: row.side ?? null,
+          set_type: row.set_type ?? null,
+          source: row.source ?? null,
+          confirmation_state: row.confirmation_state ?? null,
+          confirmed_at: row.confirmed_at ?? null,
           updated_at: now,
         })),
       );
