@@ -24,6 +24,7 @@ import {
 } from "@/lib/coachThread";
 import { today } from "@/lib/dates";
 import { createId } from "@/lib/id";
+import { intelligenceFromLogs } from "@/lib/muscleIntelligence";
 import { hasCheckedInOn } from "@/lib/streaks";
 import { loadFuelPrompt } from "@/lib/fuel/summary";
 import { readSleepCheck } from "@/lib/sleepCheck";
@@ -47,6 +48,7 @@ import {
   createWorkout,
   fetchChatHistory,
   fetchRecentWorkouts,
+  fetchWorkoutSets,
   saveMessage,
   type FatigueSnapshot,
 } from "@/services/database";
@@ -57,7 +59,12 @@ import {
 } from "@/services/sessionLog";
 import type { WorkoutDraft } from "@/services/backendTypes";
 import type { ChatController, ChatMessage } from "@/types/chat";
-import type { CoachMessage, UserProfile, WorkoutWithExercises } from "@/types/database";
+import type {
+  CoachMessage,
+  UserProfile,
+  WorkoutSet,
+  WorkoutWithExercises,
+} from "@/types/database";
 import type { ProtocolDay } from "@/services/aiCoach";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 import {
@@ -152,9 +159,10 @@ export function useCheckInChat(
 
       try {
         const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
-        const [fuel, night] = await Promise.all([
+        const [fuel, night, setRows] = await Promise.all([
           loadFuelPrompt(profile),
           readSleepCheck(profile.id),
+          loadWorkoutSets(recent),
         ]);
         const outgoing: TrainerTurn[] = [...history.current];
         if (spoken) {
@@ -174,6 +182,14 @@ export function useCheckInChat(
           selectedProtocolDay,
           coachStyle.tone,
           customPlanDay(activeCustomRoutine, todayWorkout, selectedProtocolDay, recent),
+          intelligenceFromLogs({
+            userId: profile.id,
+            workouts: recent,
+            sets: setRows,
+            states: snapshot.states,
+            objective: profile.objective,
+            experience: profile.experience,
+          }),
         );
         const request: TrainerRequest = {
           context,
@@ -700,6 +716,18 @@ async function loadPersistedHistory(userId: string): Promise<CoachMessage[]> {
     content: message.text,
     created_at: message.createdAt,
   }));
+}
+
+async function loadWorkoutSets(
+  workouts: readonly WorkoutWithExercises[],
+): Promise<WorkoutSet[]> {
+  const completed = workouts.filter((workout) => workout.status === "Completed");
+  const batches = await Promise.all(
+    completed.map((workout) =>
+      fetchWorkoutSets(workout.id).catch(() => [] as WorkoutSet[]),
+    ),
+  );
+  return batches.flat();
 }
 
 async function persistTurn(
