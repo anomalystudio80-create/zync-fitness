@@ -14,6 +14,7 @@ import type { TrainingProtocol } from "@/services/aiCoach";
 import { summarizeProtocol } from "@/services/aiCoach";
 import type { FuelPrompt } from "@/lib/fuel/summary";
 import type { SleepNight } from "@/lib/sleepCheck";
+import type { MacroIntelligenceSnapshot } from "@/lib/macroIntelligence";
 import type { MuscleIntelligenceSnapshot } from "@/lib/muscleIntelligence";
 import type {
   TodayPlan,
@@ -44,6 +45,7 @@ export function buildTrainerContext(
   coachTone: CoachTone | null = null,
   customPlan: CustomPlanDay | null = null,
   muscleIntelligence: MuscleIntelligenceSnapshot | null = null,
+  macroIntelligence: MacroIntelligenceSnapshot | null = null,
 ): TrainerContext {
   const plan = toTodayPlan(recent, protocol, selectedProtocolDay, customPlan);
   return {
@@ -85,6 +87,7 @@ export function buildTrainerContext(
       : {}),
     ...(sleep ? { sleep_quality: sleep } : {}),
     ...(muscleIntelligence ? { muscle_intelligence: muscleIntelligence } : {}),
+    ...(macroIntelligence ? { macro_intelligence: macroIntelligence } : {}),
   };
 }
 

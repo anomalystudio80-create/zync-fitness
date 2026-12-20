@@ -150,7 +150,7 @@ export const FUEL_SLOTS = [
 ] as const;
 export type FuelSlot = (typeof FUEL_SLOTS)[number];
 
-export const FUEL_SOURCES = ["text", "template", "manual"] as const;
+export const FUEL_SOURCES = ["text", "template", "manual", "photo"] as const;
 export type FuelSource = (typeof FUEL_SOURCES)[number];
 
 /** Saved custom target. A missing row means the app still computes from profile. */

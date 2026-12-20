@@ -54,8 +54,9 @@ export function sumFuelDay(entries: FuelEntry[]): FuelDayTotals {
 
 export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): FuelSource {
   if (food.certainty === "corrected" && !macrosKnown(food)) return "manual";
-  // Photo estimates are confirmed (and often edited) by the athlete before saving.
-  if (food.certainty === "photo") return "manual";
+  // Photo estimates stay tagged as photo so Macro Intelligence can treat
+  // them as unconfirmed AI estimates until a ledger correction confirms them.
+  if (food.certainty === "photo") return "photo";
   return fallback;
 }
 
