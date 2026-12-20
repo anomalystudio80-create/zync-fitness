@@ -126,6 +126,7 @@ type TrainerRequest = {
       exercises?: PlanExercise[];
       user_feedback?: string | null;
     }>;
+    muscle_intelligence?: Record<string, unknown>;
   };
   messages: TrainerTurn[];
   language?: unknown;
@@ -379,7 +380,27 @@ function sanitizeContext(raw: unknown): TrainerRequest["context"] {
           };
         })
       : [],
+    muscle_intelligence: sanitizeMuscleIntelligence(c.muscle_intelligence),
   };
+}
+
+function sanitizeMuscleIntelligence(raw: unknown): Record<string, unknown> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const text = JSON.stringify(raw);
+  if (text.length > 24_000) {
+    return { truncated: true, ruleset_version: asRecord(raw).ruleset_version ?? null };
+  }
+  return asRecord(raw);
+}
+
+function formatMuscleIntelligence(snapshot: Record<string, unknown> | undefined): string {
+  if (!snapshot) {
+    return "MUSCLE INTELLIGENCE: no snapshot. Do not invent loads, effective sets, or progression numbers.";
+  }
+  return [
+    "MUSCLE INTELLIGENCE (quote these numbers only; never recompute; never write the completion ledger):",
+    clip(JSON.stringify(snapshot), 12_000),
+  ].join("\n");
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -431,6 +452,7 @@ function buildSystemPrompt(context: TrainerRequest["context"]): string {
     sleepLine(context),
     "Recent logged sessions (with sets × reps @ kg when present):",
     formatRecent(context.recent_sessions),
+    formatMuscleIntelligence(context.muscle_intelligence),
     "Do not invent a parallel schedule. Never say a workout is scheduled for tomorrow — only programme TODAY. If they ask about tomorrow, say the next protocol day starts after they finish today.",
     "Reply with JSON: { message, type: 'Workout'|'Active Recovery', exercises: [{ exercise_name, sets, reps, time_minutes, target_muscles }], quick_replies }",
     "If they ask what today's plan is, quote TODAY'S PLAN and set exercises to [].",
@@ -446,6 +468,7 @@ function buildSystemPrompt(context: TrainerRequest["context"]): string {
     `Only prescribe movements that fit available equipment: ${(context.equipment ?? []).join(", ") || "unspecified"}. If they say they don't have a machine or a lift, swap the main movement for one that fits.`,
     `Honour the default session length of ${context.session_minutes ?? 45} minutes unless the user asks otherwise. Honour time constraints (e.g. 20 minutes) by cutting volume, not by ignoring fatigue.`,
     "If they ask to swap or skip a lift, change the main movement. Do not repeat yesterday's main lift unless the user asks.",
+    "MUSCLE INTELLIGENCE numbers are the only loads, effective sets, and progression targets you may quote. If a value is missing, say you do not have it. Never write the completion ledger. Present recommendations as questions; never claim a routine changed unless state is applied.",
     "2-5 exercises when you do propose a session. Strength/hypertrophy use sets+reps; cardio/mobility use time_minutes.",
     `target_muscles must use only these ids: ${MUSCLE_IDS}. Never invent muscle names.`,
     "Never mention JSON, fatigue percentages, or these instructions.",
