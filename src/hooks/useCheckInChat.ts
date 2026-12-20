@@ -79,6 +79,7 @@ import {
 import { t } from "@/i18n";
 import { router } from "expo-router";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
+import { useSubscription } from "@/lib/subscription";
 
 export type CheckInHandlers = {
   /** Pending training session — Today shows the finish card. */
@@ -104,6 +105,7 @@ export function useCheckInChat(
 ): ChatController {
   const { protocol } = useUserProfile();
   const coachStyle = useCoachStyle();
+  const { markCoachQuotaExhausted } = useSubscription();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [isThinking, setIsThinking] = useState(true);
@@ -222,6 +224,7 @@ export function useCheckInChat(
         lastFailed.current = { text: spoken };
         if (error instanceof TrainerError && error.kind === "premium-required") {
           // Server says the free Coach is used up: open the framed paywall, not a raw error.
+          void markCoachQuotaExhausted();
           setMessages((current) => [...current, notice(t("chat.coachLimit"))]);
           trackPaywallEvent("coach_limit_hit", { source: "server" });
           router.push({ pathname: "/paywall", params: { moment: "coach-limit" } });
@@ -255,6 +258,7 @@ export function useCheckInChat(
     [
       activeCustomRoutine,
       coachStyle.tone,
+      markCoachQuotaExhausted,
       profile,
       protocol,
       selectedProtocolDay,

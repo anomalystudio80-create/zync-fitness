@@ -131,9 +131,9 @@ test("player: rep ring + Serie hecha map onto the existing set drafts", () => {
   assert.equal(bumpRep(6), 7);
   assert.equal(bumpRep(500), 500);
   const tapped = confirmWithReps(rows[0]!, ghost, 7);
-  assert.deepEqual(tapped, { reps: 7, weightKg: 20, confirmed: true });
+  assert.deepEqual(tapped, { reps: 7, weightKg: 20, confirmed: true, set_type: "working" });
   const untapped = confirmWithReps(rows[1]!, ghost, 0);
-  assert.deepEqual(untapped, { reps: 10, weightKg: 20, confirmed: true }, "no taps keeps the one-tap ghost log");
+  assert.deepEqual(untapped, { reps: 10, weightKg: 20, confirmed: true, set_type: "working" }, "no taps keeps the one-tap ghost log");
   const next = [tapped, untapped, rows[2]!];
   assert.equal(firstOpenSet(next), 2);
   assert.equal(setProgress(next), 2 / 3);

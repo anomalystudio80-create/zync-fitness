@@ -24,9 +24,19 @@ export {
   resolveExerciseKey,
   resolveIdentity,
   foldName,
+  isUnilateralExercise,
+  lateralityOfName,
 } from "@/lib/muscleIntelligence/identity";
 
-export { isCompletedVolumeSet, describeRejectedVolume } from "@/lib/muscleIntelligence/evidence";
+export {
+  isCompletedVolumeSet,
+  describeRejectedVolume,
+  isSetType,
+  isWarmUpSet,
+} from "@/lib/muscleIntelligence/evidence";
+
+export { SET_TYPES, SET_SIDES } from "@/lib/muscleIntelligence/types";
+export type { SetType, SetSide } from "@/lib/muscleIntelligence/types";
 
 export {
   unilateralCompletedSets,

@@ -16,11 +16,14 @@ import { isSetType } from "@/lib/muscleIntelligence/evidence";
 import type {
   LedgerEvent,
   LedgerSource,
+  SetSide,
   SetType,
 } from "@/lib/muscleIntelligence/types";
 import type {
   DateString,
   WorkoutSet,
+  WorkoutSetConfirmationState,
+  WorkoutSetSource,
   WorkoutWithExercises,
 } from "@/types/database";
 
@@ -38,7 +41,9 @@ export type SetLike = Pick<
 > & {
   /** Phase 3 field. Absent on legacy `workout_sets` rows (PD-5). */
   set_type?: SetType | null;
-  source?: LedgerSource;
+  source?: LedgerSource | WorkoutSetSource | null;
+  confirmation_state?: WorkoutSetConfirmationState | null;
+  confirmed_at?: string | null;
   voided?: boolean;
 };
 
@@ -52,9 +57,41 @@ export type AdaptOptions = {
    */
 };
 
+function isExplicitlyUnconfirmed(set: SetLike): boolean {
+  return set.confirmation_state === "unconfirmed";
+}
+
+function hasConfirmationEvidence(set: SetLike): boolean {
+  if (isExplicitlyUnconfirmed(set)) return false;
+  if (set.confirmation_state === "confirmed") return true;
+  if (set.source === "player" || set.source === "player_confirmed") {
+    return isSetType(set.set_type);
+  }
+  // Adapter tests / Phase 3 rows that already carry `set_type` without a
+  // confirmation column still count. Missing both stays legacy (PD-5).
+  return isSetType(set.set_type) && set.source == null;
+}
+
+function ledgerSide(side: SetLike["side"]): SetSide | null {
+  if (side === "left" || side === "right" || side === "unknown") return side;
+  return null;
+}
+
 function sourceOf(set: SetLike): LedgerSource {
-  if (set.source) return set.source;
-  return isSetType(set.set_type) ? "player_confirmed" : "legacy";
+  const raw = set.source;
+  if (
+    raw === "coach" ||
+    raw === "import" ||
+    raw === "legacy" ||
+    raw === "ai" ||
+    raw === "system"
+  ) {
+    return raw;
+  }
+  if (raw === "player" || raw === "player_confirmed") {
+    return hasConfirmationEvidence(set) ? "player_confirmed" : "legacy";
+  }
+  return hasConfirmationEvidence(set) ? "player_confirmed" : "legacy";
 }
 
 /**
@@ -95,7 +132,8 @@ export function eventsFromWorkouts(
       for (const set of ofExercise) {
         const src = sourceOf(set);
         const setType = isSetType(set.set_type) ? set.set_type : null;
-        const confirmed = src === "player_confirmed" && setType != null;
+        const confirmed = src === "player_confirmed" && setType != null && hasConfirmationEvidence(set);
+        const capturedAt = set.confirmed_at || set.created_at || recordedAt;
         const event = setLoggedEvent({
           user_id: options.userId,
           recorded_at: set.created_at || recordedAt,
@@ -116,11 +154,11 @@ export function eventsFromWorkouts(
             time_seconds: null,
             effort:
               set.rir != null ? { kind: "rir", value: set.rir } : { kind: "none" },
-            side: set.side,
+            side: ledgerSide(set.side),
             rule_set_version: RULE_SET_VERSION,
             classification_version: CLASSIFICATION_VERSION,
             completion_evidence: confirmed
-              ? { confirmed: true, captured_at: set.created_at || recordedAt }
+              ? { confirmed: true, captured_at: capturedAt }
               : null,
           },
         });

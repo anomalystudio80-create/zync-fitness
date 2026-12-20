@@ -16,6 +16,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SetCaptureBar } from "@/components/session/SetCaptureBar";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Text, TextInput } from "@/components/ui/ScaledText";
@@ -40,6 +41,7 @@ import {
   type GhostLoad,
   type SetDraft,
 } from "@/lib/ghostSets";
+import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
 import { composeFeedback, FEEL_CHIPS, FEEL_LABEL_KEY, type FeelChip } from "@/lib/negotiate";
 import { UI, ZYNC } from "@/lib/theme";
 import { kgToLbs, lbsToKg, roundUnit, type WeightUnit } from "@/lib/units";
@@ -500,6 +502,18 @@ export function WorkoutPlayer({
                       <MaterialCommunityIcons name="plus" size={18} color={ZYNC.ink} />
                     </Pressable>
                   </View>
+                ) : null}
+                {openSet >= 0 && rows[openSet] ? (
+                  <SetCaptureBar
+                    set={rows[openSet]!}
+                    unilateral={isUnilateralExercise(current.exercise_name)}
+                    onChange={(patch) =>
+                      setSets((all) => ({
+                        ...all,
+                        [current.id]: rows.map((row, i) => (i === openSet ? { ...row, ...patch } : row)),
+                      }))
+                    }
+                  />
                 ) : null}
               </>
             ) : null}

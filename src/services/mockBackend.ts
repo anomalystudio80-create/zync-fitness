@@ -298,7 +298,7 @@ class MockBackend implements Backend {
       muscle_states: db.muscle_states ?? [],
       workouts: db.workouts ?? [],
       workout_exercises: db.workout_exercises ?? [],
-      workout_sets: db.workout_sets ?? [],
+      workout_sets: (db.workout_sets ?? []).map(hydrateWorkoutSet),
       messages: db.messages ?? [],
       fuel_targets: db.fuel_targets ?? [],
       fuel_entries: db.fuel_entries ?? [],
@@ -664,6 +664,10 @@ class MockBackend implements Backend {
         weight_kg: row.weight_kg ?? null,
         rir: row.rir ?? null,
         side: row.side ?? null,
+        set_type: row.set_type ?? null,
+        source: row.source ?? null,
+        confirmation_state: row.confirmation_state ?? null,
+        confirmed_at: row.confirmed_at ?? null,
         created_at: now,
         updated_at: now,
       });
@@ -892,6 +896,18 @@ class MockBackend implements Backend {
     this.db = buildSeed();
     await this.persist();
   }
+}
+
+function hydrateWorkoutSet(row: WorkoutSet): WorkoutSet {
+  return {
+    ...row,
+    set_type: row.set_type ?? null,
+    source: row.source ?? null,
+    confirmation_state: row.confirmation_state ?? null,
+    confirmed_at: row.confirmed_at ?? null,
+    side: row.side ?? null,
+    rir: row.rir ?? null,
+  };
 }
 
 export const mockBackend = new MockBackend();

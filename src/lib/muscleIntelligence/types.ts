@@ -11,11 +11,14 @@ import type {
   RuleSetVersion,
 } from "@/lib/muscleIntelligence/versions";
 
-/** Player-captured set kind. Missing this field means the set is not evidence. */
-export const SET_TYPES = ["working", "warm_up"] as const;
+/**
+ * Player-captured set kind (v1.0-rc5). Missing this field means the set is
+ * not evidence. Never `warm_up` — the enum is `warmup`.
+ */
+export const SET_TYPES = ["working", "warmup", "other", "unclassified"] as const;
 export type SetType = (typeof SET_TYPES)[number];
 
-export const SET_SIDES = ["left", "right"] as const;
+export const SET_SIDES = ["left", "right", "unknown"] as const;
 export type SetSide = (typeof SET_SIDES)[number];
 
 /**

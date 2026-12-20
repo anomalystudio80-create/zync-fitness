@@ -31,6 +31,7 @@ import {
   type GhostLoad,
   type SetDraft,
 } from "@/lib/ghostSets";
+import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
 import { muscleLabel } from "@/lib/muscles";
 import {
   composeFeedback,
@@ -240,6 +241,7 @@ export function ActiveSessionCard({
                       ghostReps={ghost.reps}
                       ghostWeightKg={ghost.weightKg}
                       unit={unit}
+                      unilateral={isUnilateralExercise(exercise.exercise_name)}
                       onChange={(patch) => patchSet(exercise.id, index, patch)}
                       onConfirm={() => logSet(exercise, index)}
                     />
