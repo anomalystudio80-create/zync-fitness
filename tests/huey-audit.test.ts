@@ -4,7 +4,11 @@ import path from "path";
 import { test } from "node:test";
 
 import { addDays } from "../src/lib/calendar.ts";
-import { PHOTO_ORIGIN_TAG } from "../src/lib/fuel/photoOrigin.ts";
+import {
+  hasPhotoOriginTag,
+  PHOTO_ORIGIN_TAG,
+  stripPhotoOrigin,
+} from "../src/lib/fuel/photoOrigin.ts";
 import {
   entrySourceForFood,
   persistableFuelName,
@@ -631,6 +635,15 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
   const taggedName = persistableFuelName(photoFood);
   assert.ok(taggedName.includes(PHOTO_ORIGIN_TAG));
   assert.notEqual(taggedName, "Arepa");
+  assert.equal(hasPhotoOriginTag(taggedName), true);
+  assert.equal(hasPhotoOriginTag("Arepa zync.photo bowl"), false);
+  assert.equal(hasPhotoOriginTag("zync.photo"), false);
+  assert.equal(stripPhotoOrigin(taggedName), "Arepa");
+  const summarySrc = readFileSync(path.join(root, "src/lib/fuel/summary.ts"), "utf8");
+  assert.match(summarySrc, /stripPhotoOrigin\(entry\.name\)/);
+  const originSrc = readFileSync(path.join(root, "src/lib/fuel/photoOrigin.ts"), "utf8");
+  assert.match(originSrc, /TODO: swap to the dedicated origin column/);
+  assert.doesNotMatch(originSrc, /name\.includes\("zync\.photo"\)/);
 
   const savedPhoto: FuelEntry[] = [
     {
@@ -678,6 +691,7 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
   assert.equal(weeklyStepCap(2000), 100);
   assert.deepEqual(objectiveTrendBand("Fat Loss"), { min: -1.0, max: -0.5 });
   assert.deepEqual(objectiveTrendBand("Hypertrophy"), { min: 0.25, max: 0.5 });
+  assert.deepEqual(objectiveTrendBand("Strength"), { min: 0, max: 0.25 });
   assert.deepEqual(objectiveTrendBand("General Health"), { min: -0.25, max: 0.25 });
   const hitDay = {
     local_date: ON,
@@ -691,15 +705,25 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
   };
   const target = { calories: 2500, protein_g: 160, carbs_g: 250, fat_g: 70 };
   assert.equal(adherenceScore7d([hitDay], target), 1);
+  // 90% of 160 g is full protein credit.
   assert.equal(
-    adherenceScore7d([{ ...hitDay, verified: { ...hitDay.verified, protein_g: 100 } }], target),
-    0.4,
+    adherenceScore7d([{ ...hitDay, verified: { ...hitDay.verified, protein_g: 144 } }], target),
+    1,
   );
+  // 2000 / 2500 is a 0.2 relative miss → calorie partial 0.6; protein full → 0.84.
   assert.equal(
     adherenceScore7d([{ ...hitDay, verified: { ...hitDay.verified, calories: 2000 } }], target),
-    0.6,
+    0.6 * 1 + 0.4 * 0.6,
   );
-  assert.equal(adherenceScore7d([{ ...hitDay, day_trust: 0.5 }], target), 0.5);
+  const emptyDay = {
+    ...hitDay,
+    verified: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+    logged_meal_count: 0,
+    confirmed_item_count: 0,
+    has_confirmed_intake: false,
+    day_trust: 0,
+  };
+  assert.equal(adherenceScore7d([hitDay, emptyDay, emptyDay], target), 1);
 
   const profile = { age: 30, height_cm: 180, biological_sex: "male" as const };
   const bmr = mifflinBmr(profile, 80);

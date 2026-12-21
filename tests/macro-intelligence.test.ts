@@ -7,6 +7,7 @@ import { addDays } from "../src/lib/calendar.ts";
 import {
   adaptiveTdee,
   adherenceScore7d,
+  kcalWeightedDayTrust,
   appendEvent,
   buildMacroIntelligence,
   combinedCoachInsight,
@@ -568,7 +569,7 @@ test("bounded weekly kcal step never swings more than MAX_WEEKLY_KCAL_STEP", () 
   assert.equal(hypertrophy.recommended_delta_kcal, 100);
 });
 
-test("trust-weighted adherence is 0.6 protein-hit + 0.4 calorie-hit", () => {
+test("trust-weighted adherence is §3.5.2 partial credit over logged days", () => {
   const day = {
     local_date: ON,
     verified: { calories: 2500, protein_g: 160, carbs_g: 250, fat_g: 70 },
@@ -581,14 +582,46 @@ test("trust-weighted adherence is 0.6 protein-hit + 0.4 calorie-hit", () => {
   };
   const target = { calories: 2500, protein_g: 160, carbs_g: 250, fat_g: 70 };
   assert.equal(adherenceScore7d([day], target), 1);
+  // 90% protein threshold is full credit; 50% miss from that floor is 0 protein.
   assert.equal(
-    adherenceScore7d([{ ...day, verified: { ...day.verified, protein_g: 100 } }], target),
+    adherenceScore7d([{ ...day, verified: { ...day.verified, protein_g: 144 } }], target),
+    1,
+  );
+  assert.equal(
+    adherenceScore7d([{ ...day, verified: { ...day.verified, protein_g: 72 } }], target),
     0.4,
   );
+  // |2000-2500|/2500 = 0.2 → calorie partial 0.6; protein full → 0.84.
   assert.equal(
-    adherenceScore7d([{ ...day, verified: { ...day.verified, calories: 2200 } }], target),
-    0.6,
+    adherenceScore7d([{ ...day, verified: { ...day.verified, calories: 2000 } }], target),
+    0.6 * 1 + 0.4 * 0.6,
   );
+
+  const unlogged = {
+    ...day,
+    verified: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+    logged_meal_count: 0,
+    confirmed_item_count: 0,
+    has_confirmed_intake: false,
+    day_trust: 0,
+  };
+  assert.equal(adherenceScore7d([day, unlogged, unlogged, unlogged], target), 1);
+
+  const mixed = {
+    ...day,
+    verified: { calories: 800, protein_g: 160, carbs_g: 80, fat_g: 20 },
+    flagged: { calories: 200, protein_g: 0, carbs_g: 0, fat_g: 0 },
+    confirmed_item_count: 1,
+    unconfirmed_item_count: 1,
+    day_trust: 0.5,
+  };
+  assert.equal(kcalWeightedDayTrust(mixed), 0.8);
+  const kcalMiss = Math.abs(800 - 2500) / 2500;
+  const mixedScore = 0.6 * 1 + 0.4 * Math.max(0, 1 - kcalMiss / 0.5);
+  const weighted =
+    (1 * 1 + 0.8 * mixedScore) / (1 + 0.8);
+  assert.equal(adherenceScore7d([day, mixed], target), weighted);
+  assert.notEqual(adherenceScore7d([day, mixed], target), (1 + mixedScore) / 2);
 });
 
 test("adaptive TDEE uses profile BMR for the calorie floor", () => {

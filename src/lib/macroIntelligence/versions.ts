@@ -39,7 +39,11 @@ export const TDEE_HOLD_BAND_KCAL = 100 as const;
 export const ADHERENCE_PROTEIN_WEIGHT = 0.6 as const;
 /** Frozen spec §3.5.2: calorie-hit weight in the trust-weighted adherence score. */
 export const ADHERENCE_CALORIE_WEIGHT = 0.4 as const;
-/** Calorie-hit window around the daily target. */
+/** Frozen spec §3.5.2: protein full credit at ≥ 90% of the protein target. */
+export const ADHERENCE_PROTEIN_THRESHOLD = 0.9 as const;
+/** Frozen spec §3.5.2: partial credit reaches 0 at this relative miss. */
+export const ADHERENCE_PARTIAL_MISS_SPAN = 0.5 as const;
+/** @deprecated Binary ±10% calorie window. Adherence now uses partial credit. */
 export const ADHERENCE_KCAL_HIT_BAND = 0.1 as const;
 /** Protein floor for Hypertrophy / Strength / Fat Loss (§3.5). */
 export const PROTEIN_FLOOR_G_PER_KG = 1.8 as const;

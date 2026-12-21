@@ -16,7 +16,11 @@ import {
 } from "../src/lib/fuel/mealScan.ts";
 import { classifyScanError, photoEstimateToFoods } from "../src/lib/fuel/photoFoods.ts";
 import { applyCalorieCorrection, mealReadyToSave } from "../src/lib/fuel/parseMealText.ts";
-import { PHOTO_ORIGIN_TAG } from "../src/lib/fuel/photoOrigin.ts";
+import {
+  hasPhotoOriginTag,
+  PHOTO_ORIGIN_TAG,
+  stripPhotoOrigin,
+} from "../src/lib/fuel/photoOrigin.ts";
 import { entrySourceForFood, persistableFuelName } from "../src/lib/fuel/totals.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -100,7 +104,12 @@ test("photo estimate rows are approximate, editable, and persist as text until p
   assert.equal(foods[0]!.note, "1 unidad");
   assert.equal(mealReadyToSave(foods), true);
   assert.equal(entrySourceForFood(foods[0]!, "text"), "text");
-  assert.ok(persistableFuelName(foods[0]!).includes(PHOTO_ORIGIN_TAG));
+  const tagged = persistableFuelName(foods[0]!);
+  assert.ok(tagged.includes(PHOTO_ORIGIN_TAG));
+  assert.equal(hasPhotoOriginTag(tagged), true);
+  assert.equal(hasPhotoOriginTag("Arepa zync.photo"), false);
+  assert.equal(stripPhotoOrigin(tagged), foods[0]!.name);
+  assert.match(read("src/lib/fuel/summary.ts"), /stripPhotoOrigin\(entry\.name\)/);
   const edited = applyCalorieCorrection(foods[0]!, 300);
   assert.equal(edited.calories, 300);
   assert.equal(edited.protein_g, 5);

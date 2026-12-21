@@ -16,6 +16,8 @@ export {
   TDEE_HOLD_BAND_KCAL,
   ADHERENCE_PROTEIN_WEIGHT,
   ADHERENCE_CALORIE_WEIGHT,
+  ADHERENCE_PROTEIN_THRESHOLD,
+  ADHERENCE_PARTIAL_MISS_SPAN,
   ADHERENCE_KCAL_HIT_BAND,
   PROTEIN_FLOOR_G_PER_KG,
   PROTEIN_FLOOR_GENERAL_G_PER_KG,
@@ -59,6 +61,7 @@ export {
   mifflinBmr,
   objectiveTrendBand,
   adherenceScore7d,
+  kcalWeightedDayTrust,
 } from "@/lib/macroIntelligence/tdee";
 
 export {

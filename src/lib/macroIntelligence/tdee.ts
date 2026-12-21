@@ -6,7 +6,8 @@ import {
 } from "@/lib/macroIntelligence/averages";
 import {
   ADHERENCE_CALORIE_WEIGHT,
-  ADHERENCE_KCAL_HIT_BAND,
+  ADHERENCE_PARTIAL_MISS_SPAN,
+  ADHERENCE_PROTEIN_THRESHOLD,
   ADHERENCE_PROTEIN_WEIGHT,
   BMR_FLOOR_FACTOR,
   KCAL_PER_KG,
@@ -108,8 +109,9 @@ export function objectiveTrendBand(
     case "Fat Loss":
       return { min: -1.0, max: -0.5 };
     case "Hypertrophy":
-    case "Strength":
       return { min: 0.25, max: 0.5 };
+    case "Strength":
+      return { min: 0, max: 0.25 };
     default:
       return { min: -0.25, max: 0.25 };
   }
@@ -463,37 +465,61 @@ function sevenVsSeven(
 }
 
 /**
- * Frozen spec §3.5.2: 0.6 protein-hit + 0.4 calorie-hit (within ±10%),
- * weighted by that day's trust. Mean over the 7-day window.
+ * Frozen spec §3.5.2: 0.6 protein + 0.4 calorie, kcal-weighted over
+ * logged days. Protein full-credits at ≥ 90% of target. Each side uses
+ * partial credit `max(0, 1 - relative_miss / 0.5)` instead of a binary hit.
  */
 export function adherenceScore7d(
   rows: readonly DailyMacroRow[],
   target: MacroTotals | null,
 ): number {
-  if (rows.length === 0) return 0;
-  if (target == null || target.calories <= 0) {
-    return (
-      rows.reduce(
-        (sum, row) => sum + row.day_trust * (row.has_confirmed_intake ? 1 : 0),
-        0,
-      ) / rows.length
-    );
+  const logged = rows.filter((row) => row.logged_meal_count > 0);
+  if (logged.length === 0) return 0;
+  let weighted = 0;
+  let trustSum = 0;
+  for (const row of logged) {
+    const trust = kcalWeightedDayTrust(row);
+    if (trust <= 0) continue;
+    trustSum += trust;
+    const dayScore =
+      target == null || target.calories <= 0
+        ? row.has_confirmed_intake
+          ? 1
+          : 0
+        : ADHERENCE_PROTEIN_WEIGHT * proteinPartial(row.verified.protein_g, target.protein_g) +
+          ADHERENCE_CALORIE_WEIGHT * caloriePartial(row.verified.calories, target.calories);
+    weighted += trust * dayScore;
   }
-  const sum = rows.reduce((acc, row) => {
-    const kcalHit =
-      Math.abs(row.verified.calories - target.calories) / target.calories <=
-      ADHERENCE_KCAL_HIT_BAND
-        ? 1
-        : 0;
-    const proteinHit =
-      target.protein_g <= 0 || row.verified.protein_g >= target.protein_g ? 1 : 0;
-    return (
-      acc +
-      row.day_trust *
-        (ADHERENCE_PROTEIN_WEIGHT * proteinHit + ADHERENCE_CALORIE_WEIGHT * kcalHit)
-    );
-  }, 0);
-  return sum / rows.length;
+  if (trustSum <= 0) return 0;
+  return weighted / trustSum;
+}
+
+/** Verified kcal / (verified + flagged kcal). Unlogged or empty days are 0. */
+export function kcalWeightedDayTrust(row: DailyMacroRow): number {
+  const total = row.verified.calories + row.flagged.calories;
+  if (total <= 0) return 0;
+  return row.verified.calories / total;
+}
+
+function relativeMiss(actual: number, goal: number): number {
+  if (goal <= 0) return 0;
+  return Math.abs(actual - goal) / goal;
+}
+
+function partialCredit(miss: number): number {
+  return Math.max(0, 1 - miss / ADHERENCE_PARTIAL_MISS_SPAN);
+}
+
+function proteinPartial(actual: number, targetProtein: number): number {
+  if (targetProtein <= 0) return 1;
+  const goal = targetProtein * ADHERENCE_PROTEIN_THRESHOLD;
+  if (actual >= goal) return 1;
+  return partialCredit((goal - actual) / goal);
+}
+
+function caloriePartial(actual: number, targetKcal: number): number {
+  if (targetKcal <= 0) return 1;
+  return partialCredit(relativeMiss(actual, targetKcal));
 }
 
 function mean(values: readonly number[]): number | null {
