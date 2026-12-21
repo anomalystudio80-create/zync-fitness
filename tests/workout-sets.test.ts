@@ -263,7 +263,6 @@ test("createWorkout does not hard-delete a Completed workout or its workout_sets
   const first = await mockBackend.createWorkout(DEMO_USER_ID, {
     type: "Workout",
     date: "2099-01-03",
-    status: "Completed",
     exercises: [
       {
         exercise_name: "Deadlift",
@@ -282,6 +281,7 @@ test("createWorkout does not hard-delete a Completed workout or its workout_sets
       weight_kg: 140,
     },
   ]);
+  await mockBackend.updateWorkout(first.id, { status: "Completed" });
   assert.equal((await mockBackend.getWorkoutSets(first.id)).length, 1);
 
   const second = await mockBackend.createWorkout(DEMO_USER_ID, {
@@ -299,9 +299,12 @@ test("createWorkout does not hard-delete a Completed workout or its workout_sets
     ],
   });
 
-  assert.equal(second.id, first.id);
+  assert.notEqual(second.id, first.id);
+  assert.equal(second.status, "Pending");
+  assert.equal(second.exercises[0]?.exercise_name, "Romanian deadlift");
   assert.equal((await mockBackend.getWorkoutSets(first.id)).length, 1);
-  assert.equal(second.exercises[0]?.exercise_name, "Deadlift");
+  const kept = await mockBackend.getWorkoutForDate(DEMO_USER_ID, "2099-01-03");
+  assert.equal(kept?.id, second.id);
 });
 
 test("createWorkout replacing a Pending day still clears that day's pending sets", async () => {
@@ -386,7 +389,8 @@ test("finish path updates exercises in place; only createWorkout deletes them", 
   assert.doesNotMatch(live, /\.from\("workout_sets"\)\s*\.delete\(/);
   assert.match(live, /\.from\("workouts"\)\s*\.delete\(/);
   assert.match(live, /\.in\("status", \["Pending", "Skipped"\]\)/);
-  assert.match(live, /status", "Completed"/);
+  assert.match(live, /confirm_workout_sets|CONFIRM_RPC_NAME/);
+  assert.match(live, /persisted alongside/);
 
   assert.match(mock, /db\.workout_sets = db\.workout_sets\.filter/);
   assert.match(session, /persistLoggedExercises/);

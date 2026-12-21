@@ -78,6 +78,8 @@ export type Workout = {
   date: DateString;
   user_feedback: string | null;
   created_at: TimestampString;
+  /** RF-2. Set when the workout is saved/completed. */
+  locked_at?: TimestampString | null;
 };
 
 export type WorkoutExercise = {
@@ -422,6 +424,51 @@ export type Database = {
           },
         ];
       };
+      muscle_intelligence_events: {
+        Row: {
+          event_id: string;
+          user_id: string;
+          event_type: string;
+          recorded_at: TimestampString;
+          seq: number;
+          idempotency_key: string;
+          local_date: DateString;
+          timezone: string;
+          source: string;
+          rule_set_version: string | null;
+          classification_version: string | null;
+          payload: Record<string, unknown>;
+        };
+        Insert: {
+          event_id: string;
+          user_id: string;
+          event_type: string;
+          recorded_at: TimestampString;
+          seq: number;
+          idempotency_key: string;
+          local_date: DateString;
+          timezone: string;
+          source: string;
+          rule_set_version?: string | null;
+          classification_version?: string | null;
+          payload?: Record<string, unknown>;
+        };
+        Update: Partial<{
+          event_type: string;
+          recorded_at: TimestampString;
+          seq: number;
+          payload: Record<string, unknown>;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "muscle_intelligence_events_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       fuel_entries: {
         Row: FuelEntry;
         Insert: Omit<FuelEntry, "id" | "created_at" | "grams" | "source"> & {
@@ -447,6 +494,23 @@ export type Database = {
       record_streak_checkin: {
         Args: { p_user_id: string; p_date: DateString };
         Returns: { current_streak: number; last_streak_date: DateString }[];
+      };
+      confirm_workout_sets: {
+        Args: { p_payload: Record<string, unknown> };
+        Returns: Record<string, unknown>;
+      };
+      void_workout_set: {
+        Args: {
+          p_voided_event_id: string;
+          p_reason: string;
+          p_idempotency_key: string;
+          p_workout_id: string;
+        };
+        Returns: Record<string, unknown>;
+      };
+      append_muscle_intelligence_event: {
+        Args: { p_event: Record<string, unknown> };
+        Returns: Record<string, unknown>;
       };
     };
     Enums: Record<string, never>;

@@ -50,6 +50,7 @@ import {
   fetchChatHistory,
   fetchFuelEntriesInRange,
   fetchFuelTarget,
+  fetchMuscleIntelligenceEvents,
   fetchRecentWorkouts,
   fetchWorkoutSets,
   saveMessage,
@@ -165,13 +166,15 @@ export function useCheckInChat(
       try {
         const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
         const fuelFrom = addDays(today(), -20);
-        const [fuel, night, setRows, fuelEntries, fuelTarget] = await Promise.all([
-          loadFuelPrompt(profile),
-          readSleepCheck(profile.id),
-          loadWorkoutSets(recent),
-          fetchFuelEntriesInRange(profile.id, fuelFrom, today()),
-          fetchFuelTarget(profile.id),
-        ]);
+        const [fuel, night, setRows, fuelEntries, fuelTarget, persistedEvents] =
+          await Promise.all([
+            loadFuelPrompt(profile),
+            readSleepCheck(profile.id),
+            loadWorkoutSets(recent),
+            fetchFuelEntriesInRange(profile.id, fuelFrom, today()),
+            fetchFuelTarget(profile.id),
+            fetchMuscleIntelligenceEvents(profile.id).catch(() => []),
+          ]);
         const outgoing: TrainerTurn[] = [...history.current];
         if (spoken) {
           outgoing.push({
@@ -194,6 +197,7 @@ export function useCheckInChat(
             userId: profile.id,
             workouts: recent,
             sets: setRows,
+            persistedEvents,
             states: snapshot.states,
             objective: profile.objective,
             experience: profile.experience,

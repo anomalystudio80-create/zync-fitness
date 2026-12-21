@@ -1,13 +1,11 @@
 /**
- * Live `fuel_entries_source_check` is still (`text | template | manual`).
- * Photo estimates cannot be stored as `source = "photo"` until
- * `20261220002000_macro_intelligence_ledger.sql` is applied live.
+ * Legacy photo-origin tag. Before `fuel_entries.source` allowed `'photo'`,
+ * AI meal estimates were stored as `source = "text"` with this invisible
+ * marker on the name.
  *
- * Origin is tagged on the stored name so a round-trip never looks like a
- * verified `text` row. Display helpers strip the tag.
- *
- * TODO: swap to the dedicated origin column once migration
- * `20261220002000_macro_intelligence_ledger.sql` is applied live.
+ * New writes persist `source: "photo"` and do not tag the name.
+ * Readers still strip/detect the tag so historical rows round-trip as
+ * `ai_estimate` / `unconfirmed`.
  */
 export const PHOTO_ORIGIN_TAG = "\u2060zync.photo\u2060";
 

@@ -98,17 +98,18 @@ test("model output parsing: clamps, recomputes totals, rejects non-food", () => 
   assert.equal(many?.items.length, MAX_ESTIMATE_ITEMS);
 });
 
-test("photo estimate rows are approximate, editable, and persist as text until photo CHECK is live", () => {
+test("photo estimate rows persist as source photo with an untagged name", () => {
   const foods = photoEstimateToFoods(parseMealEstimate({ items: [{ name: "Arepa", portion: "1 unidad", kcal: 220, protein_g: 5, carbs_g: 30, fat_g: 8 }] })!);
   assert.equal(foods[0]!.certainty, "photo");
   assert.equal(foods[0]!.note, "1 unidad");
   assert.equal(mealReadyToSave(foods), true);
-  assert.equal(entrySourceForFood(foods[0]!, "text"), "text");
-  const tagged = persistableFuelName(foods[0]!);
-  assert.ok(tagged.includes(PHOTO_ORIGIN_TAG));
-  assert.equal(hasPhotoOriginTag(tagged), true);
+  assert.equal(entrySourceForFood(foods[0]!, "text"), "photo");
+  const savedName = persistableFuelName(foods[0]!);
+  assert.equal(savedName, foods[0]!.name);
+  assert.equal(hasPhotoOriginTag(savedName), false);
+  assert.equal(hasPhotoOriginTag(`${PHOTO_ORIGIN_TAG}Arepa`), true);
   assert.equal(hasPhotoOriginTag("Arepa zync.photo"), false);
-  assert.equal(stripPhotoOrigin(tagged), foods[0]!.name);
+  assert.equal(stripPhotoOrigin(`${PHOTO_ORIGIN_TAG}Arepa`), foods[0]!.name);
   assert.match(read("src/lib/fuel/summary.ts"), /stripPhotoOrigin\(entry\.name\)/);
   const edited = applyCalorieCorrection(foods[0]!, 300);
   assert.equal(edited.calories, 300);

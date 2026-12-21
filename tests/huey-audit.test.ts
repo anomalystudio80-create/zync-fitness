@@ -219,8 +219,10 @@ test("A2: unknown names stay unknown laterality/load and earn 0 muscle credit", 
     path.join(root, "src/lib/muscleIntelligence/identity.ts"),
     "utf8",
   );
-  assert.match(identitySrc, /PD-3 Identity spec revision/);
+  assert.match(identitySrc, /classification_version.*registry/i);
   assert.match(identitySrc, /earn 0 muscle credit/);
+  assert.doesNotMatch(identitySrc, /UNILATERAL_KEYS/);
+  assert.doesNotMatch(identitySrc, /PER_SIDE_KEYS/);
 });
 
 test("A4: missing RIR, missing range, Uc > 0, and missing reps block progression", () => {
@@ -618,7 +620,7 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
   assert.equal(proteinFloorPerKg("General Health"), 1.6);
   assert.equal(MIN_DAILY_KCAL, 1400);
   assert.deepEqual([...CONFIRMATION_STATES], ["unconfirmed", "user_confirmed", "user_corrected"]);
-  assert.equal(persistableFuelSource("photo"), "text");
+  assert.equal(persistableFuelSource("photo"), "photo");
   const photoFood = {
     name: "Arepa",
     calories: 200,
@@ -631,10 +633,11 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
     note: null,
     noteKey: null,
   };
-  assert.equal(entrySourceForFood(photoFood, "text"), "text");
-  const taggedName = persistableFuelName(photoFood);
-  assert.ok(taggedName.includes(PHOTO_ORIGIN_TAG));
-  assert.notEqual(taggedName, "Arepa");
+  assert.equal(entrySourceForFood(photoFood, "text"), "photo");
+  const nativeName = persistableFuelName(photoFood);
+  assert.equal(nativeName, "Arepa");
+  assert.equal(hasPhotoOriginTag(nativeName), false);
+  const taggedName = `${PHOTO_ORIGIN_TAG}Arepa`;
   assert.equal(hasPhotoOriginTag(taggedName), true);
   assert.equal(hasPhotoOriginTag("Arepa zync.photo bowl"), false);
   assert.equal(hasPhotoOriginTag("zync.photo"), false);
@@ -642,7 +645,7 @@ test("B: completeness, floors, 7v7 trend, 3-state confirmation, photo persist gu
   const summarySrc = readFileSync(path.join(root, "src/lib/fuel/summary.ts"), "utf8");
   assert.match(summarySrc, /stripPhotoOrigin\(entry\.name\)/);
   const originSrc = readFileSync(path.join(root, "src/lib/fuel/photoOrigin.ts"), "utf8");
-  assert.match(originSrc, /TODO: swap to the dedicated origin column/);
+  assert.match(originSrc, /source: "photo"/);
   assert.doesNotMatch(originSrc, /name\.includes\("zync\.photo"\)/);
 
   const savedPhoto: FuelEntry[] = [
@@ -832,15 +835,13 @@ test("C: Phase 3 migration adds capture columns and locks UPDATE/DELETE", () => 
   assert.match(sql, /drop policy if exists "users manage own workout sets"/);
   assert.doesNotMatch(sql, /create policy "users manage own workout sets"/);
   assert.match(sql, /next server phase/);
-  assert.match(sql, /non-destructive plan replacement/);
 });
 
-test("C: createWorkout skips Completed workouts (no set cascade)", async () => {
+test("C: createWorkout persists a new plan alongside a Completed workout", async () => {
   await mockBackend.reset();
   const first = await mockBackend.createWorkout(DEMO_USER_ID, {
     type: "Workout",
     date: "2099-02-01",
-    status: "Completed",
     exercises: [
       {
         exercise_name: "Barbell Bench Press",
@@ -867,6 +868,7 @@ test("C: createWorkout skips Completed workouts (no set cascade)", async () => {
       assistance_kg: null,
     },
   ]);
+  await mockBackend.updateWorkout(first.id, { status: "Completed" });
   const again = await mockBackend.createWorkout(DEMO_USER_ID, {
     type: "Workout",
     date: "2099-02-01",
@@ -881,15 +883,17 @@ test("C: createWorkout skips Completed workouts (no set cascade)", async () => {
       },
     ],
   });
-  assert.equal(again.id, first.id);
+  assert.notEqual(again.id, first.id);
+  assert.equal(again.status, "Pending");
+  assert.equal(again.exercises[0]?.exercise_name, "Cable Fly");
   const sets = await mockBackend.getWorkoutSets(first.id);
   assert.equal(sets.length, 1);
   assert.equal(sets[0]?.value_origin, "typed");
   assert.equal(sets[0]?.confirmed_by, "player");
   const mockSrc = readFileSync(path.join(root, "src/services/mockBackend.ts"), "utf8");
-  assert.match(mockSrc, /C3 \/ next server phase/);
+  assert.match(mockSrc, /persisted alongside/);
   const liveSrc = readFileSync(path.join(root, "src/services/supabaseBackend.ts"), "utf8");
-  assert.match(liveSrc, /C3 \/ next server phase/);
+  assert.match(liveSrc, /persisted alongside/);
 });
 
 test("migrations stay local-only and M3 is ordered before M2", () => {

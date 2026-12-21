@@ -1,4 +1,5 @@
 import type { MuscleGroup } from "@/lib/muscles";
+import type { LedgerEvent } from "@/lib/muscleIntelligence/types";
 import type {
   BiologicalSex,
   DateString,
@@ -162,6 +163,7 @@ export type Backend = {
     rows: WorkoutSetDraft[],
   ): Promise<void>;
   getWorkoutSets(workoutId: string): Promise<WorkoutSet[]>;
+  getMuscleIntelligenceEvents(userId: string): Promise<LedgerEvent[]>;
 
   // --- streaks --------------------------------------------------------------
   recordStreakCheckin(userId: string, date: DateString): Promise<StreakResult>;

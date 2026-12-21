@@ -41,6 +41,10 @@ export const LEDGER_EVENT_TYPES = [
   "workout_completed",
   "workout_voided",
   "identity_override",
+  "pending_resolution",
+  "resolution_applied",
+  "resolution_not_applied",
+  "pending_cleared_by_override",
 ] as const;
 export type LedgerEventType = (typeof LEDGER_EVENT_TYPES)[number];
 
@@ -154,6 +158,37 @@ export type IdentityOverridePayload = {
   classification_version: ClassificationVersion;
 };
 
+/** K-2: identity is waiting on a player/coach pin. Not K-3. */
+export type PendingResolutionPayload = {
+  exercise_instance_id: string;
+  workout_id: string | null;
+  reason: string;
+  classification_version: ClassificationVersion;
+};
+
+export type ResolutionAppliedPayload = {
+  exercise_instance_id: string;
+  pending_event_id: string;
+  primary: MuscleGroup | null;
+  secondary: MuscleGroup[];
+  laterality: Laterality;
+  load_convention: LoadConvention;
+  exercise_class: ExerciseClass | null;
+  classification_version: ClassificationVersion;
+};
+
+export type ResolutionNotAppliedPayload = {
+  exercise_instance_id: string;
+  pending_event_id: string;
+  reason: string;
+};
+
+export type PendingClearedByOverridePayload = {
+  exercise_instance_id: string;
+  pending_event_id: string;
+  override_event_id: string;
+};
+
 export type SetLoggedEvent = LedgerEnvelope<"set_logged", SetLoggedPayload>;
 export type SetVoidedEvent = LedgerEnvelope<"set_voided", SetVoidedPayload>;
 export type WorkoutCompletedEvent = LedgerEnvelope<
@@ -165,13 +200,33 @@ export type IdentityOverrideEvent = LedgerEnvelope<
   "identity_override",
   IdentityOverridePayload
 >;
+export type PendingResolutionEvent = LedgerEnvelope<
+  "pending_resolution",
+  PendingResolutionPayload
+>;
+export type ResolutionAppliedEvent = LedgerEnvelope<
+  "resolution_applied",
+  ResolutionAppliedPayload
+>;
+export type ResolutionNotAppliedEvent = LedgerEnvelope<
+  "resolution_not_applied",
+  ResolutionNotAppliedPayload
+>;
+export type PendingClearedByOverrideEvent = LedgerEnvelope<
+  "pending_cleared_by_override",
+  PendingClearedByOverridePayload
+>;
 
 export type LedgerEvent =
   | SetLoggedEvent
   | SetVoidedEvent
   | WorkoutCompletedEvent
   | WorkoutVoidedEvent
-  | IdentityOverrideEvent;
+  | IdentityOverrideEvent
+  | PendingResolutionEvent
+  | ResolutionAppliedEvent
+  | ResolutionNotAppliedEvent
+  | PendingClearedByOverrideEvent;
 
 export type VolumeStatus = "below_mev" | "productive" | "high" | "over_mrv" | "none";
 

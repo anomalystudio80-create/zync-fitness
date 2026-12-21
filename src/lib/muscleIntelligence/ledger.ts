@@ -5,6 +5,10 @@ import type {
   LedgerEvent,
   LedgerEventType,
   LedgerSource,
+  PendingClearedByOverrideEvent,
+  PendingResolutionEvent,
+  ResolutionAppliedEvent,
+  ResolutionNotAppliedEvent,
   SetLoggedEvent,
   SetVoidedEvent,
   WorkoutCompletedEvent,
@@ -148,6 +152,112 @@ export function identityOverrideEvent(
   input: EventDraft<IdentityOverrideEvent>,
 ): IdentityOverrideEvent {
   return envelope({ ...input, event_type: "identity_override" }) as IdentityOverrideEvent;
+}
+
+export function pendingResolutionEvent(
+  input: EventDraft<PendingResolutionEvent>,
+): PendingResolutionEvent {
+  return envelope({
+    ...input,
+    event_type: "pending_resolution",
+  }) as PendingResolutionEvent;
+}
+
+export function resolutionAppliedEvent(
+  input: EventDraft<ResolutionAppliedEvent>,
+): ResolutionAppliedEvent {
+  return envelope({
+    ...input,
+    event_type: "resolution_applied",
+  }) as ResolutionAppliedEvent;
+}
+
+export function resolutionNotAppliedEvent(
+  input: EventDraft<ResolutionNotAppliedEvent>,
+): ResolutionNotAppliedEvent {
+  return envelope({
+    ...input,
+    event_type: "resolution_not_applied",
+  }) as ResolutionNotAppliedEvent;
+}
+
+export function pendingClearedByOverrideEvent(
+  input: EventDraft<PendingClearedByOverrideEvent>,
+): PendingClearedByOverrideEvent {
+  return envelope({
+    ...input,
+    event_type: "pending_cleared_by_override",
+  }) as PendingClearedByOverrideEvent;
+}
+
+export type PendingResolutionStatus =
+  | "pending"
+  | "applied"
+  | "resolution_not_applied"
+  | "cleared_by_override";
+
+export type PendingResolutionState = {
+  exercise_instance_id: string;
+  pending_event_id: string;
+  status: PendingResolutionStatus;
+};
+
+/**
+ * K-2 reducer. `pending_resolution` is never folded into K-3
+ * `conflict_unknown` — those event types stay independent.
+ */
+export function pendingResolutionState(
+  events: readonly LedgerEvent[],
+  instanceId: string,
+  asOf?: Date | string,
+): PendingResolutionState | null {
+  const ordered = orderedEvents(events, asOf);
+  let latest: PendingResolutionState | null = null;
+  for (const event of ordered) {
+    if (event.event_type === "pending_resolution") {
+      if (event.payload.exercise_instance_id !== instanceId) continue;
+      latest = {
+        exercise_instance_id: instanceId,
+        pending_event_id: event.event_id,
+        status: "pending",
+      };
+    } else if (event.event_type === "resolution_applied") {
+      if (event.payload.exercise_instance_id !== instanceId) continue;
+      latest = {
+        exercise_instance_id: instanceId,
+        pending_event_id: event.payload.pending_event_id,
+        status: "applied",
+      };
+    } else if (event.event_type === "resolution_not_applied") {
+      if (event.payload.exercise_instance_id !== instanceId) continue;
+      latest = {
+        exercise_instance_id: instanceId,
+        pending_event_id: event.payload.pending_event_id,
+        status: "resolution_not_applied",
+      };
+    } else if (event.event_type === "pending_cleared_by_override") {
+      if (event.payload.exercise_instance_id !== instanceId) continue;
+      latest = {
+        exercise_instance_id: instanceId,
+        pending_event_id: event.payload.pending_event_id,
+        status: "cleared_by_override",
+      };
+    }
+  }
+  return latest;
+}
+
+export function isPendingResolutionOpen(
+  events: readonly LedgerEvent[],
+  instanceId: string,
+  asOf?: Date | string,
+): boolean {
+  return pendingResolutionState(events, instanceId, asOf)?.status === "pending";
+}
+
+export function workoutIdOf(event: LedgerEvent): string | null {
+  const payload = event.payload as { workout_id?: unknown };
+  return typeof payload.workout_id === "string" ? payload.workout_id : null;
 }
 
 export type LiveSet = SetLoggedEvent & { voided: boolean };

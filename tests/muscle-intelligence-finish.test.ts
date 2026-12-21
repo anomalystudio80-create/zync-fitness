@@ -102,7 +102,6 @@ test("player-confirmed working sets on finish produce completed volume", async (
   const created = await mockBackend.createWorkout(DEMO_USER_ID, {
     type: "Workout",
     date: DATE,
-    status: "Completed",
     exercises: [
       {
         exercise_name: "Barbell Bench Press",
@@ -125,6 +124,8 @@ test("player-confirmed working sets on finish produce completed volume", async (
       source: "player",
       confirmation_state: "confirmed",
       confirmed_at: `${DATE}T15:00:00.000Z`,
+      confirmed_by: "player",
+      value_origin: "typed",
     },
     {
       workout_exercise_id: benchId,
@@ -136,6 +137,8 @@ test("player-confirmed working sets on finish produce completed volume", async (
       source: "player",
       confirmation_state: "confirmed",
       confirmed_at: `${DATE}T15:00:00.000Z`,
+      confirmed_by: "player",
+      value_origin: "typed",
     },
     {
       workout_exercise_id: benchId,
@@ -146,8 +149,11 @@ test("player-confirmed working sets on finish produce completed volume", async (
       source: "player",
       confirmation_state: "confirmed",
       confirmed_at: `${DATE}T15:00:00.000Z`,
+      confirmed_by: "player",
+      value_origin: "typed",
     },
   ]);
+  await mockBackend.updateWorkout(created.id, { status: "Completed" });
   const finished = (await mockBackend.getWorkoutForDate(DEMO_USER_ID, DATE))!;
   const setRows = await mockBackend.getWorkoutSets(created.id);
   assert.equal(setRows.some((row) => row.set_type === "warmup"), true);
