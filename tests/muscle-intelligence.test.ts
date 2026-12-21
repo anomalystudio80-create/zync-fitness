@@ -810,6 +810,7 @@ test("Coach reads the snapshot only and is forbidden from writing the ledger", (
   assert.match(prompt, /formatMuscleIntelligence\(context\.muscle_intelligence\)/);
   assert.match(chat, /intelligenceFromLogs/);
   assert.match(chat, /fetchWorkoutSets/);
+  assert.match(chat, /fetchMuscleIntelligenceEvents/);
   assert.match(edge, /Never write the completion ledger/);
   assert.match(edge, /formatMuscleIntelligence\(context\.muscle_intelligence\)/);
 });

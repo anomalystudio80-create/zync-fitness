@@ -1,12 +1,15 @@
 import { libraryLiftName, EXERCISE_LIBRARY } from "@/lib/routines/exerciseLibrary";
-import { type MuscleGroup } from "@/lib/muscles";
 import { CLASSIFICATION_VERSION } from "@/lib/muscleIntelligence/versions";
+import {
+  lookupClassification,
+} from "@/lib/muscleIntelligence/classificationRegistry";
 import type {
   ExerciseClass,
   IdentityOverridePayload,
   Laterality,
   LoadConvention,
 } from "@/lib/muscleIntelligence/types";
+import type { MuscleGroup } from "@/lib/muscles";
 
 export type ResolvedIdentity = {
   exercise_key: string;
@@ -19,77 +22,8 @@ export type ResolvedIdentity = {
   /** True when primary came from stamped classification metadata, not a guess. */
   classified: boolean;
   conflict_unknown: boolean;
-};
-
-/**
- * Stamped classification table for muscle-class-1.0.0 (PD-3 / PRIN-11).
- * These sets are the registry, not runtime name inference: unknown keys
- * never fall through to `"bilateral"` / `"total"`.
- *
- * A2 / Phase-1 boundary: a versioned stamped exercise classification
- * lookup table (server-backed, keyed by classification_version) is
- * deferred to the PD-3 Identity spec revision. Until that lands, unknown
- * exercises strictly remain `"unknown"` and earn 0 muscle credit.
- */
-const UNILATERAL_KEYS = new Set([
-  "db_row",
-  "walking_lunge",
-  "db_curl",
-  "hammer_curl",
-  "lateral_raise",
-  "db_triceps_extension",
-  "db_overhead_press",
-  "incline_db_press",
-  "db_romanian_deadlift",
-]);
-
-const PER_SIDE_KEYS = new Set([
-  "db_curl",
-  "hammer_curl",
-  "lateral_raise",
-  "db_triceps_extension",
-  "db_overhead_press",
-  "incline_db_press",
-  "db_row",
-  "db_romanian_deadlift",
-  "walking_lunge",
-]);
-
-const CLASS_BY_KEY: Record<string, ExerciseClass> = {
-  barbell_bench_press: "compound_upper",
-  incline_db_press: "compound_upper",
-  overhead_press: "compound_upper",
-  db_overhead_press: "compound_upper",
-  barbell_row: "compound_upper",
-  db_row: "compound_upper",
-  lat_pulldown: "compound_upper",
-  seated_cable_row: "compound_upper",
-  face_pull: "compound_upper",
-  back_squat: "compound_lower",
-  goblet_squat: "compound_lower",
-  romanian_deadlift: "compound_lower",
-  db_romanian_deadlift: "compound_lower",
-  walking_lunge: "compound_lower",
-  hip_thrust: "compound_lower",
-  leg_press: "compound_lower",
-  cable_fly: "isolation",
-  lateral_raise: "isolation",
-  barbell_curl: "isolation",
-  db_curl: "isolation",
-  hammer_curl: "isolation",
-  triceps_pushdown: "isolation",
-  db_triceps_extension: "isolation",
-  leg_curl: "isolation",
-  standing_calf_raise: "isolation",
-  hanging_knee_raise: "isolation",
-  cable_crunch: "isolation",
-  push_up: "bodyweight",
-  pike_push_up: "bodyweight",
-  pull_up: "bodyweight",
-  close_grip_push_up: "bodyweight",
-  bodyweight_squat: "bodyweight",
-  plank: "timed",
-  farmer_carry: "timed",
+  /** K-2: an unresolved identity pin is in flight. Distinct from K-3. */
+  pending_resolution: boolean;
 };
 
 /**
@@ -117,7 +51,7 @@ const ALIASES: Record<string, string> = {
   "remo con mancuerna": "db_row",
   "pull-up": "pull_up",
   "pull up": "pull_up",
-  "dominadas": "pull_up",
+  dominadas: "pull_up",
   "lat pulldown": "lat_pulldown",
   "jalon al pecho": "lat_pulldown",
   "jalón al pecho": "lat_pulldown",
@@ -131,36 +65,25 @@ const ALIASES: Record<string, string> = {
   "cable triceps pushdown": "triceps_pushdown",
   "triceps pushdown": "triceps_pushdown",
   "fondos en paralelas": "dips",
-  "fondos": "dips",
-  "dips": "dips",
+  fondos: "dips",
+  dips: "dips",
   "parallel bar dips": "dips",
   "back squat": "back_squat",
-  "sentadilla": "back_squat",
+  sentadilla: "back_squat",
   "sentadilla trasera": "back_squat",
   "goblet squat": "goblet_squat",
   "romanian deadlift": "romanian_deadlift",
   "peso muerto rumano": "romanian_deadlift",
   "hip thrust": "hip_thrust",
   "leg press": "leg_press",
-  "prensa": "leg_press",
+  prensa: "leg_press",
   "leg curl": "leg_curl",
-  "femoral": "leg_curl",
+  femoral: "leg_curl",
   "walking lunge": "walking_lunge",
-  "zancadas": "walking_lunge",
+  zancadas: "walking_lunge",
   "standing calf raise": "standing_calf_raise",
-  "plank": "plank",
-  "plancha": "plank",
-};
-
-const CUSTOM_CLASS: Record<
-  string,
-  { primary: MuscleGroup; secondary: MuscleGroup[]; exercise_class: ExerciseClass }
-> = {
-  dips: {
-    primary: "triceps",
-    secondary: ["chest", "shoulders"],
-    exercise_class: "compound_upper",
-  },
+  plank: "plank",
+  plancha: "plank",
 };
 
 export function foldName(value: string): string {
@@ -189,26 +112,6 @@ export function resolveExerciseKey(name: string): string {
   return `custom:${folded.replace(/\s+/g, "_")}`;
 }
 
-function libraryMuscles(key: string): MuscleGroup[] {
-  const custom = CUSTOM_CLASS[key];
-  if (custom) return [custom.primary, ...custom.secondary];
-  const lift = EXERCISE_LIBRARY.find((entry) => entry.id === key);
-  return lift ? [...lift.target_muscles] : [];
-}
-
-function isStampedKey(key: string): boolean {
-  return key in CLASS_BY_KEY || key in CUSTOM_CLASS || libraryMuscles(key).length > 0;
-}
-
-function stampedClass(key: string, loaded: boolean): ExerciseClass {
-  if (CUSTOM_CLASS[key]) return CUSTOM_CLASS[key].exercise_class;
-  const mapped = CLASS_BY_KEY[key];
-  if (mapped === "bodyweight" && loaded) {
-    return key === "bodyweight_squat" ? "compound_lower" : "compound_upper";
-  }
-  return mapped ?? "isolation";
-}
-
 function unknownIdentity(key: string): ResolvedIdentity {
   return {
     exercise_key: key,
@@ -220,12 +123,22 @@ function unknownIdentity(key: string): ResolvedIdentity {
     classification_version: CLASSIFICATION_VERSION,
     classified: false,
     conflict_unknown: false,
+    pending_resolution: false,
   };
+}
+
+function loadedBodyweightClass(
+  key: string,
+  exerciseClass: ExerciseClass,
+  weightKg: number | null | undefined,
+): ExerciseClass {
+  if (exerciseClass !== "bodyweight" || (weightKg ?? 0) <= 0) return exerciseClass;
+  return key === "bodyweight_squat" ? "compound_lower" : "compound_upper";
 }
 
 /**
  * Canonical identity for an exercise instance. Reads stamped
- * `classification_version` metadata only (PD-3 / PRIN-11). Stored
+ * `classification_version` registry rows only (PD-3 / PRIN-11). Stored
  * `target_muscles` order is never used as primary/secondary. Unknown
  * names stay `"unknown"` laterality/load and earn 0 muscle credit (§2.5.4).
  */
@@ -234,6 +147,8 @@ export function resolveIdentity(input: {
   storedMuscles?: readonly string[];
   weightKg?: number | null;
   override?: IdentityOverridePayload | null;
+  pendingResolution?: boolean;
+  classificationVersion?: string;
 }): ResolvedIdentity {
   if (input.override) {
     return {
@@ -248,27 +163,36 @@ export function resolveIdentity(input: {
       classification_version: input.override.classification_version,
       classified: !input.override.conflict_unknown,
       conflict_unknown: input.override.conflict_unknown,
+      pending_resolution: false,
     };
   }
 
   const key = resolveExerciseKey(input.name);
-  if (!isStampedKey(key)) return unknownIdentity(key);
+  const version = input.classificationVersion ?? CLASSIFICATION_VERSION;
+  const stamped = lookupClassification(version, key);
+  if (!stamped) {
+    return {
+      ...unknownIdentity(key),
+      pending_resolution: input.pendingResolution === true,
+    };
+  }
 
-  const muscles = libraryMuscles(key);
-  const primary = muscles[0] ?? null;
-  const secondary = muscles.slice(1);
-  const loaded = (input.weightKg ?? 0) > 0;
-
+  const primary = stamped.primary_muscles[0] ?? null;
   return {
     exercise_key: key,
-    exercise_class: stampedClass(key, loaded),
+    exercise_class: loadedBodyweightClass(
+      key,
+      stamped.exercise_class,
+      input.weightKg,
+    ),
     primary,
-    secondary,
-    laterality: UNILATERAL_KEYS.has(key) ? "unilateral" : "bilateral",
-    load_convention: PER_SIDE_KEYS.has(key) ? "per_side" : "total",
+    secondary: stamped.secondary_muscles,
+    laterality: stamped.laterality,
+    load_convention: stamped.load_convention,
     classification_version: CLASSIFICATION_VERSION,
     classified: primary != null,
     conflict_unknown: false,
+    pending_resolution: input.pendingResolution === true,
   };
 }
 

@@ -19,6 +19,7 @@ import type {
   MuscleIntelligenceSnapshot,
 } from "@/lib/muscleIntelligence/types";
 import { eventsFromWorkouts, type SetLike } from "@/lib/muscleIntelligence/fromWorkouts";
+import { eventsFromPersistedOrWorkouts } from "@/lib/muscleIntelligence/writeProtocol";
 import type {
   DateString,
   ExperienceLevel,
@@ -42,6 +43,7 @@ export function intelligenceFromLogs(input: {
   userId: string;
   workouts: readonly WorkoutWithExercises[];
   sets?: readonly SetLike[];
+  persistedEvents?: readonly LedgerEvent[];
   states?: readonly MuscleState[];
   now?: Date;
   timezone?: string;
@@ -49,11 +51,20 @@ export function intelligenceFromLogs(input: {
   experience?: ExperienceLevel | null;
 }): MuscleIntelligenceSnapshot {
   const now = input.now ?? new Date();
-  const events = eventsFromWorkouts(input.workouts, input.sets ?? [], {
+  const adapt = {
     userId: input.userId,
     timezone: input.timezone,
     asOf: now,
-  });
+  };
+  const events =
+    input.persistedEvents != null && input.persistedEvents.length > 0
+      ? eventsFromPersistedOrWorkouts(
+          input.workouts,
+          input.sets ?? [],
+          input.persistedEvents,
+          adapt,
+        )
+      : eventsFromWorkouts(input.workouts, input.sets ?? [], adapt);
   return buildMuscleIntelligence({
     events,
     states: input.states,

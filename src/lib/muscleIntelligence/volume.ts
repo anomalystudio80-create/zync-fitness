@@ -8,6 +8,7 @@ import {
 import { resolveIdentity, type ResolvedIdentity } from "@/lib/muscleIntelligence/identity";
 import {
   completedWorkoutIds,
+  isPendingResolutionOpen,
   latestOverride,
   liveSets,
   type LiveSet,
@@ -97,6 +98,7 @@ export function instanceBundles(
       name: sample.payload.exercise_name,
       weightKg: sample.payload.weight_kg,
       override: override?.payload ?? null,
+      pendingResolution: isPendingResolutionOpen(events, instanceId, asOf),
     });
     bundles.push({
       instanceId,

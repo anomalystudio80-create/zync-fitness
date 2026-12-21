@@ -14,11 +14,18 @@ export {
   liveSets,
   completedWorkoutIds,
   latestOverride,
+  pendingResolutionState,
+  isPendingResolutionOpen,
+  workoutIdOf,
   setLoggedEvent,
   setVoidedEvent,
   workoutCompletedEvent,
   workoutVoidedEvent,
   identityOverrideEvent,
+  pendingResolutionEvent,
+  resolutionAppliedEvent,
+  resolutionNotAppliedEvent,
+  pendingClearedByOverrideEvent,
 } from "@/lib/muscleIntelligence/ledger";
 
 export {
@@ -70,6 +77,30 @@ export {
   MISSING_SERVER_TIMESTAMP,
 } from "@/lib/muscleIntelligence/fromWorkouts";
 export type { SetLike, AdaptOptions } from "@/lib/muscleIntelligence/fromWorkouts";
+
+export {
+  CLASSIFICATION_REGISTRY_V1,
+  lookupClassification,
+} from "@/lib/muscleIntelligence/classificationRegistry";
+
+export {
+  WorkoutWriteError,
+  assertWorkoutUnlocked,
+  isWorkoutLocked,
+  validateConfirmSet,
+  confirmSetsRpcPayload,
+  persistConfirmedSet,
+  persistSetVoid,
+  persistPendingResolution,
+  persistResolutionApplied,
+  persistResolutionNotApplied,
+  persistPendingClearedByOverride,
+  eventsFromPersistedOrWorkouts,
+  isMissingRpcError,
+  CONFIRM_RPC_NAME,
+  VOID_RPC_NAME,
+  APPEND_EVENT_RPC_NAME,
+} from "@/lib/muscleIntelligence/writeProtocol";
 
 export {
   buildMuscleIntelligence,

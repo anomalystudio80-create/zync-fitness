@@ -1,6 +1,7 @@
 import { today } from "@/lib/dates";
 import { FATIGUE, withDecayedFatigue } from "@/lib/fatigue";
 import type { MuscleGroup } from "@/lib/muscles";
+import type { LedgerEvent } from "@/lib/muscleIntelligence/types";
 import type {
   Backend,
   FuelEntryDraft,
@@ -207,6 +208,12 @@ export function insertWorkoutSets(
 
 export function fetchWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
   return backend.getWorkoutSets(workoutId);
+}
+
+export function fetchMuscleIntelligenceEvents(
+  userId: string,
+): Promise<LedgerEvent[]> {
+  return backend.getMuscleIntelligenceEvents(userId);
 }
 
 // --- streaks ----------------------------------------------------------------

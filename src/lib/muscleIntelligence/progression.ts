@@ -195,6 +195,12 @@ export function nextTarget(input: {
   const source = [current.workoutId];
   const targetRir = current.targetRir ?? DEFAULT_TARGET_RIR;
 
+  if (identity.pending_resolution) {
+    return blocked("pending_resolution", range ?? ABSENT_RANGE, setCount, source, {
+      rationale_code: "K-2",
+      trigger_metric: "pending_resolution",
+    });
+  }
   if (identity.conflict_unknown) {
     return blocked("conflict_unknown", range ?? ABSENT_RANGE, setCount, source, {
       rationale_code: "K-3",
