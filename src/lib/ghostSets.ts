@@ -29,6 +29,11 @@ export type SetDraft = {
   rir?: number | null;
   /** Unilateral L/R. Null on bilateral; `unknown` if the athlete skipped. */
   side?: WorkoutSetSide | null;
+  /**
+   * Planned 1-based index. Left and right of the same planned set share
+   * this value. Defaults to array position + 1 when omitted.
+   */
+  set_index?: number;
   value_origin?: WorkoutSetValueOrigin | null;
   confirmed_by?: string | null;
 };
@@ -113,6 +118,8 @@ export function confirmSet(set: SetDraft, ghost: GhostLoad): SetDraft {
 /**
  * Confirmed sets to persist on `workout_sets`. Unconfirmed rows are dropped.
  * `set_index` is 1-based planned order (gaps remain if a set is skipped).
+ * Left and right of the same planned set share `set_index` and stay distinct
+ * via `side` (`UNIQUE (workout_exercise_id, set_index, COALESCE(side, ''))`).
  * Player rows always carry `set_type`, `source = player`, and confirmation
  * evidence. RIR and side stay null unless the runner filled them (PRIN-11).
  */
@@ -138,7 +145,7 @@ export function confirmedSetsForExercise(
     return [
       {
         workout_exercise_id: id,
-        set_index: index + 1,
+        set_index: set.set_index ?? index + 1,
         reps: clampExerciseValue(set.reps, EXERCISE_LIMITS.reps),
         weight_kg: clampExerciseValue(set.weightKg, EXERCISE_LIMITS.weight, 1),
         ...confirm,
