@@ -3,7 +3,16 @@ import {
   EXERCISE_LIMITS,
   type ExerciseLog,
 } from "@/lib/exerciseLog";
-import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import { playerConfirmFields, playerSetTypeOf } from "@/lib/setCapture";
+import type { SetType } from "@/lib/muscleIntelligence/types";
+import type {
+  WorkoutExercise,
+  WorkoutSetDraft,
+  WorkoutSetSide,
+  WorkoutSetType,
+  WorkoutSetValueOrigin,
+  WorkoutWithExercises,
+} from "@/types/database";
 
 export type GhostLoad = {
   reps: number | null;
@@ -14,6 +23,14 @@ export type SetDraft = {
   reps: number | null;
   weightKg: number | null;
   confirmed: boolean;
+  /** Player default is `working`. One-tap toggle to `warmup`. */
+  set_type?: SetType | WorkoutSetType | null;
+  /** Optional RIR 0–5. Null when omitted — never fabricated. */
+  rir?: number | null;
+  /** Unilateral L/R. Null on bilateral; `unknown` if the athlete skipped. */
+  side?: WorkoutSetSide | null;
+  value_origin?: WorkoutSetValueOrigin | null;
+  confirmed_by?: string | null;
 };
 
 /**
@@ -64,15 +81,85 @@ export function emptySets(count: number): SetDraft[] {
     reps: null,
     weightKg: null,
     confirmed: false,
+    set_type: "working",
   }));
 }
 
+export function valueOriginForConfirm(set: SetDraft, ghost: GhostLoad): WorkoutSetValueOrigin {
+  const hadReps = set.reps != null;
+  const hadWeight = set.weightKg != null;
+  if (!hadReps && !hadWeight) return "accepted_prefill";
+  const changedGhost =
+    (ghost.reps != null && set.reps != null && set.reps !== ghost.reps) ||
+    (ghost.weightKg != null && set.weightKg != null && set.weightKg !== ghost.weightKg);
+  if (changedGhost || set.value_origin === "edited") return "edited";
+  return "typed";
+}
+
 export function confirmSet(set: SetDraft, ghost: GhostLoad): SetDraft {
-  return {
+  const next: SetDraft = {
     reps: set.reps ?? ghost.reps,
     weightKg: set.weightKg ?? ghost.weightKg,
     confirmed: true,
+    set_type: playerSetTypeOf(set.set_type),
+    value_origin: valueOriginForConfirm(set, ghost),
+    confirmed_by: set.confirmed_by ?? "player",
   };
+  if (set.rir != null) next.rir = set.rir;
+  if (set.side != null) next.side = set.side;
+  return next;
+}
+
+/**
+ * Confirmed sets to persist on `workout_sets`. Unconfirmed rows are dropped.
+ * `set_index` is 1-based planned order (gaps remain if a set is skipped).
+ * Player rows always carry `set_type`, `source = player`, and confirmation
+ * evidence. RIR and side stay null unless the runner filled them (PRIN-11).
+ */
+export function confirmedSetsForExercise(
+  exercise: { id: string; exercise_name: string } | string,
+  sets: SetDraft[],
+  capturedAt?: string,
+): WorkoutSetDraft[] {
+  const id = typeof exercise === "string" ? exercise : exercise.id;
+  const name = typeof exercise === "string" ? "" : exercise.exercise_name;
+  const stamp = capturedAt ?? new Date().toISOString();
+  return sets.flatMap((set, index) => {
+    if (!set.confirmed) return [];
+    const confirm = playerConfirmFields({
+      exerciseName: name,
+      setType: set.set_type,
+      rir: set.rir,
+      side: set.side,
+      capturedAt: stamp,
+      valueOrigin: set.value_origin ?? null,
+      confirmedBy: set.confirmed_by ?? "player",
+    });
+    return [
+      {
+        workout_exercise_id: id,
+        set_index: index + 1,
+        reps: clampExerciseValue(set.reps, EXERCISE_LIMITS.reps),
+        weight_kg: clampExerciseValue(set.weightKg, EXERCISE_LIMITS.weight, 1),
+        ...confirm,
+      },
+    ];
+  });
+}
+
+export function collectConfirmedSets(
+  exercises: readonly { id: string; exercise_name?: string }[],
+  setsByExercise: Record<string, SetDraft[]>,
+  capturedAt?: string,
+): WorkoutSetDraft[] {
+  const stamp = capturedAt ?? new Date().toISOString();
+  return exercises.flatMap((exercise) =>
+    confirmedSetsForExercise(
+      { id: exercise.id, exercise_name: exercise.exercise_name ?? "" },
+      setsByExercise[exercise.id] ?? [],
+      stamp,
+    ),
+  );
 }
 
 /** Collapse per-set checkmarks into the exercise row the database stores. */

@@ -1,4 +1,5 @@
 import { macrosKnown, type ParsedFood } from "@/lib/fuel/parseMealText";
+import { tagPhotoOriginName } from "@/lib/fuel/photoOrigin";
 import type { FuelEntry, FuelSource } from "@/types/database";
 
 export type FuelDayTotals = {
@@ -52,11 +53,29 @@ export function sumFuelDay(entries: FuelEntry[]): FuelDayTotals {
   };
 }
 
-export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): FuelSource {
+/**
+ * Live `fuel_entries_source_check` is still (`text | template | manual`).
+ * Do not write `photo` until `20261220002000_macro_intelligence_ledger.sql`
+ * is applied live. Photo certainty persists as `text` **plus** a name origin
+ * tag so `fromFuel` never treats the row as `user_confirmed`.
+ */
+export const LIVE_FUEL_SOURCES = ["text", "template", "manual"] as const;
+export type LiveFuelSource = (typeof LIVE_FUEL_SOURCES)[number];
+
+export function persistableFuelSource(source: FuelSource): LiveFuelSource {
+  if (source === "photo") return "text";
+  return source;
+}
+
+export function persistableFuelName(food: ParsedFood): string {
+  if (food.certainty === "photo") return tagPhotoOriginName(food.name);
+  return food.name;
+}
+
+export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): LiveFuelSource {
   if (food.certainty === "corrected" && !macrosKnown(food)) return "manual";
-  // Photo estimates are confirmed (and often edited) by the athlete before saving.
-  if (food.certainty === "photo") return "manual";
-  return fallback;
+  if (food.certainty === "photo") return persistableFuelSource("photo");
+  return persistableFuelSource(fallback);
 }
 
 export function persistableMacros(food: ParsedFood): {

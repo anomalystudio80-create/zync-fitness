@@ -1,6 +1,7 @@
 import { t } from "@/i18n";
 import { daysBetween, toDateString } from "@/lib/calendar";
 import { FATIGUE, hoursUntilRecovered } from "@/lib/fatigue";
+import { resolveIdentity } from "@/lib/muscleIntelligence/identity";
 import { MUSCLE_GROUPS, muscleLabel, tapGroupLabel, tapTargets, type MuscleGroup } from "@/lib/muscles";
 import type { MuscleStateMap } from "@/services/database";
 import type { WorkoutWithExercises } from "@/types/database";
@@ -300,9 +301,17 @@ function lastTrainedFor(
   let latest: string | null = null;
   for (const workout of workouts) {
     if (workout.status !== "Completed") continue;
-    const hit = workout.exercises.some((exercise) =>
-      exercise.target_muscles.some((muscle) => muscles.includes(muscle)),
-    );
+    const hit = workout.exercises.some((exercise) => {
+      const identity = resolveIdentity({
+        name: exercise.exercise_name,
+        storedMuscles: exercise.target_muscles,
+        weightKg: exercise.weight_used,
+      });
+      const tagged = identity.primary
+        ? [identity.primary, ...identity.secondary]
+        : exercise.target_muscles;
+      return tagged.some((muscle) => muscles.includes(muscle));
+    });
     if (hit && (latest === null || workout.date > latest)) latest = workout.date;
   }
   if (latest) {

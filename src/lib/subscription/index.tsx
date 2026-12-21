@@ -97,6 +97,8 @@ type SubscriptionContextValue = {
   refreshCustomerInfo: () => Promise<boolean>;
   /** Counts one free Coach message; returns false when the free quota is used up. */
   consumeCoachMessage: () => Promise<boolean>;
+  /** Sync local remaining to 0 after a server 402 so banners cannot disagree. */
+  markCoachQuotaExhausted: () => Promise<void>;
   markIntroPaywallPending: () => Promise<void>;
   /** Returns true once (and clears the flag) if the post-onboarding paywall should show. */
   takeIntroPaywall: () => Promise<boolean>;
@@ -311,6 +313,16 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     return true;
   }, [coachCount, isPremium, userId]);
 
+  const markCoachQuotaExhausted = useCallback(async () => {
+    if (isPremium) return;
+    setCoachCount(FREE_COACH_MESSAGES);
+    if (userId) {
+      await AsyncStorage.setItem(coachCountKey(userId), String(FREE_COACH_MESSAGES)).catch(
+        () => undefined,
+      );
+    }
+  }, [isPremium, userId]);
+
   const markIntroPaywallPending = useCallback(async () => {
     await AsyncStorage.setItem(INTRO_PENDING_KEY, "1").catch(() => undefined);
   }, []);
@@ -356,6 +368,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       redeemOfferCode,
       refreshCustomerInfo,
       consumeCoachMessage,
+      markCoachQuotaExhausted,
       markIntroPaywallPending,
       takeIntroPaywall,
     };
@@ -363,6 +376,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     closingOffering,
     coachCount,
     consumeCoachMessage,
+    markCoachQuotaExhausted,
     introOffer,
     isEnabled,
     isLoading,

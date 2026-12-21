@@ -22,6 +22,8 @@ import type {
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutWithExercises,
   CoachMessage,
   FuelEntry,
@@ -296,12 +298,35 @@ class SupabaseBackend implements Backend {
     const supabase = getSupabase();
     const date = draft.date ?? today();
 
-    // Replace any existing plan for the day; cascade removes its exercises.
+    // RF-3 / AS-64: never cascade a hard delete onto a Completed workout
+    // or its workout_sets. Plan-replace only clears Pending/Skipped rows.
+    // Finish never takes this path — it updates exercise rows in place.
+    //
+    // C3 / next server phase: a write RPC for `confirmed` inserts and
+    // non-destructive plan replacement on days that already have a
+    // Completed workout. Client RLS already blocks UPDATE/DELETE;
+    // this client path never hard-deletes Completed workouts.
+    const { data: completed, error: completedError } = await supabase
+      .from("workouts")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("date", date)
+      .eq("status", "Completed")
+      .maybeSingle();
+    if (completedError) {
+      throw new Error(`Failed to read existing workout: ${completedError.message}`);
+    }
+    if (completed) {
+      const [hydrated] = await this.hydrate([completed]);
+      return hydrated!;
+    }
+
     const { error: deleteError } = await supabase
       .from("workouts")
       .delete()
       .eq("user_id", userId)
-      .eq("date", date);
+      .eq("date", date)
+      .in("status", ["Pending", "Skipped"]);
     if (deleteError) {
       throw new Error(`Failed to clear existing plan: ${deleteError.message}`);
     }
@@ -374,6 +399,51 @@ class SupabaseBackend implements Backend {
       .single();
 
     return unwrap(data, error, "Failed to update exercise");
+  }
+
+  async insertWorkoutSets(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void> {
+    if (rows.length === 0) return;
+
+    const now = new Date().toISOString();
+    const { error } = await getSupabase()
+      .from("workout_sets")
+      .insert(
+        rows.map((row) => ({
+          user_id: userId,
+          workout_id: workoutId,
+          workout_exercise_id: row.workout_exercise_id,
+          set_index: row.set_index,
+          reps: row.reps ?? null,
+          weight_kg: row.weight_kg ?? null,
+          rir: row.rir ?? null,
+          side: row.side ?? null,
+          set_type: row.set_type ?? null,
+          source: row.source ?? null,
+          confirmation_state: row.confirmation_state ?? null,
+          confirmed_at: row.confirmed_at ?? null,
+          confirmed_by: row.confirmed_by ?? null,
+          value_origin: row.value_origin ?? null,
+          load_convention: row.load_convention ?? null,
+          assistance_kg: row.assistance_kg ?? null,
+          updated_at: now,
+        })),
+      );
+
+    if (error) throw new Error(`Failed to save sets: ${error.message}`);
+  }
+
+  async getWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
+    const { data, error } = await getSupabase()
+      .from("workout_sets")
+      .select("*")
+      .eq("workout_id", workoutId)
+      .order("set_index", { ascending: true });
+
+    return unwrap(data, error, "Failed to load sets");
   }
 
   // --- streaks --------------------------------------------------------------

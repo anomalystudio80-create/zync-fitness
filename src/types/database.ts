@@ -93,6 +93,84 @@ export type WorkoutExercise = {
   position: number;
 };
 
+export const WORKOUT_SET_SIDES = ["left", "right", "unknown"] as const;
+export type WorkoutSetSide = (typeof WORKOUT_SET_SIDES)[number];
+
+/** v1.0-rc5 set kinds. Never `warm_up`. */
+export const WORKOUT_SET_TYPES = [
+  "working",
+  "warmup",
+  "other",
+  "unclassified",
+] as const;
+export type WorkoutSetType = (typeof WORKOUT_SET_TYPES)[number];
+
+export const WORKOUT_SET_SOURCES = ["player", "coach", "import", "legacy"] as const;
+export type WorkoutSetSource = (typeof WORKOUT_SET_SOURCES)[number];
+
+export const WORKOUT_SET_CONFIRMATION_STATES = ["confirmed", "unconfirmed"] as const;
+export type WorkoutSetConfirmationState =
+  (typeof WORKOUT_SET_CONFIRMATION_STATES)[number];
+
+export const WORKOUT_SET_VALUE_ORIGINS = [
+  "typed",
+  "edited",
+  "accepted_prefill",
+] as const;
+export type WorkoutSetValueOrigin = (typeof WORKOUT_SET_VALUE_ORIGINS)[number];
+
+export const WORKOUT_SET_LOAD_CONVENTIONS = ["total", "per_side", "unknown"] as const;
+export type WorkoutSetLoadConvention =
+  (typeof WORKOUT_SET_LOAD_CONVENTIONS)[number];
+
+/** One confirmed working set in `public.workout_sets`. */
+export type WorkoutSet = {
+  id: string;
+  user_id: string;
+  workout_id: string;
+  workout_exercise_id: string;
+  /** 1-based planned order within the exercise. */
+  set_index: number;
+  reps: number | null;
+  weight_kg: number | null;
+  /** Optional reps-in-reserve. Null when the runner did not capture effort. */
+  rir: number | null;
+  /** Unilateral L/R/unknown. Null when the lift is bilateral. */
+  side: WorkoutSetSide | null;
+  /** Phase 3. Null on legacy rows (PD-5). */
+  set_type: WorkoutSetType | null;
+  /** Who wrote the row. Player confirms as `player`. */
+  source: WorkoutSetSource | null;
+  confirmation_state: WorkoutSetConfirmationState | null;
+  confirmed_at: TimestampString | null;
+  /** Who tapped confirm. Player rows store `"player"`. */
+  confirmed_by: string | null;
+  /** How the logged numbers were produced. Null on legacy rows. */
+  value_origin: WorkoutSetValueOrigin | null;
+  load_convention: WorkoutSetLoadConvention | null;
+  assistance_kg: number | null;
+  created_at: TimestampString;
+  updated_at: TimestampString;
+};
+
+/** Client payload for replacing the sets of one workout. */
+export type WorkoutSetDraft = {
+  workout_exercise_id: string;
+  set_index: number;
+  reps?: number | null;
+  weight_kg?: number | null;
+  rir?: number | null;
+  side?: WorkoutSetSide | null;
+  set_type?: WorkoutSetType | null;
+  source?: WorkoutSetSource | null;
+  confirmation_state?: WorkoutSetConfirmationState | null;
+  confirmed_at?: TimestampString | null;
+  confirmed_by?: string | null;
+  value_origin?: WorkoutSetValueOrigin | null;
+  load_convention?: WorkoutSetLoadConvention | null;
+  assistance_kg?: number | null;
+};
+
 /** A workout joined with its exercises, which is how the UI consumes it. */
 export type WorkoutWithExercises = Workout & {
   exercises: WorkoutExercise[];
@@ -120,7 +198,7 @@ export const FUEL_SLOTS = [
 ] as const;
 export type FuelSlot = (typeof FUEL_SLOTS)[number];
 
-export const FUEL_SOURCES = ["text", "template", "manual"] as const;
+export const FUEL_SOURCES = ["text", "template", "manual", "photo"] as const;
 export type FuelSource = (typeof FUEL_SOURCES)[number];
 
 /** Saved custom target. A missing row means the app still computes from profile. */
@@ -238,6 +316,63 @@ export type Database = {
             columns: ["workout_id"];
             isOneToOne: false;
             referencedRelation: "workouts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workout_sets: {
+        Row: WorkoutSet;
+        Insert: Omit<
+          WorkoutSet,
+          | "id"
+          | "created_at"
+          | "updated_at"
+          | "rir"
+          | "side"
+          | "set_type"
+          | "source"
+          | "confirmation_state"
+          | "confirmed_at"
+          | "confirmed_by"
+          | "value_origin"
+          | "load_convention"
+          | "assistance_kg"
+        > & {
+          id?: string;
+          created_at?: TimestampString;
+          updated_at?: TimestampString;
+          rir?: number | null;
+          side?: WorkoutSetSide | null;
+          set_type?: WorkoutSetType | null;
+          source?: WorkoutSetSource | null;
+          confirmation_state?: WorkoutSetConfirmationState | null;
+          confirmed_at?: TimestampString | null;
+          confirmed_by?: string | null;
+          value_origin?: WorkoutSetValueOrigin | null;
+          load_convention?: WorkoutSetLoadConvention | null;
+          assistance_kg?: number | null;
+        };
+        Update: Partial<Omit<WorkoutSet, "id" | "user_id" | "workout_id" | "workout_exercise_id">>;
+        Relationships: [
+          {
+            foreignKeyName: "workout_sets_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workout_sets_workout_id_fkey";
+            columns: ["workout_id"];
+            isOneToOne: false;
+            referencedRelation: "workouts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workout_sets_workout_exercise_id_fkey";
+            columns: ["workout_exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_exercises";
             referencedColumns: ["id"];
           },
         ];

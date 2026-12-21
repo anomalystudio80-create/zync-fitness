@@ -16,6 +16,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SetCaptureBar } from "@/components/session/SetCaptureBar";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Text, TextInput } from "@/components/ui/ScaledText";
@@ -32,6 +33,7 @@ import {
 } from "@/lib/exerciseLog";
 import { TYPE } from "@/lib/fonts";
 import {
+  collectConfirmedSets,
   emptySets,
   foldConfirmedSets,
   ghostForExercise,
@@ -39,6 +41,7 @@ import {
   type GhostLoad,
   type SetDraft,
 } from "@/lib/ghostSets";
+import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
 import { composeFeedback, FEEL_CHIPS, FEEL_LABEL_KEY, type FeelChip } from "@/lib/negotiate";
 import { UI, ZYNC } from "@/lib/theme";
 import { kgToLbs, lbsToKg, roundUnit, type WeightUnit } from "@/lib/units";
@@ -62,7 +65,7 @@ import {
 } from "@/lib/workoutRunner";
 import { fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
-import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import type { WorkoutExercise, WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
 
 type Phase = "work" | "rest" | "finish";
@@ -73,7 +76,11 @@ type Props = {
   visible: boolean;
   logging: boolean;
   onMinimize: () => void;
-  onFinish: (logs: ExerciseLog[], feedback: string | null) => void | Promise<void>;
+  onFinish: (
+    logs: ExerciseLog[],
+    feedback: string | null,
+    setRows?: WorkoutSetDraft[],
+  ) => void | Promise<void>;
   /** Preview/screenshot helper — pin starting phase. */
   previewPhase?: Phase;
   /** Preview/screenshot helper — seed logged reps so the ring shows a gradient. */
@@ -83,8 +90,8 @@ type Props = {
 /**
  * Full-screen workout player (mockup frames 02/03). Stays mounted while the
  * session is open so closing (X) only minimises it; nothing logged is lost.
- * Storage is unchanged: per-set SetDrafts fold into one exercise row on finish,
- * exactly like the previous inline logger.
+ * On finish, per-set drafts fold into the exercise summary row (sets / last
+ * reps / last weight) and each confirmed set is also persisted separately.
  */
 export function WorkoutPlayer({
   workout,
@@ -319,7 +326,11 @@ export function WorkoutPlayer({
   const finish = async () => {
     setError(null);
     try {
-      await onFinish(logs.map(sanitizeLog), composeFeedback(feel, note));
+      await onFinish(
+        logs.map(sanitizeLog),
+        composeFeedback(feel, note),
+        collectConfirmedSets(exercises, sets),
+      );
     } catch (finishError) {
       setError(finishError instanceof Error ? finishError.message : t("session.logError"));
     }
@@ -491,6 +502,18 @@ export function WorkoutPlayer({
                       <MaterialCommunityIcons name="plus" size={18} color={ZYNC.ink} />
                     </Pressable>
                   </View>
+                ) : null}
+                {openSet >= 0 && rows[openSet] ? (
+                  <SetCaptureBar
+                    set={rows[openSet]!}
+                    unilateral={isUnilateralExercise(current.exercise_name)}
+                    onChange={(patch) =>
+                      setSets((all) => ({
+                        ...all,
+                        [current.id]: rows.map((row, i) => (i === openSet ? { ...row, ...patch } : row)),
+                      }))
+                    }
+                  />
                 ) : null}
               </>
             ) : null}

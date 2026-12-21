@@ -22,8 +22,10 @@ import {
   rowsToChatMessages,
   rowsToTrainerTurns,
 } from "@/lib/coachThread";
-import { today } from "@/lib/dates";
+import { addDays, today } from "@/lib/dates";
 import { createId } from "@/lib/id";
+import { intelligenceFromFuelLogs } from "@/lib/macroIntelligence";
+import { intelligenceFromLogs } from "@/lib/muscleIntelligence";
 import { hasCheckedInOn } from "@/lib/streaks";
 import { loadFuelPrompt } from "@/lib/fuel/summary";
 import { readSleepCheck } from "@/lib/sleepCheck";
@@ -46,7 +48,10 @@ import {
   clearChatHistory,
   createWorkout,
   fetchChatHistory,
+  fetchFuelEntriesInRange,
+  fetchFuelTarget,
   fetchRecentWorkouts,
+  fetchWorkoutSets,
   saveMessage,
   type FatigueSnapshot,
 } from "@/services/database";
@@ -57,7 +62,12 @@ import {
 } from "@/services/sessionLog";
 import type { WorkoutDraft } from "@/services/backendTypes";
 import type { ChatController, ChatMessage } from "@/types/chat";
-import type { CoachMessage, UserProfile, WorkoutWithExercises } from "@/types/database";
+import type {
+  CoachMessage,
+  UserProfile,
+  WorkoutSet,
+  WorkoutWithExercises,
+} from "@/types/database";
 import type { ProtocolDay } from "@/services/aiCoach";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 import {
@@ -69,6 +79,7 @@ import {
 import { t } from "@/i18n";
 import { router } from "expo-router";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
+import { useSubscription } from "@/lib/subscription";
 
 export type CheckInHandlers = {
   /** Pending training session — Today shows the finish card. */
@@ -94,6 +105,7 @@ export function useCheckInChat(
 ): ChatController {
   const { protocol } = useUserProfile();
   const coachStyle = useCoachStyle();
+  const { markCoachQuotaExhausted } = useSubscription();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [isThinking, setIsThinking] = useState(true);
@@ -152,9 +164,13 @@ export function useCheckInChat(
 
       try {
         const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
-        const [fuel, night] = await Promise.all([
+        const fuelFrom = addDays(today(), -20);
+        const [fuel, night, setRows, fuelEntries, fuelTarget] = await Promise.all([
           loadFuelPrompt(profile),
           readSleepCheck(profile.id),
+          loadWorkoutSets(recent),
+          fetchFuelEntriesInRange(profile.id, fuelFrom, today()),
+          fetchFuelTarget(profile.id),
         ]);
         const outgoing: TrainerTurn[] = [...history.current];
         if (spoken) {
@@ -174,6 +190,26 @@ export function useCheckInChat(
           selectedProtocolDay,
           coachStyle.tone,
           customPlanDay(activeCustomRoutine, todayWorkout, selectedProtocolDay, recent),
+          intelligenceFromLogs({
+            userId: profile.id,
+            workouts: recent,
+            sets: setRows,
+            states: snapshot.states,
+            objective: profile.objective,
+            experience: profile.experience,
+          }),
+          intelligenceFromFuelLogs({
+            userId: profile.id,
+            entries: fuelEntries,
+            target: fuelTarget,
+            objective: profile.objective,
+            profile: {
+              biological_sex: profile.biological_sex,
+              age: profile.age,
+              height_cm: profile.height_cm,
+              weight_kg: profile.weight_kg,
+            },
+          }),
         );
         const request: TrainerRequest = {
           context,
@@ -194,6 +230,7 @@ export function useCheckInChat(
         lastFailed.current = { text: spoken };
         if (error instanceof TrainerError && error.kind === "premium-required") {
           // Server says the free Coach is used up: open the framed paywall, not a raw error.
+          void markCoachQuotaExhausted();
           setMessages((current) => [...current, notice(t("chat.coachLimit"))]);
           trackPaywallEvent("coach_limit_hit", { source: "server" });
           router.push({ pathname: "/paywall", params: { moment: "coach-limit" } });
@@ -227,6 +264,7 @@ export function useCheckInChat(
     [
       activeCustomRoutine,
       coachStyle.tone,
+      markCoachQuotaExhausted,
       profile,
       protocol,
       selectedProtocolDay,
@@ -700,6 +738,18 @@ async function loadPersistedHistory(userId: string): Promise<CoachMessage[]> {
     content: message.text,
     created_at: message.createdAt,
   }));
+}
+
+async function loadWorkoutSets(
+  workouts: readonly WorkoutWithExercises[],
+): Promise<WorkoutSet[]> {
+  const completed = workouts.filter((workout) => workout.status === "Completed");
+  const batches = await Promise.all(
+    completed.map((workout) =>
+      fetchWorkoutSets(workout.id).catch(() => [] as WorkoutSet[]),
+    ),
+  );
+  return batches.flat();
 }
 
 async function persistTurn(

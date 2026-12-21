@@ -11,6 +11,7 @@ import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useI18n } from "@/i18n";
 import { TYPE } from "@/lib/fonts";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
+import { coachQuotaBannerState, isCoachExhaustedNotice } from "@/lib/coachQuota";
 import { FREE_COACH_MESSAGES, useSubscription } from "@/lib/subscription";
 import { ZYNC } from "@/lib/theme";
 import type { ChatController } from "@/types/chat";
@@ -19,6 +20,14 @@ export default function CoachScreen() {
   const { t } = useI18n();
   const { chat } = useTodayBoard();
   const { isPremium, freeCoachRemaining, consumeCoachMessage } = useSubscription();
+  const exhaustedNotice = chat.messages.some((message) =>
+    isCoachExhaustedNotice(message.text, t("chat.coachLimit")),
+  );
+  const quotaBanner = coachQuotaBannerState({
+    isPremium,
+    remaining: freeCoachRemaining,
+    exhaustedNotice,
+  });
 
   // Free users get a few Coach messages, then the paywall.
   const gated = useMemo<ChatController>(() => {
@@ -39,8 +48,8 @@ export default function CoachScreen() {
     };
   }, [chat, consumeCoachMessage, isPremium]);
 
-  const banner = !isPremium ? (
-
+  const banner =
+    quotaBanner.kind === "remaining" ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/paywall")}
@@ -63,11 +72,11 @@ export default function CoachScreen() {
           >
             <IconTile icon="lightning-bolt" size={28} />
             <Text style={[TYPE.satoshiBold, { flex: 1, fontSize: 13, color: ZYNC.ink }]}>
-              {t("paywall.coachRemaining", { count: freeCoachRemaining })}
+              {t("paywall.coachRemaining", { count: quotaBanner.count })}
             </Text>
             <Pill label={t("paywall.upgrade")} tone="solid" />
           </Pressable>
-  ) : null;
+    ) : null;
 
   return (
     <Screen edges={{ bottom: false }} glow="data">
