@@ -12,10 +12,12 @@ import {
 } from "@/lib/profilePrefs";
 import type { LedgerEvent } from "@/lib/muscleIntelligence/types";
 import {
+  assertWorkoutLockFieldsImmutable,
   assertWorkoutUnlocked,
   confirmSetRpcItem,
   draftToConfirmInput,
   persistConfirmedSet,
+  workoutSetConflictKey,
   type WorkoutLockState,
 } from "@/lib/muscleIntelligence/writeProtocol";
 import type {
@@ -635,6 +637,13 @@ class MockBackend implements Backend {
     const workout = db.workouts.find((candidate) => candidate.id === workoutId);
     if (!workout) throw new Error(`Workout ${workoutId} not found`);
 
+    const lock: WorkoutLockState = {
+      id: workout.id,
+      user_id: workout.user_id,
+      status: workout.status,
+      locked_at: workout.locked_at,
+    };
+    assertWorkoutLockFieldsImmutable(lock, patch);
     Object.assign(workout, patch);
     if (patch.status === "Completed") {
       workout.locked_at = workout.locked_at ?? new Date().toISOString();
@@ -691,14 +700,27 @@ class MockBackend implements Backend {
 
     for (const row of rows) {
       const duplicate = db.workout_sets.some(
-        (set) =>
-          set.workout_exercise_id === row.workout_exercise_id &&
-          set.set_index === row.set_index,
+        (set) => workoutSetConflictKey(set) === workoutSetConflictKey(row),
       );
       if (duplicate) {
-        throw new Error(
-          `Failed to save sets: duplicate set_index ${row.set_index} for exercise ${row.workout_exercise_id}`,
-        );
+        // ON CONFLICT (workout_exercise_id, set_index, COALESCE(side, ''))
+        // DO NOTHING — left/right at the same set_index do not collide.
+        if (row.confirmation_state === "confirmed") {
+          const item = confirmSetRpcItem(
+            draftToConfirmInput(
+              row,
+              { id: workoutId, date: workout?.date ?? now.slice(0, 10) },
+              names.get(row.workout_exercise_id) ?? "",
+            ),
+          );
+          ledger = persistConfirmedSet({
+            ledger,
+            userId,
+            item,
+            recordedAt: now,
+          }).ledger;
+        }
+        continue;
       }
 
       if (row.confirmation_state === "confirmed") {

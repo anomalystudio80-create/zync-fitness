@@ -376,6 +376,10 @@ class SupabaseBackend implements Backend {
       .select("*")
       .single();
 
+    if (error) {
+      const mapped = writeErrorFromRpc(error);
+      if (mapped) throw mapped;
+    }
     return unwrap(data, error, "Failed to update workout");
   }
 

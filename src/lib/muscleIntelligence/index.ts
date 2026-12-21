@@ -86,7 +86,11 @@ export {
 export {
   WorkoutWriteError,
   assertWorkoutUnlocked,
+  assertWorkoutLockFieldsImmutable,
+  assertAppendMuscleIntelligenceEvent,
   isWorkoutLocked,
+  isAppendRpcEventType,
+  isPostLockAppendEventType,
   validateConfirmSet,
   confirmSetsRpcPayload,
   persistConfirmedSet,
@@ -97,9 +101,13 @@ export {
   persistPendingClearedByOverride,
   eventsFromPersistedOrWorkouts,
   isMissingRpcError,
+  workoutSetConflictKey,
+  resolveAppendWorkoutId,
   CONFIRM_RPC_NAME,
   VOID_RPC_NAME,
   APPEND_EVENT_RPC_NAME,
+  APPEND_RPC_EVENT_TYPES,
+  POST_LOCK_APPEND_EVENT_TYPES,
 } from "@/lib/muscleIntelligence/writeProtocol";
 
 export {

@@ -62,6 +62,202 @@ export const CONFIRM_RPC_NAME = "confirm_workout_sets";
 export const VOID_RPC_NAME = "void_workout_set";
 export const APPEND_EVENT_RPC_NAME = "append_muscle_intelligence_event";
 
+/**
+ * Event types `append_muscle_intelligence_event` will accept.
+ * `set_logged` is not on this list — confirmed sets go through
+ * `confirm_workout_sets`.
+ */
+export const APPEND_RPC_EVENT_TYPES = [
+  "set_voided",
+  "workout_completed",
+  "workout_voided",
+  "identity_override",
+  "pending_resolution",
+  "resolution_applied",
+  "resolution_not_applied",
+  "pending_cleared_by_override",
+] as const;
+export type AppendRpcEventType = (typeof APPEND_RPC_EVENT_TYPES)[number];
+
+/**
+ * v1.0-rc5 post-save events allowed on a Completed / locked workout.
+ * K-2 laterality/identity resolution after the session is saved.
+ * These never mutate `workout_sets` and never unlock the workout.
+ *
+ * Refused on a locked workout (AS-64): `set_logged` / set_confirmed,
+ * `set_voided`, `workout_completed`, `workout_voided`, and anything else.
+ */
+export const POST_LOCK_APPEND_EVENT_TYPES = [
+  "identity_override",
+  "pending_resolution",
+  "resolution_applied",
+  "resolution_not_applied",
+  "pending_cleared_by_override",
+] as const;
+export type PostLockAppendEventType = (typeof POST_LOCK_APPEND_EVENT_TYPES)[number];
+
+export function isAppendRpcEventType(value: string): value is AppendRpcEventType {
+  return (APPEND_RPC_EVENT_TYPES as readonly string[]).includes(value);
+}
+
+export function isPostLockAppendEventType(
+  value: string,
+): value is PostLockAppendEventType {
+  return (POST_LOCK_APPEND_EVENT_TYPES as readonly string[]).includes(value);
+}
+
+/**
+ * Unique identity for a `workout_sets` row. Mirrors
+ * `UNIQUE (workout_exercise_id, set_index, COALESCE(side, ''))`.
+ * Left and right at the same `set_index` are distinct; a retry of the
+ * exact same triple dedupes.
+ */
+export function workoutSetConflictKey(row: {
+  workout_exercise_id: string;
+  set_index: number;
+  side?: string | null;
+}): string {
+  return `${row.workout_exercise_id}:${row.set_index}:${row.side ?? ""}`;
+}
+
+export type WorkoutSetLookup = {
+  id: string;
+  user_id: string;
+  workout_id: string;
+};
+
+/**
+ * Resolve the workout a ledger append refers to. `payload.workout_id`
+ * wins when present; otherwise `set_id` / `workout_set_id` is looked up
+ * on `workout_sets`.
+ */
+export function resolveAppendWorkoutId(input: {
+  payload?: Record<string, unknown> | null;
+  setId?: string | null;
+  sets?: readonly WorkoutSetLookup[];
+}): { workoutId: string | null; setId: string | null; fromSet: WorkoutSetLookup | null } {
+  const payload = input.payload ?? {};
+  const fromPayload =
+    typeof payload.workout_id === "string" && payload.workout_id !== ""
+      ? payload.workout_id
+      : null;
+  const setId =
+    (typeof input.setId === "string" && input.setId !== "" ? input.setId : null) ??
+    (typeof payload.set_id === "string" && payload.set_id !== ""
+      ? payload.set_id
+      : null) ??
+    (typeof payload.workout_set_id === "string" && payload.workout_set_id !== ""
+      ? payload.workout_set_id
+      : null);
+  const fromSet = setId
+    ? (input.sets ?? []).find((row) => row.id === setId) ?? null
+    : null;
+  return {
+    workoutId: fromPayload ?? fromSet?.workout_id ?? null,
+    setId,
+    fromSet,
+  };
+}
+
+export function assertAppendMuscleIntelligenceEvent(input: {
+  uid: string | null | undefined;
+  eventType: string;
+  payload?: Record<string, unknown> | null;
+  setId?: string | null;
+  workouts?: readonly WorkoutLockState[];
+  sets?: readonly WorkoutSetLookup[];
+}): { workoutId: string | null } {
+  if (input.uid == null || input.uid === "") {
+    throw new WorkoutWriteError("NOT_AUTHENTICATED", "NOT_AUTHENTICATED: sign in required");
+  }
+  if (!isAppendRpcEventType(input.eventType)) {
+    throw new WorkoutWriteError(
+      "INVALID_CONFIRMATION",
+      `INVALID_CONFIRMATION: event_type ${input.eventType} is not writable here`,
+    );
+  }
+
+  const resolved = resolveAppendWorkoutId({
+    payload: input.payload,
+    setId: input.setId,
+    sets: input.sets,
+  });
+
+  if (resolved.setId) {
+    if (!resolved.fromSet || resolved.fromSet.user_id !== input.uid) {
+      throw new WorkoutWriteError(
+        "NOT_OWNER",
+        "NOT_OWNER: set does not belong to the signed-in user",
+      );
+    }
+    const payloadWorkout =
+      typeof input.payload?.workout_id === "string" && input.payload.workout_id !== ""
+        ? input.payload.workout_id
+        : null;
+    if (payloadWorkout && payloadWorkout !== resolved.fromSet.workout_id) {
+      throw new WorkoutWriteError(
+        "INVALID_CONFIRMATION",
+        "INVALID_CONFIRMATION: workout_id does not match set",
+      );
+    }
+  }
+
+  const workoutId = resolved.workoutId;
+  if (
+    (input.eventType === "set_voided" ||
+      input.eventType === "workout_completed" ||
+      input.eventType === "workout_voided") &&
+    !workoutId
+  ) {
+    throw new WorkoutWriteError(
+      "INVALID_CONFIRMATION",
+      "INVALID_CONFIRMATION: workout_id is required",
+    );
+  }
+
+  if (workoutId) {
+    const workout = (input.workouts ?? []).find((row) => row.id === workoutId);
+    if (!workout || workout.user_id !== input.uid) {
+      throw new WorkoutWriteError(
+        "NOT_OWNER",
+        "NOT_OWNER: workout does not belong to the signed-in user",
+      );
+    }
+    if (isWorkoutLocked(workout) && !isPostLockAppendEventType(input.eventType)) {
+      throw new WorkoutWriteError(
+        "AS-64",
+        "AS-64: completed workouts cannot be modified or deleted",
+      );
+    }
+  }
+
+  return { workoutId };
+}
+
+/** RF-2: refuse unlocking or rewriting `locked_at` on a Completed workout. */
+export function assertWorkoutLockFieldsImmutable(
+  current: WorkoutLockState,
+  patch: { status?: WorkoutStatus; locked_at?: TimestampString | null },
+): void {
+  if (!isWorkoutLocked(current)) return;
+  if (patch.status != null && patch.status !== "Completed") {
+    throw new WorkoutWriteError(
+      "AS-64",
+      "AS-64: completed workouts cannot be modified or deleted",
+    );
+  }
+  if (
+    patch.locked_at !== undefined &&
+    current.locked_at != null &&
+    patch.locked_at !== current.locked_at
+  ) {
+    throw new WorkoutWriteError(
+      "AS-64",
+      "AS-64: completed workouts cannot be modified or deleted",
+    );
+  }
+}
+
 const VALUE_ORIGINS: readonly WorkoutSetValueOrigin[] = [
   "typed",
   "edited",
@@ -546,8 +742,16 @@ export function writeErrorFromRpc(error: unknown): WorkoutWriteError | null {
       : typeof error === "object" && error != null && "message" in error
         ? String((error as { message: unknown }).message)
         : String(error);
-  if (/AS-64|WORKOUT_LOCKED|completed workouts cannot be edited/i.test(message)) {
-    return new WorkoutWriteError("AS-64", "AS-64: completed workouts cannot be edited");
+  if (
+    /AS-64|WORKOUT_LOCKED|completed workouts cannot be (edited|modified or deleted)/i.test(
+      message,
+    )
+  ) {
+    const locked =
+      /modified or deleted/i.test(message)
+        ? "AS-64: completed workouts cannot be modified or deleted"
+        : "AS-64: completed workouts cannot be edited";
+    return new WorkoutWriteError("AS-64", locked);
   }
   if (/INVALID_CONFIRMATION/i.test(message)) {
     return new WorkoutWriteError("INVALID_CONFIRMATION", message);

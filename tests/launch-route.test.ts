@@ -44,11 +44,11 @@ test("root Stack declares index + auth before any preview route", () => {
   assert.match(layout, /anchor:\s*"index"/);
 });
 
-test("app store cut is 1.2.1 with iOS buildNumber 16", () => {
+test("app store cut is 1.2.2 with iOS buildNumber 18", () => {
   const app = JSON.parse(read("app.json")).expo as {
     version: string;
     ios: { buildNumber: string };
   };
-  assert.equal(app.version, "1.2.1");
-  assert.equal(app.ios.buildNumber, "16");
+  assert.equal(app.version, "1.2.2");
+  assert.equal(app.ios.buildNumber, "18");
 });
