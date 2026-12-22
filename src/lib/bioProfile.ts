@@ -62,6 +62,37 @@ export function resolveBioProfile(
   return { biologicalSex: sex, primaryGoal: goal, fitnessLevel: level };
 }
 
+/**
+ * Cold-start bio + cached protocol. A null profile row must still apply
+ * device-local prefs so BioProfileGate does not flash or trap the athlete
+ * before hydration finishes.
+ */
+export function hydrateBioState(input: {
+  hasSession: boolean;
+  profile: {
+    biological_sex?: unknown;
+    objective?: Objective | null;
+    experience?: ExperienceLevel | null;
+  } | null;
+  prefs: {
+    biologicalSex?: unknown;
+    primaryGoal?: unknown;
+    fitnessLevel?: unknown;
+    trainingProtocol?: TrainingProtocol | null;
+  };
+}): { bio: BioProfile | null; protocol: TrainingProtocol | null } {
+  if (!input.hasSession) return { bio: null, protocol: null };
+  const bio = resolveBioProfile(
+    input.profile?.biological_sex,
+    input.profile?.objective,
+    input.profile?.experience,
+    input.prefs.biologicalSex,
+    input.prefs.primaryGoal,
+    input.prefs.fitnessLevel,
+  );
+  return { bio, protocol: input.prefs.trainingProtocol ?? null };
+}
+
 export function parseStoredProtocol(value: unknown): TrainingProtocol | null {
   if (!value) return null;
   try {

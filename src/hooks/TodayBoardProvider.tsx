@@ -18,6 +18,7 @@ import { isWorkoutLocked } from "@/lib/muscleIntelligence/writeProtocol";
 import {
   activeRoutineDay,
   matchingRoutineDay,
+  overlayRoutineRestSeconds,
   pendingMatchesRoutineDay,
   pendingWorkoutNeedsRoutineSync,
   routineDayByNumber,
@@ -52,6 +53,7 @@ import {
 } from "@/services/sessionLog";
 import type { ChatController } from "@/types/chat";
 import type { WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
+import { REST_SECONDS, restSecondsForExercise } from "@/lib/workoutRunner";
 import { getLanguage, t } from "@/i18n";
 
 type TodayBoardValue = {
@@ -65,7 +67,8 @@ type TodayBoardValue = {
   chat: ChatController;
   targetMuscles: MuscleGroup[];
   restNonce: number;
-  startRest: () => void;
+  restSeconds: number;
+  startRest: (seconds?: number) => void;
   clearRest: () => void;
   refreshBoard: () => Promise<void>;
   markSore: (muscles: MuscleGroup[]) => Promise<void>;
@@ -119,6 +122,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   const [boardReady, setBoardReady] = useState(false);
   const [recentWorkouts, setRecentWorkouts] = useState<WorkoutWithExercises[]>([]);
   const [restNonce, setRestNonce] = useState(0);
+  const [restSeconds, setRestSeconds] = useState(REST_SECONDS);
   const [sessionStarted, setSessionStarted] = useState(false);
   const [selectedProtocolDay, setSelectedProtocolDay] = useState(1);
   const [sleep, setSleepState] = useState<SleepNight | null>(null);
@@ -129,7 +133,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     setRestNonce(0);
   }, []);
 
-  const startRest = useCallback(() => {
+  const startRest = useCallback((seconds?: number) => {
+    setRestSeconds(restSecondsForExercise({ restSeconds: seconds }));
     setRestNonce((tick) => tick + 1);
   }, []);
 
@@ -590,7 +595,8 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
   }, [snapshot, targetMuscles, getLanguage()]);
 
   const readiness = snapshot ? Math.round(100 - snapshot.averageFatigue) : null;
-  const pending = todaySession?.status === "Pending" ? todaySession : null;
+  const pendingRaw = todaySession?.status === "Pending" ? todaySession : null;
+  const pending = pendingRaw ? overlayRoutineRestSeconds(pendingRaw, activeCustomRoutine) : null;
   const loggedToday = todaySession?.status === "Completed";
   const yesterdayWorkout =
     recentWorkouts.find((workout) => workout.date === addDays(today(), -1)) ?? null;
@@ -675,6 +681,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       chat,
       targetMuscles,
       restNonce,
+      restSeconds,
       startRest,
       clearRest,
       refreshBoard,
@@ -715,6 +722,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       recentWorkouts,
       refreshBoard,
       restNonce,
+      restSeconds,
       snapshot,
       startRest,
       targetMuscles,

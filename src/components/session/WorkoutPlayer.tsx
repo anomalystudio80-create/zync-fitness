@@ -57,8 +57,10 @@ import {
   pauseCountdown,
   resumeCountdown,
   REST_SECONDS,
+  restSecondsForExercise,
   segmentFill,
   setProgress,
+  shouldDismissActiveRest,
   startCountdown,
   targetReps,
   timedMinutesLogged,
@@ -225,15 +227,23 @@ export function WorkoutPlayer({
       return;
     }
     setIndex(next);
-    startRest();
+    if (shouldEnterRestAfterSet(restTimerEnabled)) {
+      startRest(restSecondsForExercise(exercises[from]));
+    } else {
+      setReps(0);
+      setAdjusting(false);
+      setPaused(false);
+      setPhase("work");
+      setClock(null);
+    }
   };
 
-  const startRest = () => {
+  const startRest = (seconds?: number) => {
     setReps(0);
     setAdjusting(false);
     setPaused(false);
     setPhase("rest");
-    setClock(startCountdown(REST_SECONDS, Date.now()));
+    setClock(startCountdown(restSecondsForExercise({ restSeconds: seconds }, REST_SECONDS), Date.now()));
   };
 
   const endRest = () => {
@@ -258,7 +268,7 @@ export function WorkoutPlayer({
     const nextRows = rows.map((row, i) => (i === open ? confirmWithReps(row, ghostOf(current), reps) : row));
     setSets((all) => ({ ...all, [current.id]: nextRows }));
     if (firstOpenSet(nextRows) !== -1) {
-      if (shouldEnterRestAfterSet(restTimerEnabled)) startRest();
+      if (shouldEnterRestAfterSet(restTimerEnabled)) startRest(restSecondsForExercise(current));
       else {
         // Stay on work phase — next open set is ready immediately.
         setReps(0);
@@ -287,6 +297,11 @@ export function WorkoutPlayer({
     flags[index] = true;
     advanceAfter(index, flags);
   };
+
+  useEffect(() => {
+    if (!shouldDismissActiveRest(restTimerEnabled, phase === "rest")) return;
+    endRest();
+  }, [phase, restTimerEnabled]);
 
   const togglePause = () => {
     if (!clock) {

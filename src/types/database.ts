@@ -93,6 +93,11 @@ export type WorkoutExercise = {
   target_muscles: MuscleGroup[];
   /** Display order within the workout; batch inserts tie on created_at. */
   position: number;
+  /**
+   * Client overlay from the active routine day. Not a `workout_exercises`
+   * column — rest falls back to 90s when this is missing.
+   */
+  restSeconds?: number | null;
 };
 
 export const WORKOUT_SET_SIDES = ["left", "right", "unknown"] as const;

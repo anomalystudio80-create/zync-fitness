@@ -6,6 +6,11 @@ import {
   shouldEnterRestAfterSet,
   writeWorkoutPrefs,
 } from "../src/lib/workoutPrefs.ts";
+import {
+  REST_SECONDS,
+  restSecondsForExercise,
+  shouldDismissActiveRest,
+} from "../src/lib/workoutRunner.ts";
 
 test("shouldEnterRestAfterSet is on by default preference", () => {
   assert.equal(shouldEnterRestAfterSet(true), true);
@@ -18,6 +23,13 @@ test("rest timer on: Serie hecha enters rest screen; off: advances with no rest"
   const timerOff = shouldEnterRestAfterSet(false);
   assert.equal(timerOn, true, "timer on → show rest phase / RestTimer");
   assert.equal(timerOff, false, "timer off → skip rest, next set/exercise directly");
+});
+
+test("rest countdown uses the lift's restSeconds and dismisses when the toggle turns off", () => {
+  assert.equal(restSecondsForExercise({ restSeconds: 45 }), 45);
+  assert.equal(restSecondsForExercise({ restSeconds: undefined }), REST_SECONDS);
+  assert.equal(shouldDismissActiveRest(false, true), true);
+  assert.equal(shouldDismissActiveRest(true, true), false);
 });
 
 test("workout prefs persist restTimerEnabled locally", async () => {
