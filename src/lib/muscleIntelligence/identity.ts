@@ -5,6 +5,7 @@ import {
 } from "@/lib/routines/exerciseLibrary";
 import { CLASSIFICATION_VERSION } from "@/lib/muscleIntelligence/versions";
 import {
+  isStampedExerciseKey,
   lookupClassification,
 } from "@/lib/muscleIntelligence/classificationRegistry";
 import type {
@@ -13,7 +14,7 @@ import type {
   Laterality,
   LoadConvention,
 } from "@/lib/muscleIntelligence/types";
-import type { MuscleGroup } from "@/lib/muscles";
+import { normalizeMuscleGroups, type MuscleGroup } from "@/lib/muscles";
 
 export type ResolvedIdentity = {
   exercise_key: string;
@@ -245,6 +246,57 @@ export function resolveExerciseKey(name: string): string {
   return `custom:${folded.replace(/\s+/g, "_")}`;
 }
 
+/**
+ * Canonical Muscle Intelligence groups the custom-name picker can pin.
+ * Matches CLASSIFICATION_REGISTRY_V1 / Body Map ids. Forearms stay catalog-only.
+ */
+export const CUSTOM_PRIMARY_MUSCLES = [
+  "chest",
+  "back",
+  "lats",
+  "shoulders",
+  "biceps",
+  "triceps",
+  "quads",
+  "hamstrings",
+  "glutes",
+  "calves",
+  "core",
+] as const satisfies readonly MuscleGroup[];
+
+export type CustomPrimaryMuscle = (typeof CUSTOM_PRIMARY_MUSCLES)[number];
+
+const CUSTOM_PRIMARY_SET = new Set<string>(CUSTOM_PRIMARY_MUSCLES);
+
+export function isCustomPrimaryMuscle(value: string | null | undefined): value is CustomPrimaryMuscle {
+  return value != null && CUSTOM_PRIMARY_SET.has(value);
+}
+
+export function isKnownCatalogName(name: string): boolean {
+  const key = resolveExerciseKey(name);
+  return !key.startsWith("custom:") && isStampedExerciseKey(CLASSIFICATION_VERSION, key);
+}
+
+/**
+ * Athlete-pinned primary for an unstamped custom name.
+ * Catalog keys ignore this. Stored `target_muscles` order is never a
+ * catalog primary; a single picker-group muscle on a custom snapshot is
+ * recovery for routines/workouts that only persisted `target_muscles`.
+ */
+export function customPrimaryOf(input: {
+  name: string;
+  primaryMuscle?: MuscleGroup | string | null;
+  muscleGroup?: MuscleGroup | string | null;
+  storedMuscles?: readonly string[];
+}): CustomPrimaryMuscle | null {
+  if (isKnownCatalogName(input.name)) return null;
+  const explicit = input.primaryMuscle ?? input.muscleGroup;
+  if (typeof explicit === "string" && isCustomPrimaryMuscle(explicit)) return explicit;
+  const stored = normalizeMuscleGroups(input.storedMuscles ?? []);
+  if (stored.length === 1 && isCustomPrimaryMuscle(stored[0])) return stored[0];
+  return null;
+}
+
 function unknownIdentity(key: string): ResolvedIdentity {
   return {
     exercise_key: key,
@@ -255,6 +307,21 @@ function unknownIdentity(key: string): ResolvedIdentity {
     load_convention: "unknown",
     classification_version: CLASSIFICATION_VERSION,
     classified: false,
+    conflict_unknown: false,
+    pending_resolution: false,
+  };
+}
+
+function customPinnedIdentity(key: string, primary: CustomPrimaryMuscle): ResolvedIdentity {
+  return {
+    exercise_key: key,
+    exercise_class: "isolation",
+    primary,
+    secondary: [],
+    laterality: "bilateral",
+    load_convention: "total",
+    classification_version: CLASSIFICATION_VERSION,
+    classified: true,
     conflict_unknown: false,
     pending_resolution: false,
   };
@@ -273,11 +340,14 @@ function loadedBodyweightClass(
  * Canonical identity for an exercise instance. Reads stamped
  * `classification_version` registry rows only (PD-3 / PRIN-11). Stored
  * `target_muscles` order is never used as primary/secondary. Unknown
- * names stay `"unknown"` laterality/load and earn 0 muscle credit (§2.5.4).
+ * names stay `"unknown"` laterality/load and earn 0 muscle credit (§2.5.4)
+ * unless the athlete pinned an explicit custom `primaryMuscle`.
  */
 export function resolveIdentity(input: {
   name: string;
   storedMuscles?: readonly string[];
+  primaryMuscle?: MuscleGroup | string | null;
+  muscleGroup?: MuscleGroup | string | null;
   weightKg?: number | null;
   override?: IdentityOverridePayload | null;
   pendingResolution?: boolean;
@@ -304,6 +374,13 @@ export function resolveIdentity(input: {
   const version = input.classificationVersion ?? CLASSIFICATION_VERSION;
   const stamped = lookupClassification(version, key);
   if (!stamped) {
+    const pinned = customPrimaryOf(input);
+    if (pinned) {
+      return {
+        ...customPinnedIdentity(key, pinned),
+        pending_resolution: input.pendingResolution === true,
+      };
+    }
     return {
       ...unknownIdentity(key),
       pending_resolution: input.pendingResolution === true,

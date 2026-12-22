@@ -29,5 +29,7 @@ export function lift(
     time_minutes: patch.time_minutes ?? null,
     target_muscles: patch.target_muscles ?? ["chest"],
     position: patch.position ?? 0,
+    restSeconds: patch.restSeconds,
+    primaryMuscle: patch.primaryMuscle,
   };
 }

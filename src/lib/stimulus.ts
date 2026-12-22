@@ -73,6 +73,7 @@ function accumulateLoad(
     const identity = resolveIdentity({
       name: exercise.exercise_name,
       storedMuscles: exercise.target_muscles,
+      primaryMuscle: exercise.primaryMuscle,
       weightKg: view.weight_used,
     });
     if (!identity.primary) continue;

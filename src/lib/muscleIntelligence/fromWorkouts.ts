@@ -12,6 +12,7 @@ import {
   nextSeq,
 } from "@/lib/muscleIntelligence/ledger";
 import { isSetType } from "@/lib/muscleIntelligence/evidence";
+import { customPrimaryOf } from "@/lib/muscleIntelligence/identity";
 import { resolveTimezone } from "@/lib/muscleIntelligence/weeks";
 import type {
   LedgerEvent,
@@ -161,6 +162,11 @@ export function eventsFromWorkouts(
       const ofExercise = workoutSets.filter(
         (set) => set.workout_exercise_id === exercise.id,
       );
+      const customPrimary = customPrimaryOf({
+        name: exercise.exercise_name,
+        primaryMuscle: exercise.primaryMuscle,
+        storedMuscles: exercise.target_muscles,
+      });
       for (const set of ofExercise) {
         const src = sourceOf(set);
         const setType = isSetType(set.set_type) ? set.set_type : null;
@@ -194,6 +200,7 @@ export function eventsFromWorkouts(
               confirmed && capturedAt != null
                 ? { confirmed: true, captured_at: capturedAt }
                 : null,
+            ...(customPrimary ? { primary_muscle: customPrimary } : {}),
           },
         });
         const appended = appendEvent(ledger, event);

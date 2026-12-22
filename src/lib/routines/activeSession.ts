@@ -36,7 +36,10 @@ export function routineToWorkoutDraft(day: RoutineDay, date: DateString = today(
       sets: exercise.sets,
       reps: parseReps(exercise.reps),
       weight_used: exercise.weightKg ?? undefined,
-      target_muscles: [...exercise.target_muscles],
+      target_muscles: exercise.primaryMuscle
+        ? [exercise.primaryMuscle, ...exercise.target_muscles.filter((muscle) => muscle !== exercise.primaryMuscle)]
+        : [...exercise.target_muscles],
+      ...(exercise.primaryMuscle ? { primaryMuscle: exercise.primaryMuscle } : {}),
     })),
   };
 }
@@ -141,9 +144,19 @@ export function overlayRoutineRestSeconds(
   if (!day) return workout;
   return {
     ...workout,
-    exercises: workout.exercises.map((exercise, index) => ({
-      ...exercise,
-      restSeconds: restSecondsFromRoutineDay(exercise.exercise_name, day, index),
-    })),
+    exercises: workout.exercises.map((exercise, index) => {
+      const planned = day.exercises[index];
+      const named =
+        planned && planned.name.trim().toLowerCase() === exercise.exercise_name.trim().toLowerCase()
+          ? planned
+          : day.exercises.find(
+              (row) => row.name.trim().toLowerCase() === exercise.exercise_name.trim().toLowerCase(),
+            );
+      return {
+        ...exercise,
+        restSeconds: restSecondsFromRoutineDay(exercise.exercise_name, day, index),
+        primaryMuscle: named?.primaryMuscle ?? exercise.primaryMuscle ?? null,
+      };
+    }),
   };
 }

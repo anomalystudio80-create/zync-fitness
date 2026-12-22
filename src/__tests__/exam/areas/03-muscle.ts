@@ -2,6 +2,7 @@ import { MUSCLE_GROUPS } from "@/lib/muscles";
 import {
   CLASSIFICATION_REGISTRY_V1,
   CLASSIFICATION_VERSION,
+  CUSTOM_PRIMARY_MUSCLES,
   eventsFromWorkouts,
   isCompletedVolumeSet,
   liveSets,
@@ -273,6 +274,89 @@ export const muscleArea: ExamArea = {
         const unknown = resolveIdentity({ name: "Mystery Band Thing" });
         expect(!unknown.classified && unknown.primary == null, "unknown lift was classified");
         expect(muscleCredits(3, unknown).length === 0, "unknown lift earned muscle credit");
+      },
+    },
+    {
+      id: "3.7",
+      name: "Catalog parity: 83 lifts, hammer press ≠ hammer curl, LatAm aliases (PR #16)",
+      run() {
+        expect(EXERCISE_LIBRARY.length === 83, `library size is ${EXERCISE_LIBRARY.length}, expected 83`);
+        expect(
+          CLASSIFICATION_REGISTRY_V1.length === EXERCISE_LIBRARY.length,
+          "registry and library lengths drifted",
+        );
+        const curl = resolveIdentity({ name: "Hammer Curl" });
+        const press = resolveIdentity({ name: "press pecho hammer" });
+        expect(curl.exercise_key === "hammer_curl" && curl.primary === "biceps", "hammer_curl is not biceps");
+        expect(curl.laterality === "unilateral", "hammer_curl laterality drifted");
+        expect(
+          press.exercise_key === "hammer_strength_chest_press" && press.primary === "chest",
+          "press pecho hammer did not resolve to hammer_strength_chest_press/chest",
+        );
+        expect(press.laterality === "unilateral" && press.load_convention === "per_side", "hammer press stamp drifted");
+        const pec = resolveIdentity({ name: "pec deck" });
+        expect(pec.exercise_key === "pec_deck" && pec.primary === "chest", "pec deck alias failed");
+        const prensa = resolveIdentity({ name: "prensa 45" });
+        expect(prensa.exercise_key === "leg_press_45" && prensa.primary === "quads", "prensa 45 alias failed");
+        for (const name of ["press pecho hammer", "pec deck", "prensa 45"]) {
+          const identity = resolveIdentity({ name, weightKg: 40 });
+          const credits = muscleCredits(1, identity);
+          expect(
+            credits.some((row) => row.role === "primary" && row.units === PRIMARY_CREDIT),
+            `${name} earned 0 primary credit`,
+          );
+        }
+      },
+    },
+    {
+      id: "3.8",
+      name: "Custom exercise with chosen primary muscle earns non-zero MI credit",
+      run() {
+        expect(CUSTOM_PRIMARY_MUSCLES.includes("chest"), "chest missing from custom picker groups");
+        const custom = resolveIdentity({
+          name: "Landmine Twist Press",
+          primaryMuscle: "chest",
+        });
+        expect(custom.classified && custom.primary === "chest", "custom pin did not classify as chest");
+        expect(custom.exercise_key.startsWith("custom:"), `expected custom key, got ${custom.exercise_key}`);
+        const credits = muscleCredits(3, custom);
+        expect(credits.length === 1, `custom credits ${credits.length}`);
+        expect(
+          credits[0]?.muscle === "chest" && credits[0]?.units === 3 * PRIMARY_CREDIT,
+          "custom chest pin earned 0 (or the wrong) primary credit",
+        );
+
+        const session = workout({
+          id: "w-custom-pin",
+          status: "Completed",
+          type: "Workout",
+          date: ON,
+          exercises: [
+            lift({
+              id: "ex-landmine",
+              workout_id: "w-custom-pin",
+              exercise_name: "Landmine Twist Press",
+              sets: 3,
+              reps: 8,
+              weight_used: 30,
+              target_muscles: ["chest"],
+              primaryMuscle: "chest",
+            }),
+          ],
+        });
+        const patches = stimulusPatches(decayedZero(), session, [
+          { workout_exercise_id: "ex-landmine", reps: 8, weight_kg: 30, set_type: "working" },
+          { workout_exercise_id: "ex-landmine", reps: 8, weight_kg: 30, set_type: "working" },
+          { workout_exercise_id: "ex-landmine", reps: 8, weight_kg: 30, set_type: "working" },
+        ]);
+        const chest = patches.find((row) => row.muscle_group === "chest");
+        expect(chest != null && (chest.fatigue_level ?? 0) > 0, "custom chest pin did not paint the body map");
+
+        const bench = resolveIdentity({
+          name: "Barbell Bench Press",
+          primaryMuscle: "glutes",
+        });
+        expect(bench.primary === "chest", "catalog lift let a custom pin override CLASSIFICATION_REGISTRY_V1");
       },
     },
   ],

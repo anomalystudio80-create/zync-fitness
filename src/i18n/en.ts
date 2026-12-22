@@ -1117,6 +1117,8 @@ const en = {
     rpePlaceholder: "Optional (1–10)",
     weight: "Weight (kg)",
     saveExercise: "Save",
+    primaryMuscle: "Primary muscle",
+    primaryMuscleHint: "Pick the group this custom lift works most.",
     err: {
       nameRequired: "Add a name for this exercise.",
       setsInvalid: "Sets must be a whole number from 1 to 30.",

@@ -6,10 +6,20 @@ import {
 } from "@/lib/ghostSets";
 import { persistLoggedExercises } from "@/lib/persistWorkoutLogs";
 import { capturedSide } from "@/lib/setCapture";
-import { nextOpenExercise } from "@/lib/workoutRunner";
+import {
+  generateRoutineFromSplit,
+  overlayRoutineRestSeconds,
+} from "@/lib/routines";
+import {
+  REST_SECONDS,
+  nextOpenExercise,
+  restSecondsForExercise,
+  restSecondsFromRoutineDay,
+  shouldDismissActiveRest,
+} from "@/lib/workoutRunner";
 import { expect, fail, type ExamArea } from "../harness.ts";
 import { excerpt, expectSrcMatch, readSrc } from "../source.ts";
-import { lift } from "../../../../tests/fixtures.ts";
+import { lift, workout } from "../../../../tests/fixtures.ts";
 
 function draft(patch: Partial<SetDraft> & Pick<SetDraft, "confirmed">): SetDraft {
   return {
@@ -205,6 +215,55 @@ export const workoutArea: ExamArea = {
         if (!/setError\(finishError/.test(errorUi)) {
           fail("WorkoutPlayer has no finish error surface — even a thrown confirm failure would be silent");
         }
+      },
+    },
+    {
+      id: "2.9",
+      name: "Rest timer uses exercise.restSeconds and dismisses when the toggle turns off (PR #17)",
+      run() {
+        expect(restSecondsForExercise({ restSeconds: 60 }) === 60, "explicit 60s rest was dropped");
+        expect(restSecondsForExercise({ restSeconds: 0 }) === 0, "0s rest must be allowed");
+        expect(restSecondsForExercise({ restSeconds: null }) === REST_SECONDS, "null rest did not fall back");
+        expect(shouldDismissActiveRest(true, true) === false, "enabled timer dismissed itself");
+        expect(shouldDismissActiveRest(false, true) === true, "toggle-off did not dismiss an active rest");
+        expect(shouldDismissActiveRest(false, false) === false, "idle rest dismissed with the toggle off");
+        expect(
+          restSecondsFromRoutineDay("Barbell Bench Press", {
+            exercises: [{ name: "Barbell Bench Press", restSeconds: 45 }],
+          }) === 45,
+          "routine-day restSeconds was ignored",
+        );
+
+        const routine = generateRoutineFromSplit({
+          kind: "arnold",
+          trainingDays: 3,
+          sessionMinutes: 45,
+          equipment: ["full_gym"],
+        });
+        routine.days[0]!.exercises[0]!.restSeconds = 50;
+        const pending = workout({
+          status: "Pending",
+          type: "Workout",
+          exercises: routine.days[0]!.exercises.map((exercise, position) =>
+            lift({
+              id: `e${position}`,
+              exercise_name: exercise.name,
+              sets: exercise.sets,
+              reps: Number.parseInt(exercise.reps, 10) || 8,
+              target_muscles: [...exercise.target_muscles],
+              position,
+            }),
+          ),
+        });
+        const overlaid = overlayRoutineRestSeconds(pending, routine);
+        expect(overlaid.exercises[0]!.restSeconds === 50, "overlay did not stamp restSeconds");
+
+        const player = readSrc("src/components/session/WorkoutPlayer.tsx");
+        expect(/restSecondsForExercise/.test(player), "WorkoutPlayer dropped restSecondsForExercise");
+        expect(/shouldDismissActiveRest/.test(player), "WorkoutPlayer dropped shouldDismissActiveRest");
+        const timer = readSrc("src/components/session/RestTimer.tsx");
+        expect(/seconds\?:/.test(timer), "RestTimer does not accept per-lift seconds");
+        expect(/shouldDismissActiveRest/.test(timer), "RestTimer does not dismiss when the toggle turns off");
       },
     },
   ],

@@ -64,6 +64,7 @@ export function routineDraftFingerprint(routine: CustomRoutine): string {
         rpe: exercise.rpe,
         weightKg: exercise.weightKg,
         target_muscles: exercise.target_muscles,
+        primaryMuscle: exercise.primaryMuscle ?? null,
       })),
     })),
   });
@@ -193,6 +194,7 @@ export function addExercise(
         ...exercise,
         id: exercise.id ?? createId(),
         target_muscles: normalizeMuscleGroups(exercise.target_muscles),
+        ...(exercise.primaryMuscle ? { primaryMuscle: exercise.primaryMuscle } : {}),
       },
     ],
   }), now);

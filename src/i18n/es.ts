@@ -1123,6 +1123,8 @@ const es: DeepString<Translation> = {
     rpePlaceholder: "Opcional (1-10)",
     weight: "Peso (kg)",
     saveExercise: "Guardar",
+    primaryMuscle: "Músculo principal",
+    primaryMuscleHint: "Elige el grupo que más trabaja este ejercicio.",
     err: {
       nameRequired: "Escribe un nombre para este ejercicio.",
       setsInvalid: "Las series deben ser un número entero de 1 a 30.",

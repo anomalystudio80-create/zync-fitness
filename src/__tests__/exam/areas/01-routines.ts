@@ -1,16 +1,23 @@
 import {
+  addDay,
   addExercise,
   addRoutine,
+  defaultDayName,
   emptyRoutinesState,
   EXERCISE_LIBRARY,
   generateRoutineFromSplit,
+  LIBRARY_MUSCLE_FILTERS,
   libraryForEquipment,
   libraryLiftName,
   matchingRoutineDay,
+  parseExerciseDraft,
+  renameDay,
+  reorderDays,
   routineToWorkoutDraft,
   shouldApplyActiveRoutineToday,
   updateExercise,
 } from "@/lib/routines";
+import { CUSTOM_PRIMARY_MUSCLES } from "@/lib/muscleIntelligence";
 import { previewRows } from "@/lib/preWorkout";
 import { DEMO_USER_ID, mockBackend } from "@/services/mockBackend";
 import { expect, fail, type ExamArea } from "../harness.ts";
@@ -230,6 +237,112 @@ export const routinesArea: ExamArea = {
         if (!/\.in\(\s*"status"\s*,\s*\[\s*"Pending"\s*,\s*"Skipped"\s*\]\s*\)/.test(sql)) {
           fail("supabase createWorkout must only delete Pending/Skipped rows");
         }
+      },
+    },
+    {
+      id: "1.9",
+      name: "ExerciseEditorSheet muscle-group filter chips cover the catalog (PR #16)",
+      run() {
+        expect(
+          LIBRARY_MUSCLE_FILTERS.map((row) => row.id).join(",") ===
+            "all,chest,back,shoulders,arms,legs,core",
+          `filter ids are ${LIBRARY_MUSCLE_FILTERS.map((row) => row.id).join(",")}`,
+        );
+        const sheet = readSrc("src/components/routines/ExerciseEditorSheet.tsx");
+        expect(/exercise-library-filters/.test(sheet), "filter row missing testID");
+        expect(/LIBRARY_MUSCLE_FILTERS\.map/.test(sheet), "sheet does not render LIBRARY_MUSCLE_FILTERS");
+        for (const id of ["all", "chest", "back", "shoulders", "arms", "legs", "core"]) {
+          expect(
+            sheet.includes(`exercise-library-filter-${id}`) ||
+              /exercise-library-filter-\$\{filter\.id\}/.test(sheet),
+            `missing filter chip for ${id}`,
+          );
+        }
+        const es = readSrc("src/i18n/es.ts");
+        expect(/libraryFilter: \{[\s\S]*all: "Todos"/.test(es), "ES filter chips are not LatAm Spanish");
+        expect(/chest: "Pecho"/.test(es), "Pecho chip label missing");
+      },
+    },
+    {
+      id: "1.10",
+      name: "addDay has no hardcoded Nuevo día; editor wires renameDay + reorderDays (PR #17)",
+      run() {
+        const crud = readSrc("src/lib/routines/crud.ts");
+        expect(!/name = "Nuevo día"/.test(crud), "addDay still hardcodes Nuevo día");
+        expect(/defaultDayName/.test(crud) && /t\("routines\.dayName"/.test(crud), "addDay dropped i18n day names");
+        expect(defaultDayName(4) !== "Nuevo día", `defaultDayName(4) is ${defaultDayName(4)}`);
+
+        let state = emptyRoutinesState();
+        const seed = generateRoutineFromSplit({
+          kind: "arnold",
+          trainingDays: 3,
+          sessionMinutes: 45,
+          equipment: ["full_gym"],
+        });
+        state = addRoutine(state, seed, true);
+        state = addDay(state, seed.id);
+        expect(state.routines[0]!.days.length === 4, "addDay did not append");
+        const first = state.routines[0]!.days[0]!;
+        state = renameDay(state, seed.id, first.id, "  Pecho heavy  ");
+        expect(state.routines[0]!.days[0]!.name === "Pecho heavy", "renameDay did not trim");
+        state = addDay(state, seed.id, "Extra");
+        state = reorderDays(state, seed.id, 4, 0);
+        expect(state.routines[0]!.days[0]!.name === "Extra", "reorderDays did not move Extra to day 1");
+
+        const editor = readSrc("app/routines/[routineId].tsx");
+        expect(/reorderDays/.test(editor), "routine editor does not call reorderDays");
+        expect(/routines\.renameDay/.test(editor), "routine editor does not wire day rename");
+        expect(/routines\.moveDayUp/.test(editor) && /routines\.moveDayDown/.test(editor), "move day controls missing");
+      },
+    },
+    {
+      id: "1.11",
+      name: "Custom exercise name shows a primary-muscle picker and persists the pin",
+      run() {
+        expect(CUSTOM_PRIMARY_MUSCLES.length === 11, `picker has ${CUSTOM_PRIMARY_MUSCLES.length} groups`);
+        expect(
+          CUSTOM_PRIMARY_MUSCLES.join(",") ===
+            "chest,back,lats,shoulders,biceps,triceps,quads,hamstrings,glutes,calves,core",
+          `picker groups are ${CUSTOM_PRIMARY_MUSCLES.join(",")}`,
+        );
+        const sheet = readSrc("src/components/routines/ExerciseEditorSheet.tsx");
+        expect(/exercise-primary-muscle-picker/.test(sheet), "custom primary picker missing");
+        expect(/CUSTOM_PRIMARY_MUSCLES\.map/.test(sheet), "picker does not render CUSTOM_PRIMARY_MUSCLES");
+        expect(/isKnownCatalogName/.test(sheet), "picker does not hide for catalog names");
+        const es = readSrc("src/i18n/es.ts");
+        expect(/primaryMuscle: "Músculo principal"/.test(es), "ES primary muscle label missing");
+
+        const parsed = parseExerciseDraft({
+          name: "Landmine Twist Press",
+          sets: "3",
+          reps: "8",
+          restSeconds: "90",
+          rpe: "",
+          weightKg: "30",
+          target_muscles: [],
+          primaryMuscle: "chest",
+        });
+        expect(parsed.ok, "custom draft with primaryMuscle failed to parse");
+        if (!parsed.ok) return;
+        expect(parsed.values.primaryMuscle === "chest", "primaryMuscle did not persist on the draft");
+        expect(
+          parsed.values.target_muscles.length === 1 && parsed.values.target_muscles[0] === "chest",
+          "custom primary was not mirrored into target_muscles",
+        );
+
+        const catalog = parseExerciseDraft({
+          name: "Barbell Bench Press",
+          sets: "3",
+          reps: "8",
+          restSeconds: "90",
+          rpe: "",
+          weightKg: "60",
+          target_muscles: [],
+          primaryMuscle: "glutes",
+        });
+        expect(catalog.ok, "catalog draft failed");
+        if (!catalog.ok) return;
+        expect(catalog.values.primaryMuscle == null, "catalog lift stored a custom primaryMuscle");
       },
     },
   ],

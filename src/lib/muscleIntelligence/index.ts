@@ -34,7 +34,12 @@ export {
   foldName,
   isUnilateralExercise,
   lateralityOfName,
+  customPrimaryOf,
+  isKnownCatalogName,
+  isCustomPrimaryMuscle,
+  CUSTOM_PRIMARY_MUSCLES,
 } from "@/lib/muscleIntelligence/identity";
+export type { CustomPrimaryMuscle } from "@/lib/muscleIntelligence/identity";
 
 export {
   isCompletedVolumeSet,
@@ -81,6 +86,7 @@ export type { SetLike, AdaptOptions } from "@/lib/muscleIntelligence/fromWorkout
 export {
   CLASSIFICATION_REGISTRY_V1,
   lookupClassification,
+  isStampedExerciseKey,
 } from "@/lib/muscleIntelligence/classificationRegistry";
 
 export {
