@@ -1,4 +1,5 @@
 import en from "@/i18n/en";
+import es from "@/i18n/es";
 import type { MuscleGroup } from "@/lib/muscles";
 import { liftFitsEquipment, type SwapGear } from "@/lib/liftSwaps";
 import type { Equipment } from "@/types/database";
@@ -53,6 +54,56 @@ export const EXERCISE_LIBRARY: readonly LibraryLift[] = [
   { id: "cable_crunch", target_muscles: ["core"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
   { id: "plank", target_muscles: ["core"], gear: "bodyweight", defaultSets: 3, defaultReps: "30-45s" },
   { id: "farmer_carry", target_muscles: ["forearms", "core"], gear: "dumbbell", defaultSets: 3, defaultReps: "30-40s" },
+  { id: "dips", target_muscles: ["triceps", "chest", "shoulders"], gear: "bodyweight", defaultSets: 3, defaultReps: "6-10" },
+  // Smart Fit Colombia / LatAm catalog — machines, cables, Smith, free-weight staples.
+  { id: "hammer_strength_chest_press", target_muscles: ["chest", "triceps", "shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "hammer_strength_incline_chest_press", target_muscles: ["chest", "shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "machine_chest_press", target_muscles: ["chest", "triceps", "shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "pec_deck", target_muscles: ["chest"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "db_bench_press", target_muscles: ["chest", "triceps", "shoulders"], gear: "dumbbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "smith_machine_bench_press", target_muscles: ["chest", "triceps", "shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "6-10" },
+  { id: "smith_machine_incline_press", target_muscles: ["chest", "shoulders", "triceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "high_to_low_cable_fly", target_muscles: ["chest"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "low_to_high_cable_fly", target_muscles: ["chest", "shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "hammer_strength_iso_lateral_row", target_muscles: ["back", "lats", "biceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "hammer_strength_iso_lateral_high_row", target_muscles: ["back", "lats", "biceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "hammer_strength_iso_lateral_lat_pulldown", target_muscles: ["lats", "biceps", "back"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "machine_seated_row", target_muscles: ["back", "lats", "biceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "assisted_pull_up", target_muscles: ["lats", "biceps", "back"], gear: "barbell", defaultSets: 3, defaultReps: "6-10" },
+  { id: "straight_arm_pulldown", target_muscles: ["lats"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "chest_supported_row", target_muscles: ["back", "lats", "biceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "t_bar_row", target_muscles: ["back", "lats", "biceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "hammer_strength_shoulder_press", target_muscles: ["shoulders", "triceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "machine_shoulder_press", target_muscles: ["shoulders", "triceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "machine_lateral_raise", target_muscles: ["shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "cable_lateral_raise", target_muscles: ["shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "rear_delt_fly", target_muscles: ["shoulders", "back"], gear: "dumbbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "reverse_pec_deck", target_muscles: ["shoulders", "back"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "preacher_curl_machine", target_muscles: ["biceps"], gear: "barbell", defaultSets: 3, defaultReps: "10-12" },
+  { id: "cable_curl", target_muscles: ["biceps"], gear: "barbell", defaultSets: 3, defaultReps: "10-12" },
+  { id: "ez_bar_curl", target_muscles: ["biceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "incline_db_curl", target_muscles: ["biceps"], gear: "dumbbell", defaultSets: 3, defaultReps: "10-12" },
+  { id: "assisted_dip", target_muscles: ["triceps", "chest", "shoulders"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "machine_triceps_extension", target_muscles: ["triceps"], gear: "barbell", defaultSets: 3, defaultReps: "10-15" },
+  { id: "overhead_cable_triceps_extension", target_muscles: ["triceps"], gear: "barbell", defaultSets: 3, defaultReps: "10-15" },
+  { id: "skull_crusher", target_muscles: ["triceps"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "close_grip_bench_press", target_muscles: ["triceps", "chest"], gear: "barbell", defaultSets: 3, defaultReps: "6-10" },
+  { id: "leg_press_45", target_muscles: ["quads", "glutes"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "hack_squat", target_muscles: ["quads", "glutes"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "linear_hack_squat", target_muscles: ["quads", "glutes"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "smith_machine_squat", target_muscles: ["quads", "glutes", "core"], gear: "barbell", defaultSets: 4, defaultReps: "6-10" },
+  { id: "bulgarian_split_squat", target_muscles: ["quads", "glutes"], gear: "dumbbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "leg_extension", target_muscles: ["quads"], gear: "barbell", defaultSets: 3, defaultReps: "10-15" },
+  { id: "seated_leg_curl", target_muscles: ["hamstrings"], gear: "barbell", defaultSets: 3, defaultReps: "10-15" },
+  { id: "lying_leg_curl", target_muscles: ["hamstrings"], gear: "barbell", defaultSets: 3, defaultReps: "10-15" },
+  { id: "smith_machine_rdl", target_muscles: ["hamstrings", "glutes"], gear: "barbell", defaultSets: 3, defaultReps: "6-10" },
+  { id: "hip_thrust_machine", target_muscles: ["glutes", "hamstrings"], gear: "barbell", defaultSets: 3, defaultReps: "8-12" },
+  { id: "hip_abduction_machine", target_muscles: ["glutes"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "hip_adduction_machine", target_muscles: ["glutes"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "seated_calf_raise", target_muscles: ["calves"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "standing_calf_machine", target_muscles: ["calves"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "machine_crunch", target_muscles: ["core"], gear: "barbell", defaultSets: 3, defaultReps: "12-15" },
+  { id: "hanging_leg_raise", target_muscles: ["core"], gear: "bodyweight", defaultSets: 3, defaultReps: "8-12" },
 ] as const;
 
 export function libraryLiftName(lift: LibraryLift | string): string {
@@ -61,15 +112,77 @@ export function libraryLiftName(lift: LibraryLift | string): string {
   return names[id] ?? id;
 }
 
+/** Spanish (LatAm) label — search/Coach only. Picker display stays English. */
+export function libraryLiftEsName(lift: LibraryLift | string): string {
+  const id = typeof lift === "string" ? lift : lift.id;
+  const names = es.routines.lifts as Record<string, string>;
+  return names[id] ?? id;
+}
+
+export const LIBRARY_MUSCLE_FILTERS = [
+  { id: "all", muscles: null },
+  { id: "chest", muscles: ["chest"] },
+  { id: "back", muscles: ["back", "lats"] },
+  { id: "shoulders", muscles: ["shoulders"] },
+  { id: "arms", muscles: ["biceps", "triceps", "forearms"] },
+  { id: "legs", muscles: ["quads", "hamstrings", "glutes", "calves"] },
+  { id: "core", muscles: ["core"] },
+] as const;
+
+export type LibraryMuscleFilterId = (typeof LIBRARY_MUSCLE_FILTERS)[number]["id"];
+
+function foldSearch(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function liftMatchesMuscleFilter(
+  lift: LibraryLift,
+  filterId: LibraryMuscleFilterId,
+): boolean {
+  const filter = LIBRARY_MUSCLE_FILTERS.find((row) => row.id === filterId);
+  if (!filter || filter.muscles == null) return true;
+  const muscles = filter.muscles as readonly MuscleGroup[];
+  return lift.target_muscles.some((muscle) => muscles.includes(muscle));
+}
+
+export function liftMatchesQuery(
+  lift: LibraryLift,
+  query: string,
+  muscleLabel: (muscle: MuscleGroup) => string,
+): boolean {
+  const needle = foldSearch(query);
+  if (!needle) return true;
+  const haystack = foldSearch(
+    [
+      libraryLiftName(lift),
+      libraryLiftEsName(lift),
+      lift.id.replace(/_/g, " "),
+      ...lift.target_muscles.map((muscle) => muscleLabel(muscle)),
+    ].join(" "),
+  );
+  return haystack.includes(needle);
+}
+
 export function libraryForEquipment(equipment: Equipment[] | undefined): LibraryLift[] {
   return EXERCISE_LIBRARY.filter((lift) => liftFitsEquipment(lift.gear, equipment));
 }
 
 export function findLibraryLift(nameOrId: string): LibraryLift | undefined {
-  const key = nameOrId.trim().toLowerCase();
-  const byId = EXERCISE_LIBRARY.find((lift) => lift.id === key);
+  const key = foldSearch(nameOrId);
+  if (!key) return undefined;
+  const byId = EXERCISE_LIBRARY.find((lift) => lift.id === key || foldSearch(lift.id) === key);
   if (byId) return byId;
-  return EXERCISE_LIBRARY.find((lift) => libraryLiftName(lift).toLowerCase() === key);
+  return EXERCISE_LIBRARY.find(
+    (lift) =>
+      foldSearch(libraryLiftName(lift)) === key || foldSearch(libraryLiftEsName(lift)) === key,
+  );
 }
 
 /** Primary muscle is always the first entry in `target_muscles`. */

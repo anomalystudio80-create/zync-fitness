@@ -18,13 +18,17 @@ import { InlineError } from "@/components/ui/StateViews";
 import { Body, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import {
+  LIBRARY_MUSCLE_FILTERS,
   libraryForEquipment,
   libraryLiftName,
+  liftMatchesMuscleFilter,
+  liftMatchesQuery,
   parseExerciseDraft,
   type ExerciseDraftError,
   type ExerciseDraftErrorField,
   type ExerciseDraftValues,
   type LibraryLift,
+  type LibraryMuscleFilterId,
 } from "@/lib/routines";
 import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
@@ -54,6 +58,7 @@ export function ExerciseEditorSheet({
   const insets = useSafeAreaInsets();
   const library = useMemo(() => libraryForEquipment(equipment), [equipment]);
   const [query, setQuery] = useState("");
+  const [muscleFilter, setMuscleFilter] = useState<LibraryMuscleFilterId>("all");
   const [name, setName] = useState("");
   const [sets, setSets] = useState("3");
   const [reps, setReps] = useState("8-12");
@@ -75,6 +80,7 @@ export function ExerciseEditorSheet({
     setWeight(initial?.weightKg != null ? String(initial.weightKg) : "");
     setMuscles(initial?.target_muscles ? [...initial.target_muscles] : []);
     setQuery("");
+    setMuscleFilter("all");
     setErrors([]);
     setSaving(false);
     // Snapshot fields when the sheet opens; later parent rerenders must not wipe typing.
@@ -131,16 +137,12 @@ export function ExerciseEditorSheet({
   };
 
   const visibleLibrary = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return library;
-    return library.filter((lift) => {
-      const liftName = libraryLiftName(lift).toLowerCase();
-      const muscles = lift.target_muscles
-        .map((muscle) => t(`labels.muscle.${muscle}`).toLowerCase())
-        .join(" ");
-      return liftName.includes(needle) || muscles.includes(needle) || lift.id.replace(/_/g, " ").includes(needle);
-    });
-  }, [library, query]);
+    return library.filter(
+      (lift) =>
+        liftMatchesMuscleFilter(lift, muscleFilter) &&
+        liftMatchesQuery(lift, query, (muscle) => t(`labels.muscle.${muscle}`)),
+    );
+  }, [library, muscleFilter, query]);
 
   const formError = fieldError(errors, "form");
 
@@ -187,6 +189,32 @@ export function ExerciseEditorSheet({
                 testID="exercise-library-search"
                 style={styles.search}
               />
+              <ScrollView
+                horizontal
+                nestedScrollEnabled
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
+                keyboardShouldPersistTaps="handled"
+                testID="exercise-library-filters"
+              >
+                {LIBRARY_MUSCLE_FILTERS.map((filter) => {
+                  const selected = muscleFilter === filter.id;
+                  return (
+                    <Pressable
+                      key={filter.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setMuscleFilter(filter.id)}
+                      style={[styles.filterChip, selected ? styles.filterChipOn : null]}
+                      testID={`exercise-library-filter-${filter.id}`}
+                    >
+                      <Text style={[styles.filterChipText, selected ? styles.filterChipTextOn : null]}>
+                        {t(`routines.libraryFilter.${filter.id}`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
               <ScrollView
                 style={styles.library}
                 nestedScrollEnabled
@@ -350,6 +378,34 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 14,
     marginBottom: 8,
+  },
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingBottom: 8,
+  },
+  filterChip: {
+    minHeight: 32,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterChipOn: {
+    borderColor: ZYNC.orange,
+    backgroundColor: UI.orangeTint,
+  },
+  filterChipText: {
+    ...TYPE.satoshiBold,
+    fontSize: 12,
+    color: ZYNC.ghost,
+  },
+  filterChipTextOn: {
+    color: UI.peach,
   },
   libraryEmpty: { marginTop: 8, fontSize: 13, color: ZYNC.ghost },
   libraryCollapsed: { height: 0, overflow: "hidden", marginBottom: 0, opacity: 0 },
