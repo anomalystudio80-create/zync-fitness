@@ -233,6 +233,7 @@ const en = {
       snack: "Snack",
     },
     freeScanBadge: "1 free",
+    saveError: "Could not save this meal. Nothing was logged. Try again.",
   },
   hud: {
     active: "Active protocol",
@@ -522,6 +523,7 @@ const en = {
     feltA11y: "How the session felt",
     finishCaps: "FINISH SESSION",
     logError: "Could not log this session.",
+    setsSaveError: "Could not save your sets. Check your connection and try again. This workout was not marked completed.",
     logHint: "Tap the check to log a set. Rest starts itself.",
     logSet: "Log set {{n}}",
     logThis: "Log this session",
@@ -1205,6 +1207,8 @@ const en = {
   },
   splash: {
     tagline: "Your AI fitness coach.",
+    loadError: "Could not load your profile.",
+    loadErrorBody: "Check your connection and try again, or sign out.",
   },
 };
 

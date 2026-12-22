@@ -720,6 +720,8 @@ export function emptyWriteLedger(): Ledger {
 }
 
 const MISSING_RPC = /could not find the function|PGRST202|42883|schema cache|does not exist/i;
+const UNIQUE_SET =
+  /23505|duplicate key|unique constraint|workout_sets_exercise_set_index/i;
 
 export function isMissingRpcError(error: unknown): boolean {
   const message =
@@ -733,6 +735,25 @@ export function isMissingRpcError(error: unknown): boolean {
       ? String((error as { code: unknown }).code)
       : "";
   return MISSING_RPC.test(message) || code === "PGRST202" || code === "42883";
+}
+
+/**
+ * Idempotent retry against
+ * `UNIQUE (workout_exercise_id, set_index, COALESCE(side, ''))`.
+ * A conflict means the set (and its MI event) already landed.
+ */
+export function isUniqueSetConflictError(error: unknown): boolean {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "object" && error != null && "message" in error
+        ? String((error as { message: unknown }).message)
+        : String(error);
+  const code =
+    typeof error === "object" && error != null && "code" in error
+      ? String((error as { code: unknown }).code)
+      : "";
+  return code === "23505" || UNIQUE_SET.test(message);
 }
 
 export function writeErrorFromRpc(error: unknown): WorkoutWriteError | null {

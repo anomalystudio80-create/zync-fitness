@@ -13,6 +13,8 @@ export type ParsedFood = {
   grams: number | null;
   matched: boolean;
   certainty: FoodCertainty;
+  /** True when the row started as a photo estimate; survives kcal edits. */
+  photoOrigin?: boolean;
   note: string | null;
   noteKey:
     | "fuel.catalogNote"
@@ -99,11 +101,13 @@ export function applyCalorieCorrection(
     };
   }
   const rounded = Math.round(calories);
+  const photoOrigin = Boolean(food.photoOrigin) || food.certainty === "photo";
   if (food.certainty === "catalog" || food.certainty === "photo" || (food.matched && macrosKnown(food))) {
     return {
       ...food,
       calories: rounded,
       certainty: "corrected",
+      photoOrigin,
       noteKey: "fuel.correctedNote",
     };
   }
@@ -114,6 +118,7 @@ export function applyCalorieCorrection(
     carbs_g: null,
     fat_g: null,
     certainty: "corrected",
+    photoOrigin,
     noteKey: "fuel.correctedNote",
   };
 }

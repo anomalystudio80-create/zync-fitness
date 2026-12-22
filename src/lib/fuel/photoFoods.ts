@@ -12,6 +12,7 @@ export function photoEstimateToFoods(estimate: MealEstimate): ParsedFood[] {
     grams: item.grams,
     matched: true,
     certainty: "photo",
+    photoOrigin: true,
     note: item.portion || null,
     noteKey: null,
   }));

@@ -16,6 +16,7 @@ import {
   getActiveRoutine,
   onPremiumDowngrade,
   parseRoutinesState,
+  shouldApplyPremiumDowngrade,
   preferredFacingForMuscles,
   removeExercise,
   renameRoutine,
@@ -172,6 +173,32 @@ test("active selection and downgrade clear Today drive", () => {
   assert.equal(state.routines.length, 2);
   assert.equal(routineAccess(false).canDriveToday, false);
   assert.equal(routineAccess(true).canEdit, true);
+  assert.equal(
+    shouldApplyPremiumDowngrade({
+      isPremium: false,
+      isLoading: true,
+      activeRoutineId: b.id,
+    }),
+    false,
+    "cold start must not wipe the active routine while RevenueCat is loading",
+  );
+  assert.equal(
+    shouldApplyPremiumDowngrade({
+      isPremium: false,
+      isLoading: false,
+      fetchFailed: true,
+      activeRoutineId: b.id,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldApplyPremiumDowngrade({
+      isPremium: false,
+      isLoading: false,
+      activeRoutineId: b.id,
+    }),
+    true,
+  );
 });
 
 test("routine day converts to a WorkoutDraft for Today", () => {

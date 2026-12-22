@@ -23,6 +23,7 @@ import {
   confirmSetsRpcPayload,
   draftToConfirmInput,
   isMissingRpcError,
+  isUniqueSetConflictError,
   ledgerEventFromRow,
   writeErrorFromRpc,
   type MuscleIntelligenceEventRow,
@@ -482,7 +483,10 @@ class SupabaseBackend implements Backend {
         })),
       );
 
-    if (error) throw new Error(`Failed to save sets: ${error.message}`);
+    if (!error) return;
+    // Idempotent retry: unique (workout_exercise_id, set_index, COALESCE(side, '')).
+    if (isUniqueSetConflictError(error)) return;
+    throw new Error(`Failed to save sets: ${error.message}`);
   }
 
   async getWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
@@ -679,22 +683,31 @@ class SupabaseBackend implements Backend {
   }
 
   async addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry> {
+    const rows = await this.addFuelEntries(userId, [draft]);
+    const row = rows[0];
+    if (!row) throw new Error("Failed to log food");
+    return row;
+  }
+
+  async addFuelEntries(userId: string, drafts: FuelEntryDraft[]): Promise<FuelEntry[]> {
+    if (drafts.length === 0) return [];
     const { data, error } = await getSupabase()
       .from("fuel_entries")
-      .insert({
-        user_id: userId,
-        date: draft.date,
-        slot: draft.slot,
-        name: draft.name.trim(),
-        calories: Math.max(0, Math.round(draft.calories)),
-        protein_g: Math.max(0, Math.round(draft.protein_g)),
-        carbs_g: Math.max(0, Math.round(draft.carbs_g)),
-        fat_g: Math.max(0, Math.round(draft.fat_g)),
-        grams: draft.grams ?? null,
-        source: draft.source ?? "text",
-      })
-      .select("*")
-      .single();
+      .insert(
+        drafts.map((draft) => ({
+          user_id: userId,
+          date: draft.date,
+          slot: draft.slot,
+          name: draft.name.trim(),
+          calories: Math.max(0, Math.round(draft.calories)),
+          protein_g: Math.max(0, Math.round(draft.protein_g)),
+          carbs_g: Math.max(0, Math.round(draft.carbs_g)),
+          fat_g: Math.max(0, Math.round(draft.fat_g)),
+          grams: draft.grams ?? null,
+          source: draft.source ?? "text",
+        })),
+      )
+      .select("*");
 
     return unwrap(data, error, "Failed to log food");
   }

@@ -67,6 +67,7 @@ function accumulateLoad(
   for (const exercise of workout.exercises) {
     const counted = countableSets(setsByExercise.get(exercise.id) ?? []);
     const view = counted.length > 0 ? withSetVolume(exercise, counted) : exercise;
+    if (counted.length === 0 && !hasSummaryVolume(view)) continue;
     const fatigue = recovery ? recoveryFatigue(view) : workoutFatigue(view);
     const growth = recovery ? 0.004 : workoutGrowth(view);
     const identity = resolveIdentity({
@@ -84,6 +85,10 @@ function accumulateLoad(
   }
 
   return byMuscle;
+}
+
+function hasSummaryVolume(exercise: WorkoutExercise): boolean {
+  return (exercise.sets ?? 0) > 0 || (exercise.time_minutes ?? 0) > 0;
 }
 
 function countableSets(rows: readonly StimulusSetRow[]): StimulusSetRow[] {

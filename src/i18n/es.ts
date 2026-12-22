@@ -237,6 +237,7 @@ const es: DeepString<Translation> = {
       snack: "Merienda",
     },
     freeScanBadge: "1 gratis",
+    saveError: "No se pudo guardar esta comida. No se registró nada. Inténtalo de nuevo.",
   },
   hud: {
     active: "Protocolo activo",
@@ -526,6 +527,7 @@ const es: DeepString<Translation> = {
     feltA11y: "Cómo se sintió la sesión",
     finishCaps: "TERMINAR SESIÓN",
     logError: "No se pudo registrar esta sesión.",
+    setsSaveError: "No se pudieron guardar tus series. Revisa tu conexión e inténtalo de nuevo. Este entrenamiento no se marcó como completado.",
     logHint: "Toca el check para registrar una serie. El descanso arranca solo.",
     logSet: "Registrar serie {{n}}",
     logThis: "Registra esta sesión",
@@ -1211,6 +1213,8 @@ const es: DeepString<Translation> = {
   },
   splash: {
     tagline: "Tu entrenador de fitness con IA.",
+    loadError: "No se pudo cargar tu perfil.",
+    loadErrorBody: "Revisa tu conexión e inténtalo de nuevo, o cierra sesión.",
   },
 };
 

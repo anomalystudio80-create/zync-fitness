@@ -10,7 +10,7 @@ import { macroRings, macrosComplete, shouldShowMacroComplete, type MacroRing } f
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Screen } from "@/components/ui/Screen";
-import { EmptyState, ErrorState } from "@/components/ui/StateViews";
+import { EmptyState, ErrorState, InlineError } from "@/components/ui/StateViews";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { PageHeader } from "@/components/ui/SectionHeading";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
@@ -25,14 +25,15 @@ import {
   mealReadyToSave,
   type ParsedFood,
 } from "@/lib/fuel/parseMealText";
-import { entrySourceForFood, persistableFuelName, persistableMacros, sumFuelDay } from "@/lib/fuel/totals";
+import { fuelDraftsFromFoods } from "@/lib/fuel/saveMeal";
+import { sumFuelDay } from "@/lib/fuel/totals";
 import { afterSessionFoods, beforeSessionFoods } from "@/lib/fuel/suggestions";
 import { foodDisplayName } from "@/lib/fuel/displayName";
 import { computeFuelTarget, type ComputedFuelTarget } from "@/lib/fuel/targets";
 import { describeReadiness } from "@/lib/readiness";
 import { ZYNC } from "@/lib/theme";
 import {
-  addFuelEntry,
+  addFuelEntries,
   deleteFuelEntry,
   fetchFuelEntries,
   fetchFuelTarget,
@@ -70,6 +71,7 @@ export default function FuelScreen() {
   const [logSlot, setLogSlot] = useState<FuelSlot | null>(null);
   const [preset, setPreset] = useState<ParsedFood[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!session) {
@@ -175,27 +177,21 @@ export default function FuelScreen() {
   const saveFoods = async (foods: ParsedFood[], source: FuelSource) => {
     if (!session || !logSlot || busy || !mealReadyToSave(foods)) return;
     setBusy(true);
+    setSaveError(null);
     try {
-      for (const food of foods) {
-        const macros = persistableMacros(food);
-        if (!macros) continue;
-        await addFuelEntry(session.userId, {
-          date: today(),
-          slot: logSlot,
-          name: persistableFuelName(food),
-          calories: macros.calories,
-          protein_g: macros.protein_g,
-          carbs_g: macros.carbs_g,
-          fat_g: macros.fat_g,
-          grams: food.grams,
-          source: entrySourceForFood(food, source),
-        });
-      }
+      const drafts = fuelDraftsFromFoods({
+        foods,
+        source,
+        slot: logSlot,
+        date: today(),
+      });
+      await addFuelEntries(session.userId, drafts);
       setLogSlot(null);
       setPreset(null);
       await load();
     } catch (error) {
       if (isMissingFuelTable(error)) setSchemaMissing(true);
+      else setSaveError(t("fuel.saveError"));
     } finally {
       setBusy(false);
     }
@@ -229,6 +225,11 @@ export default function FuelScreen() {
           </View>
         ) : (
           <>
+            {saveError ? (
+              <View className="mt-4 px-5">
+                <InlineError message={saveError} />
+              </View>
+            ) : null}
             <View className="mt-4 px-5">
               <SurfaceCard className="px-4 py-4">
                 {!target ? (

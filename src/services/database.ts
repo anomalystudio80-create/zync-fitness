@@ -1,4 +1,8 @@
 import { today } from "@/lib/dates";
+import {
+  isBioProfileComplete,
+  isProfileComplete,
+} from "@/lib/profileComplete";
 import { FATIGUE, withDecayedFatigue } from "@/lib/fatigue";
 import type { MuscleGroup } from "@/lib/muscles";
 import type { LedgerEvent } from "@/lib/muscleIntelligence/types";
@@ -58,22 +62,7 @@ export function saveProfile(
   return backend.saveProfile(userId, draft);
 }
 
-/** Onboarding is complete once we know enough to program a session. */
-export function isProfileComplete(profile: UserProfile | null): boolean {
-  return Boolean(
-    profile && profile.age !== null && profile.weight_kg !== null,
-  );
-}
-
-/** Sports-science protocol needs sex, a goal, and a training level. */
-export function isBioProfileComplete(profile: UserProfile | null): boolean {
-  return Boolean(
-    profile &&
-      profile.biological_sex &&
-      profile.objective &&
-      profile.experience,
-  );
-}
+export { isBioProfileComplete, isProfileComplete };
 
 // --- muscle states ----------------------------------------------------------
 
@@ -281,6 +270,13 @@ export function addFuelEntry(
   draft: FuelEntryDraft,
 ): Promise<FuelEntry> {
   return backend.addFuelEntry(userId, draft);
+}
+
+export function addFuelEntries(
+  userId: string,
+  drafts: FuelEntryDraft[],
+): Promise<FuelEntry[]> {
+  return backend.addFuelEntries(userId, drafts);
 }
 
 export function deleteFuelEntry(entryId: string): Promise<void> {

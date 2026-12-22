@@ -16,5 +16,8 @@ export default function Index() {
   if (status === "onboarding") {
     return <Redirect href="/onboarding" />;
   }
-  return <Redirect href="/(tabs)" />;
+  if (status === "ready") {
+    return <Redirect href="/(tabs)" />;
+  }
+  return null;
 }

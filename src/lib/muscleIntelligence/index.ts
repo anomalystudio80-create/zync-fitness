@@ -101,6 +101,7 @@ export {
   persistPendingClearedByOverride,
   eventsFromPersistedOrWorkouts,
   isMissingRpcError,
+  isUniqueSetConflictError,
   workoutSetConflictKey,
   resolveAppendWorkoutId,
   CONFIRM_RPC_NAME,

@@ -114,6 +114,9 @@ test("photo estimate rows persist as source photo with an untagged name", () => 
   const edited = applyCalorieCorrection(foods[0]!, 300);
   assert.equal(edited.calories, 300);
   assert.equal(edited.protein_g, 5);
+  assert.equal(edited.certainty, "corrected");
+  assert.equal(edited.photoOrigin, true);
+  assert.equal(entrySourceForFood(edited, "text"), "photo");
   assert.equal(applyCalorieCorrection(foods[0]!, null), foods[0]);
 });
 

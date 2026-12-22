@@ -155,7 +155,8 @@ export type Backend = {
   ): Promise<WorkoutExercise>;
   /**
    * Insert confirmed working sets. Finish never deletes first, so a failed
-   * insert cannot wipe rows. Throws on error; the session logger catches it.
+   * insert cannot wipe rows. Throws on error — the finish path must not mark
+   * the workout Completed when this fails. Unique-index retries are no-ops.
    */
   insertWorkoutSets(
     userId: string,
@@ -187,6 +188,8 @@ export type Backend = {
     to: DateString,
   ): Promise<FuelEntry[]>;
   addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry>;
+  /** All-or-nothing meal insert. Empty drafts are a no-op. */
+  addFuelEntries(userId: string, drafts: FuelEntryDraft[]): Promise<FuelEntry[]>;
   deleteFuelEntry(entryId: string): Promise<void>;
 
   // --- sleep ----------------------------------------------------------------

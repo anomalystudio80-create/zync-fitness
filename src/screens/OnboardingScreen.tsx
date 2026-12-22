@@ -189,17 +189,21 @@ export function OnboardingScreen() {
       await saveCoachStyle({ tone: coachTone, accent: coachAccent });
 
       const active = resolved ?? session;
-      // Show the paywall once, right after the first AI plan lands.
+      if (!active?.userId) {
+        throw new Error(t("bioGate.saveError"));
+      }
+      // Only after the profile upsert succeeds: skip onboarding on reinstall
+      // and show the intro paywall once.
+      await markOnboarded(active.userId);
       await markIntroPaywallPending();
       trackPaywallEvent("onboarding_completed", { objective, equipment: equipment.length });
-      await markOnboarded(active?.userId);
       if (active) {
         await refreshProfile();
       }
       router.replace("/(tabs)");
     } catch (error) {
       setSaveError(
-        error instanceof Error ? error.message : t("profile.saveError"),
+        error instanceof Error ? error.message : t("bioGate.saveError"),
       );
     } finally {
       setSaving(false);

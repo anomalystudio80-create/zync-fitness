@@ -29,8 +29,9 @@ export type LoggedSession = {
 /**
  * Shared finish path for a training session *and* an active-recovery check-in.
  * Writes the per-exercise summary first (stimulus reads the in-memory exercises),
- * then best-effort per-set rows, marks the workout complete, patches fatigue,
- * then re-reads heatmap + history from storage so Flex Card / Progress never
+ * then confirmed sets via `confirm_workout_sets`. A failed confirm throws —
+ * the workout stays Pending so the athlete can retry. Only then mark Completed,
+ * patch fatigue, and re-read heatmap + history so Flex Card / Progress never
  * paint a pre-commit snapshot.
  */
 export async function finishSession(

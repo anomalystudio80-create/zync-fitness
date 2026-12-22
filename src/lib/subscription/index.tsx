@@ -24,6 +24,12 @@ import { CLOSING_OFFERING_ID, pickClosingPackage } from "@/lib/subscription/clos
 import { scheduleTrialReminder } from "@/lib/trialReminder";
 import { t } from "@/i18n";
 import {
+  lastKnownPremiumKey,
+  parseLastKnownPremium,
+  resolveIsPremium,
+  serializeLastKnownPremium,
+} from "@/lib/subscription/premiumState";
+import {
   canRedeemOfferCodes,
   REDEMPTION_REFRESH_DELAYS_MS,
   REDEMPTION_WINDOW_MS,
@@ -70,6 +76,8 @@ type SubscriptionContextValue = {
   isEnabled: boolean;
   isPremium: boolean;
   isLoading: boolean;
+  /** True when the last RevenueCat fetch failed; last-known Premium is kept. */
+  fetchFailed: boolean;
   offering: PurchasesOffering | null;
   /** Packages from the current offering, monthly + yearly first. */
   packages: PurchasesPackage[];
@@ -126,7 +134,13 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [coachCount, setCoachCount] = useState(0);
   const [eligibility, setEligibility] = useState<Record<string, IntroStatus>>({});
   const [closingOffering, setClosingOffering] = useState<PurchasesOffering | null>(null);
+  const [lastKnownPremium, setLastKnownPremium] = useState<boolean | null>(null);
+  const [fetchFailed, setFetchFailed] = useState(false);
   const lastUser = useRef<string | null>(null);
+  const infoRef = useRef<CustomerInfo | null>(null);
+  const lastKnownRef = useRef<boolean | null>(null);
+  infoRef.current = info;
+  lastKnownRef.current = lastKnownPremium;
 
   // Configure once, then follow customer-info updates.
   useEffect(() => {
@@ -150,12 +164,34 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEnabled]);
 
+  // Restore last-known Premium so cold start does not look like a free user.
+  useEffect(() => {
+    if (!userId) {
+      setLastKnownPremium(null);
+      return;
+    }
+    void AsyncStorage.getItem(lastKnownPremiumKey(userId))
+      .then((raw) => setLastKnownPremium(parseLastKnownPremium(raw)))
+      .catch(() => undefined);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || info == null) return;
+    const premium = hasPremium(info);
+    setLastKnownPremium(premium);
+    void AsyncStorage.setItem(
+      lastKnownPremiumKey(userId),
+      serializeLastKnownPremium(premium),
+    ).catch(() => undefined);
+  }, [info, userId]);
+
   // Tie purchases to the Supabase user id; log out on sign-out.
   useEffect(() => {
     if (!isEnabled || !configured) return;
     let active = true;
     const sync = async () => {
       setIsLoading(true);
+      setFetchFailed(false);
       try {
         if (userId && lastUser.current !== userId) {
           const { customerInfo } = await Purchases.logIn(userId);
@@ -178,6 +214,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         if (active) setEligibility(statuses);
       } catch {
         // Offline or store unavailable — stay on last known state.
+        if (active) setFetchFailed(true);
       } finally {
         if (active) setIsLoading(false);
       }
@@ -199,7 +236,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
   }, [userId]);
 
-  const isPremium = fallbackPremium || hasPremium(info);
+  const isPremium = resolveIsPremium({
+    fallbackPremium,
+    fetchedPremium: info == null ? null : hasPremium(info),
+    lastKnownPremium,
+    fetchFailed,
+  });
 
   const refreshOfferings = useCallback(async () => {
     if (!isEnabled || !configured) return;
@@ -251,9 +293,16 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       await Purchases.invalidateCustomerInfoCache();
       const customerInfo = await Purchases.getCustomerInfo();
       setInfo(customerInfo);
+      setFetchFailed(false);
       return hasPremium(customerInfo);
     } catch {
-      return false;
+      setFetchFailed(true);
+      return resolveIsPremium({
+        fallbackPremium,
+        fetchedPremium: infoRef.current == null ? null : hasPremium(infoRef.current),
+        lastKnownPremium: lastKnownRef.current,
+        fetchFailed: true,
+      });
     }
   }, [fallbackPremium, isEnabled]);
 
@@ -355,6 +404,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       isEnabled,
       isPremium,
       isLoading,
+      fetchFailed,
       offering,
       packages,
       freeCoachRemaining: isPremium ? Infinity : Math.max(0, FREE_COACH_MESSAGES - coachCount),
@@ -378,6 +428,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     consumeCoachMessage,
     markCoachQuotaExhausted,
     introOffer,
+    fetchFailed,
     isEnabled,
     isLoading,
     isPremium,

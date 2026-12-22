@@ -1,6 +1,7 @@
 import {
   clampExerciseValue,
   EXERCISE_LIMITS,
+  isTimedExercise,
   type ExerciseLog,
 } from "@/lib/exerciseLog";
 import { playerConfirmFields, playerSetTypeOf } from "@/lib/setCapture";
@@ -169,6 +170,17 @@ export function collectConfirmedSets(
   );
 }
 
+/** Skipped lift or timer: zero completed volume, never a ghosted prescription. */
+export function skippedExerciseLog(exercise: WorkoutExercise): ExerciseLog {
+  return {
+    id: exercise.id,
+    sets: 0,
+    reps: null,
+    weight_used: null,
+    time_minutes: isTimedExercise(exercise) ? 0 : null,
+  };
+}
+
 /** Collapse per-set checkmarks into the exercise row the database stores. */
 export function foldConfirmedSets(
   exercise: WorkoutExercise,
@@ -176,18 +188,54 @@ export function foldConfirmedSets(
   ghost: GhostLoad,
 ): ExerciseLog {
   const done = sets.filter((set) => set.confirmed);
+  if (done.length === 0) return skippedExerciseLog(exercise);
+
   const last = done[done.length - 1];
   const reps = last?.reps ?? ghost.reps ?? exercise.reps;
   const weight = last?.weightKg ?? ghost.weightKg ?? exercise.weight_used;
 
   return {
     id: exercise.id,
-    sets: clampExerciseValue(
-      done.length > 0 ? done.length : exercise.sets,
-      EXERCISE_LIMITS.sets,
-    ),
+    sets: clampExerciseValue(done.length, EXERCISE_LIMITS.sets),
     reps: clampExerciseValue(reps, EXERCISE_LIMITS.reps),
     weight_used: clampExerciseValue(weight, EXERCISE_LIMITS.weight, 1),
     time_minutes: clampExerciseValue(exercise.time_minutes, EXERCISE_LIMITS.time),
   };
+}
+
+/**
+ * Finish logs: skipped lifts and unstarted timers stay at 0 volume so
+ * `confirm_workout_sets` and Muscle Intelligence never credit a ghosted plan.
+ */
+export function finishLogsForExercises(input: {
+  exercises: readonly WorkoutExercise[];
+  setsByExercise: Record<string, SetDraft[]>;
+  ghosts: Record<string, GhostLoad>;
+  timedLogs?: Record<string, ExerciseLog>;
+  timedDone?: Record<string, boolean>;
+}): ExerciseLog[] {
+  return input.exercises.map((exercise) => {
+    if (isTimedExercise(exercise)) {
+      if (input.timedDone?.[exercise.id]) {
+        return (
+          input.timedLogs?.[exercise.id] ?? {
+            id: exercise.id,
+            sets: exercise.sets,
+            reps: exercise.reps,
+            weight_used: exercise.weight_used,
+            time_minutes: exercise.time_minutes,
+          }
+        );
+      }
+      return skippedExerciseLog(exercise);
+    }
+    const ghost =
+      input.ghosts[exercise.id] ??
+      ({ reps: exercise.reps, weightKg: exercise.weight_used } satisfies GhostLoad);
+    return foldConfirmedSets(
+      exercise,
+      input.setsByExercise[exercise.id] ?? emptySets(plannedSetCount(exercise)),
+      ghost,
+    );
+  });
 }
