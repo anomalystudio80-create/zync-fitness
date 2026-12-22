@@ -35,12 +35,13 @@ import { TYPE } from "@/lib/fonts";
 import {
   collectConfirmedSets,
   emptySets,
-  foldConfirmedSets,
+  finishLogsForExercises,
   ghostForExercise,
   plannedSetCount,
   type GhostLoad,
   type SetDraft,
 } from "@/lib/ghostSets";
+import { sessionFinishErrorMessage } from "@/lib/persistWorkoutLogs";
 import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
 import { composeFeedback, FEEL_CHIPS, FEEL_LABEL_KEY, type FeelChip } from "@/lib/negotiate";
 import { UI, ZYNC } from "@/lib/theme";
@@ -179,12 +180,14 @@ export function WorkoutPlayer({
 
   const logs = useMemo(
     () =>
-      exercises.map((exercise) =>
-        isTimedExercise(exercise)
-          ? (timedLogs[exercise.id] ?? toLog(exercise))
-          : foldConfirmedSets(exercise, sets[exercise.id] ?? emptySets(plannedSetCount(exercise)), ghosts[exercise.id] ?? { reps: exercise.reps, weightKg: exercise.weight_used }),
-      ),
-    [exercises, ghosts, sets, timedLogs],
+      finishLogsForExercises({
+        exercises,
+        setsByExercise: sets,
+        ghosts,
+        timedLogs,
+        timedDone,
+      }),
+    [exercises, ghosts, sets, timedDone, timedLogs],
   );
 
   const now = Date.now();
@@ -332,7 +335,7 @@ export function WorkoutPlayer({
         collectConfirmedSets(exercises, sets),
       );
     } catch (finishError) {
-      setError(finishError instanceof Error ? finishError.message : t("session.logError"));
+      setError(sessionFinishErrorMessage(finishError));
     }
   };
 

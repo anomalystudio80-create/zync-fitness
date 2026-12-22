@@ -129,19 +129,19 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
       setProtocolStatus("loading");
       setProtocolError(null);
 
-      if (active) {
-        try {
+      try {
+        if (active) {
           await saveProfile(active.userId, draft);
-        } catch {
-          // Profile row may not exist yet — prefs below still land locally.
         }
+      } catch (error) {
+        setProtocolStatus("idle");
+        throw error instanceof Error ? error : new Error(t("bioGate.saveError"));
       }
 
       await writeLocalPrefs(userId, {
         biologicalSex: sex,
         primaryGoal: bio.primaryGoal,
         fitnessLevel: bio.fitnessLevel,
-        hasOnboarded: true,
       });
       setBio(bio);
       if (active) {

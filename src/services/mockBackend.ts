@@ -947,8 +947,17 @@ class MockBackend implements Backend {
   }
 
   async addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry> {
+    const rows = await this.addFuelEntries(userId, [draft]);
+    const row = rows[0];
+    if (!row) throw new Error("Failed to log food");
+    return row;
+  }
+
+  async addFuelEntries(userId: string, drafts: FuelEntryDraft[]): Promise<FuelEntry[]> {
+    if (drafts.length === 0) return [];
     const db = await this.load();
-    const entry: FuelEntry = {
+    const stamp = new Date().toISOString();
+    const entries: FuelEntry[] = drafts.map((draft) => ({
       id: createId(),
       user_id: userId,
       date: draft.date,
@@ -960,11 +969,11 @@ class MockBackend implements Backend {
       fat_g: Math.max(0, Math.round(draft.fat_g)),
       grams: draft.grams ?? null,
       source: draft.source ?? "text",
-      created_at: new Date().toISOString(),
-    };
-    db.fuel_entries.push(entry);
+      created_at: stamp,
+    }));
+    db.fuel_entries.push(...entries);
     await this.persist();
-    return { ...entry };
+    return entries.map((entry) => ({ ...entry }));
   }
 
   async deleteFuelEntry(entryId: string): Promise<void> {

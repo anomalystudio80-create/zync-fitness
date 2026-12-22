@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
   confirmedSetsForExercise,
   foldConfirmedSets,
+  skippedExerciseLog,
   type SetDraft,
 } from "../src/lib/ghostSets.ts";
 import { persistLoggedExercises } from "../src/lib/persistWorkoutLogs.ts";
@@ -44,6 +45,27 @@ function summaryFrom(log: ExerciseLog, base: WorkoutExercise = exercise): Workou
     time_minutes: log.time_minutes,
   };
 }
+
+test("foldConfirmedSets does not fabricate volume for a skipped exercise", () => {
+  const folded = foldConfirmedSets(
+    exercise,
+    [
+      draft({ reps: 10, weightKg: 50, confirmed: false }),
+      draft({ reps: 8, weightKg: 55, confirmed: false }),
+      draft({ reps: 6, weightKg: 60, confirmed: false }),
+    ],
+    { reps: 8, weightKg: 60 },
+  );
+  assert.deepEqual(folded, skippedExerciseLog(exercise));
+  assert.equal(folded.sets, 0);
+  assert.equal(folded.reps, null);
+  assert.equal(folded.weight_used, null);
+  const rows = confirmedSetsForExercise(exercise, [
+    draft({ reps: 10, weightKg: 50, confirmed: false }),
+    draft({ reps: 8, weightKg: 55, confirmed: false }),
+  ]);
+  assert.equal(rows.length, 0);
+});
 
 test("foldConfirmedSets still stores set count plus the last confirmed reps/weight", () => {
   const folded = foldConfirmedSets(
@@ -130,7 +152,7 @@ test("persistLoggedExercises writes the summary before sets", async () => {
   assert.deepEqual(order, ["summary", "sets"]);
 });
 
-test("a failed sets insert is non-fatal after the summary is saved", async () => {
+test("a failed sets insert fails the finish after the summary is saved", async () => {
   const warnings: unknown[] = [];
   const log: ExerciseLog = {
     id: "ex-bench",
@@ -141,24 +163,24 @@ test("a failed sets insert is non-fatal after the summary is saved", async () =>
   };
   let setsAttempted = false;
 
-  const updated = await persistLoggedExercises(
-    [log],
-    [{ workout_exercise_id: "ex-bench", set_index: 1, reps: 8, weight_kg: 50 }],
-    {
-      writeSummary: async (row) => summaryFrom(row),
-      writeSets: async () => {
-        setsAttempted = true;
-        throw new Error("RLS denied workout_sets");
-      },
-      onSetsError: (error) => warnings.push(error),
-    },
+  await assert.rejects(
+    () =>
+      persistLoggedExercises(
+        [log],
+        [{ workout_exercise_id: "ex-bench", set_index: 1, reps: 8, weight_kg: 50 }],
+        {
+          writeSummary: async (row) => summaryFrom(row),
+          writeSets: async () => {
+            setsAttempted = true;
+            throw new Error("RLS denied workout_sets");
+          },
+          onSetsError: (error) => warnings.push(error),
+        },
+      ),
+    /RLS denied/,
   );
 
   assert.equal(setsAttempted, true);
-  assert.equal(updated.length, 1);
-  assert.equal(updated[0]?.sets, 1);
-  assert.equal(updated[0]?.reps, 8);
-  assert.equal(updated[0]?.weight_used, 50);
   assert.equal(warnings.length, 1);
   assert.match(String(warnings[0]), /RLS denied/);
 });

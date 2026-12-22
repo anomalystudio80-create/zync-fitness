@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+import { isUniqueSetConflictError } from "@/lib/muscleIntelligence/writeProtocol";
 import type { ExerciseLog } from "@/lib/exerciseLog";
 import type { WorkoutExercise, WorkoutSetDraft } from "@/types/database";
 
@@ -10,15 +12,31 @@ export type PersistWorkoutLogIo = {
 export function logWorkoutSetsPersistError(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   console.warn(
-    "[session] workout_sets persist failed; exercise summary was saved",
+    "[session] workout_sets persist failed; workout was not marked Completed",
     message,
   );
 }
 
+/** LatAm Spanish copy for a failed confirm / sets write. Retry is safe. */
+export function sessionFinishErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (
+    /Failed to save sets|confirm_workout_sets|workout_sets persist|AS-64|INVALID_CONFIRMATION|NOT_OWNER|NOT_AUTHENTICATED/i.test(
+      message,
+    )
+  ) {
+    return t("session.setsSaveError");
+  }
+  return error instanceof Error ? error.message : t("session.logError");
+}
+
 /**
- * Finish-path writes: the per-exercise summary is required. Per-set rows are
- * best-effort — a failed insert (RLS, network, unique, …) must not fail the
- * session. Summaries are always flushed before any sets write is attempted.
+ * Finish-path writes: the per-exercise summary is required, then confirmed
+ * `workout_sets` + Muscle Intelligence events. A failed confirm must fail the
+ * finish — never mark the workout Completed with 0 persisted sets.
+ *
+ * Unique-index conflicts on `(workout_exercise_id, set_index, COALESCE(side, ''))`
+ * are treated as success so a retry after a dropped response is idempotent.
  */
 export async function persistLoggedExercises(
   logs: ExerciseLog[],
@@ -34,7 +52,9 @@ export async function persistLoggedExercises(
   try {
     await io.writeSets(setRows);
   } catch (error) {
+    if (isUniqueSetConflictError(error)) return updated;
     (io.onSetsError ?? logWorkoutSetsPersistError)(error);
+    throw error instanceof Error ? error : new Error(String(error));
   }
 
   return updated;

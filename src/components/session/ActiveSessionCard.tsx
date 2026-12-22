@@ -31,6 +31,7 @@ import {
   type GhostLoad,
   type SetDraft,
 } from "@/lib/ghostSets";
+import { sessionFinishErrorMessage } from "@/lib/persistWorkoutLogs";
 import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
 import { muscleLabel } from "@/lib/muscles";
 import {
@@ -169,11 +170,7 @@ export function ActiveSessionCard({
         collectConfirmedSets(workout.exercises, setsByExercise),
       );
     } catch (finishError) {
-      setError(
-        finishError instanceof Error
-          ? finishError.message
-          : t("session.logError"),
-      );
+      setError(sessionFinishErrorMessage(finishError));
     }
   };
 

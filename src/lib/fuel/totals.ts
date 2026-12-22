@@ -69,8 +69,8 @@ export function persistableFuelName(food: ParsedFood): string {
 }
 
 export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): LiveFuelSource {
+  if (food.photoOrigin || food.certainty === "photo") return persistableFuelSource("photo");
   if (food.certainty === "corrected" && !macrosKnown(food)) return "manual";
-  if (food.certainty === "photo") return persistableFuelSource("photo");
   return persistableFuelSource(fallback);
 }
 

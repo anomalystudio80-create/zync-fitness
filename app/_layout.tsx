@@ -10,6 +10,7 @@ import { SubscriptionProvider } from "@/lib/subscription";
 import { useZyncFonts } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
 import { SplashScreen } from "@/screens/SplashScreen";
+import { t } from "@/i18n";
 
 /** Prefer `/` (index → auth redirect) over any screenshot preview route. */
 export const unstable_settings = {
@@ -35,9 +36,19 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { status } = useAuth();
+  const { status, error, retryProfile, signOut } = useAuth();
   // Wait for the brand fonts so text is never measured with a fallback face.
   const fontsReady = useZyncFonts();
+
+  if (status === "profileError") {
+    return (
+      <SplashScreen
+        error={error ?? t("splash.loadError")}
+        onRetry={() => void retryProfile()}
+        onSignOut={() => void signOut()}
+      />
+    );
+  }
 
   if (status === "loading" || !fontsReady) {
     return <SplashScreen />;

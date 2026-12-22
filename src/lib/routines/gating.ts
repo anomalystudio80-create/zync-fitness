@@ -21,6 +21,8 @@ export function routineAccess(isPremium: boolean): RoutineAccess {
   return { canBrowse: true, canEdit: false, canDriveToday: false, readOnly: true };
 }
 
+export { shouldApplyPremiumDowngrade } from "@/lib/subscription/premiumState";
+
 /** Paywall moment id for this feature (also accepted by the paywall route). */
 export const CUSTOM_ROUTINE_MOMENT = "custom_routine" as const;
 

@@ -20,6 +20,7 @@ import {
   getActiveRoutine,
   onPremiumDowngrade,
   readRoutinesState,
+  shouldApplyPremiumDowngrade,
   renameRoutine,
   replaceActiveTemplateRoutine,
   routineAccess,
@@ -53,7 +54,7 @@ const RoutinesContext = createContext<RoutinesContextValue | null>(null);
 
 export function RoutinesProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
-  const { isPremium } = useSubscription();
+  const { isPremium, isLoading: subscriptionLoading, fetchFailed } = useSubscription();
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<RoutinesState>(emptyRoutinesState);
   const access = useMemo(() => routineAccess(isPremium), [isPremium]);
@@ -66,12 +67,19 @@ export function RoutinesProvider({ children }: { children: ReactNode }) {
       return;
     }
     let next = await readRoutinesState(userId);
-    if (!isPremium && next.activeRoutineId) {
+    if (
+      shouldApplyPremiumDowngrade({
+        isPremium,
+        isLoading: subscriptionLoading,
+        fetchFailed,
+        activeRoutineId: next.activeRoutineId,
+      })
+    ) {
       next = await writeRoutinesState(userId, onPremiumDowngrade(next));
     }
     setState(next);
     setReady(true);
-  }, [isPremium, userId]);
+  }, [fetchFailed, isPremium, subscriptionLoading, userId]);
 
   useEffect(() => {
     setReady(false);
