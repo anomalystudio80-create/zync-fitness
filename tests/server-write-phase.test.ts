@@ -621,14 +621,22 @@ test("4. PD-3 stamped classification lookup; unknown exercise earns 0 credit", (
     path.join(root, "supabase/migrations/20261221002000_exercise_classification_registry.sql"),
     "utf8",
   );
+  const expansion = readFileSync(
+    path.join(root, "supabase/migrations/20261221005000_expand_exercise_classifications_smart_fit.sql"),
+    "utf8",
+  );
   assert.match(sql, /NOT APPLIED LIVE/);
+  assert.match(expansion, /NOT APPLIED LIVE/);
   assert.match(sql, /create table if not exists public\.exercise_classifications/);
   assert.match(sql, /primary key \(classification_version, exercise_key\)/);
   assert.match(sql, /muscle-class-1\.0\.0/);
   assert.match(sql, /grant select on table public\.exercise_classifications to authenticated/);
   assert.doesNotMatch(sql, /for insert/);
+  assert.match(expansion, /on conflict \(classification_version, exercise_key\) do nothing/i);
+  assert.doesNotMatch(expansion, /create table/i);
+  const seeded = `${sql}\n${expansion}`;
   for (const row of CLASSIFICATION_REGISTRY_V1) {
-    assert.match(sql, new RegExp(`'${row.exercise_key}'`));
+    assert.match(seeded, new RegExp(`'${row.exercise_key}'`));
   }
 
   const bench = lookupClassification(CLASSIFICATION_VERSION, "barbell_bench_press");
