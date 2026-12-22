@@ -63,7 +63,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:body-art": "node --experimental-strip-types --import ./tests/register.mjs scripts/build-body-art.mts",
-    "test": "node --experimental-strip-types --import ./tests/register.mjs --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --import ./tests/register.mjs --test tests/*.test.ts",
+    "exam": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --import ./tests/register.mjs src/__tests__/exam/run.ts"
   },
   "private": true
 }
