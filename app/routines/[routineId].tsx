@@ -20,6 +20,7 @@ import {
   addExercise,
   removeDay,
   removeExercise,
+  reorderDays,
   reorderExercises,
   replaceRoutine,
   routineDraftFingerprint,
@@ -102,6 +103,10 @@ export default function RoutineEditorScreen() {
     const payload: CustomRoutine = {
       ...draft,
       name: draft.name.trim() || stored?.name || t("routines.blankName"),
+      days: draft.days.map((day, index) => ({
+        ...day,
+        name: day.name.trim() || t("routines.dayName", { n: index + 1 }),
+      })),
     };
     try {
       await replaceState((current) => replaceRoutine(current, payload));
@@ -164,20 +169,78 @@ export default function RoutineEditorScreen() {
           />
 
           <View style={styles.dayTabs}>
-            {draft.days.map((day) => (
-              <Pressable
-                key={day.id}
-                onPress={() => setDayId(day.id)}
-                style={[styles.dayTab, activeDay.id === day.id && styles.dayTabOn]}
-              >
-                <Text style={[styles.dayTabText, activeDay.id === day.id && styles.dayTabTextOn]}>{day.name}</Text>
-              </Pressable>
+            {draft.days.map((day, index) => (
+              <View key={day.id} style={styles.dayTabWrap}>
+                <Pressable
+                  onPress={() => setDayId(day.id)}
+                  style={[styles.dayTab, activeDay.id === day.id && styles.dayTabOn]}
+                >
+                  <Text style={[styles.dayTabText, activeDay.id === day.id && styles.dayTabTextOn]}>{day.name}</Text>
+                </Pressable>
+                {access.canEdit && activeDay.id === day.id && draft.days.length > 1 ? (
+                  <View style={styles.dayReorder}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("routines.moveDayUp")}
+                      disabled={index === 0}
+                      onPress={() =>
+                        applyDraft((current) => reorderDays(current, draft.id, index, Math.max(0, index - 1)))
+                      }
+                    >
+                      <MaterialCommunityIcons
+                        name="chevron-up"
+                        size={20}
+                        color={index === 0 ? ZYNC.line : ZYNC.ghost}
+                      />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("routines.moveDayDown")}
+                      disabled={index === draft.days.length - 1}
+                      onPress={() =>
+                        applyDraft((current) =>
+                          reorderDays(current, draft.id, index, Math.min(draft.days.length - 1, index + 1)),
+                        )
+                      }
+                    >
+                      <MaterialCommunityIcons
+                        name="chevron-down"
+                        size={20}
+                        color={index === draft.days.length - 1 ? ZYNC.line : ZYNC.ghost}
+                      />
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
             ))}
           </View>
 
           <GlowCard style={{ marginTop: 14 }} contentStyle={{ padding: 14 }}>
             <View testID="routine-day-card">
-            <Text style={styles.dayTitle}>{activeDay.name}</Text>
+            {access.canEdit ? (
+              <>
+                <Label>{t("routines.renameDay")}</Label>
+                <TextInput
+                  value={activeDay.name}
+                  accessibilityLabel={t("routines.renameDay")}
+                  onChangeText={(text) => {
+                    setDraft((current) => {
+                      if (!current) return current;
+                      return {
+                        ...current,
+                        days: current.days.map((day) =>
+                          day.id === activeDay.id ? { ...day, name: text } : day,
+                        ),
+                      };
+                    });
+                    setSaveStatus("dirty");
+                  }}
+                  style={styles.dayNameInput}
+                />
+              </>
+            ) : (
+              <Text style={styles.dayTitle}>{activeDay.name}</Text>
+            )}
             <Body style={styles.dayFocus}>{activeDay.focus || " "}</Body>
             {activeDay.exercises.map((exercise, index) => (
               <View key={exercise.id} style={styles.exRow}>
@@ -345,6 +408,22 @@ const styles = StyleSheet.create({
     letterSpacing: CLASH_TRACKING.headline,
   },
   dayTabs: { marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  dayTabWrap: { flexDirection: "row", alignItems: "center", gap: 4 },
+  dayReorder: { flexDirection: "row", alignItems: "center" },
+  dayNameInput: {
+    ...TYPE.clash,
+    marginTop: 8,
+    marginBottom: 4,
+    borderRadius: MERGED.radius.chip,
+    borderWidth: 1,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
+    color: ZYNC.ink,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 20,
+    letterSpacing: CLASH_TRACKING.headline,
+  },
   dayTab: {
     borderRadius: MERGED.radius.pill,
     borderWidth: 1,

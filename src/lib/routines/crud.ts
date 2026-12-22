@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { createId } from "@/lib/id";
 import { normalizeMuscleGroups, type MuscleGroup } from "@/lib/muscles";
 
@@ -122,17 +123,36 @@ export function getActiveRoutine(state: RoutinesState): CustomRoutine | null {
   return state.routines.find((routine) => routine.id === state.activeRoutineId) ?? null;
 }
 
-export function addDay(state: RoutinesState, routineId: string, name = "Nuevo día", now = new Date()): RoutinesState {
+/** Localized default tab name — "Día 4" / "Day 4". Never a hardcoded "Nuevo día". */
+export function defaultDayName(dayNumber: number): string {
+  return t("routines.dayName", { n: Math.max(1, Math.round(dayNumber)) });
+}
+
+export function addDay(state: RoutinesState, routineId: string, name?: string, now = new Date()): RoutinesState {
   return patchRoutine(state, routineId, (routine) => {
+    const dayNumber = routine.days.length + 1;
+    const trimmed = name?.trim();
     const day: RoutineDay = {
       id: createId(),
-      day: routine.days.length + 1,
-      name,
+      day: dayNumber,
+      name: trimmed || defaultDayName(dayNumber),
       focus: "",
       exercises: [],
     };
     return touch({ ...routine, days: [...routine.days, day] }, now);
   });
+}
+
+export function renameDay(
+  state: RoutinesState,
+  routineId: string,
+  dayId: string,
+  name: string,
+  now = new Date(),
+): RoutinesState {
+  const trimmed = name.trim();
+  if (!trimmed) return state;
+  return patchDay(state, routineId, dayId, (day) => ({ ...day, name: trimmed }), now);
 }
 
 export function removeDay(state: RoutinesState, routineId: string, dayId: string, now = new Date()): RoutinesState {

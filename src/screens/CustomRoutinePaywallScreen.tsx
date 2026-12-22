@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   StyleSheet,
   View,
@@ -111,8 +112,9 @@ export function CustomRoutinePaywallScreen() {
       const outcome = await purchase(chosen);
       trackPaywallEvent(outcome === "purchased" ? "purchase_completed" : "purchase_cancelled", props);
       if (outcome === "purchased") close();
-    } catch {
+    } catch (error) {
       trackPaywallEvent("purchase_failed", props);
+      Alert.alert(t("paywall.errorTitle"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(null);
     }
@@ -126,9 +128,14 @@ export function CustomRoutinePaywallScreen() {
         source: moment,
         variant: "custom_routine_carousel",
       });
+      Alert.alert(
+        ok ? t("paywall.restoredTitle") : t("paywall.nothingTitle"),
+        ok ? t("paywall.restoredBody") : t("paywall.nothingBody"),
+      );
       if (ok) close();
-    } catch {
+    } catch (error) {
       trackPaywallEvent("restore_failed", { source: moment, variant: "custom_routine_carousel" });
+      Alert.alert(t("paywall.errorTitle"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(null);
     }

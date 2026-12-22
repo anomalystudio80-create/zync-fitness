@@ -9,10 +9,12 @@ import {
 } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
+import { t } from "@/i18n";
 import { createId } from "@/lib/id";
 import { useSubscription } from "@/lib/subscription";
 import {
   addRoutine,
+  defaultDayName,
   deleteRoutine,
   duplicateRoutine,
   emptyRoutinesState,
@@ -117,7 +119,7 @@ export function RoutinesProvider({ children }: { children: ReactNode }) {
       const now = new Date().toISOString();
       const routine: CustomRoutine = {
         id: createId(),
-        name: name.trim() || "Mi rutina",
+        name: name.trim() || t("routines.blankName"),
         splitKind: "custom",
         source: "custom",
         createdAt: now,
@@ -126,7 +128,7 @@ export function RoutinesProvider({ children }: { children: ReactNode }) {
           {
             id: createId(),
             day: 1,
-            name: "Día 1",
+            name: defaultDayName(1),
             focus: "",
             exercises: [],
           },

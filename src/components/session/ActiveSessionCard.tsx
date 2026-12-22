@@ -14,6 +14,7 @@ import { GhostSetRow, SetLogHeader } from "@/components/session/GhostSetRow";
 import { LogStat } from "@/components/session/LogStat";
 import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
 import { shouldEnterRestAfterSet } from "@/lib/workoutPrefs";
+import { restSecondsForExercise } from "@/lib/workoutRunner";
 import {
   clampExerciseValue,
   EXERCISE_LIMITS,
@@ -63,7 +64,7 @@ export function ActiveSessionCard({
     feedback: string | null,
     setRows?: WorkoutSetDraft[],
   ) => void | Promise<void>;
-  onSetLogged?: () => void;
+  onSetLogged?: (restSeconds?: number) => void;
   logging?: boolean;
 }) {
   const isRecovery = workout.type === "Active Recovery";
@@ -158,7 +159,7 @@ export function ActiveSessionCard({
         ),
       };
     });
-    if (shouldEnterRestAfterSet(restTimerEnabled)) onSetLogged?.();
+    if (shouldEnterRestAfterSet(restTimerEnabled)) onSetLogged?.(restSecondsForExercise(exercise));
   };
 
   const finish = async () => {

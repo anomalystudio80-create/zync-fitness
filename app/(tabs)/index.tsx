@@ -87,6 +87,7 @@ export default function TodayScreen() {
     flexCard,
     dismissFlexCard,
     restNonce,
+    restSeconds,
     startRest,
     clearRest,
     recentWorkouts,
@@ -648,7 +649,7 @@ export default function TodayScreen() {
         </View>
       </ScrollView>
       {restOpen ? (
-        <RestTimer key={restNonce} onDismiss={clearRest} />
+        <RestTimer key={restNonce} seconds={restSeconds} onDismiss={clearRest} />
       ) : null}
       {pending && sessionStarted && !isRecoveryPlan ? (
         <WorkoutPlayer

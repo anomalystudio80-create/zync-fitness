@@ -15,3 +15,35 @@ export function inProfileRange(
 ): boolean {
   return value !== null && value >= limits.min && value <= limits.max;
 }
+
+/**
+ * Age / weight / height are Profile-only and never collected in onboarding.
+ * Blank is valid; a filled value must sit inside the database check bounds.
+ */
+export function isOptionalMetricOk(
+  value: number | null,
+  limits: { min: number; max: number },
+): boolean {
+  return value === null || inProfileRange(value, limits);
+}
+
+/**
+ * Save is allowed when something actually changed, equipment is still
+ * selected, and any filled metrics are in range. Blank metrics do not block
+ * name / goal / equipment edits.
+ */
+export function profileSaveAllowed(input: {
+  dirty: boolean;
+  equipmentCount: number;
+  age: number | null;
+  weight: number | null;
+  height: number | null;
+}): boolean {
+  if (!input.dirty) return false;
+  if (input.equipmentCount < 1) return false;
+  return (
+    isOptionalMetricOk(input.age, PROFILE_LIMITS.age) &&
+    isOptionalMetricOk(input.weight, PROFILE_LIMITS.weight) &&
+    isOptionalMetricOk(input.height, PROFILE_LIMITS.height)
+  );
+}

@@ -10,27 +10,33 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
+import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
 import { TYPE } from "@/lib/fonts";
+import { REST_SECONDS, restSecondsForExercise, shouldDismissActiveRest } from "@/lib/workoutRunner";
 import { ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
 import stopwatchMascot from "../../../assets/mascot-poses/stopwatch.webp";
 
-const REST_DEFAULT = 90;
 const PULSE_MS = 900;
 
 type RestTimerProps = {
   onDismiss: () => void;
+  /** Configured rest for the lift that just finished. Unset → 90s. */
+  seconds?: number | null;
 };
 
 /**
- * Docked rest clock. Parent remounts this (via `key`) to restart at 90s after
- * each logged set. Finish Session sets the parent nonce to 0 so this unmounts
- * and the interval is cleared — it never stays alive across tabs.
+ * Docked rest clock. Parent remounts this (via `key`) to restart after each
+ * logged set, using that lift's restSeconds (90s only when unset). Turning
+ * the rest-timer toggle off dismisses an in-progress countdown. Finish
+ * Session sets the parent nonce to 0 so this unmounts and the interval is
+ * cleared — it never stays alive across tabs.
  */
-export function RestTimer({ onDismiss }: RestTimerProps) {
+export function RestTimer({ onDismiss, seconds }: RestTimerProps) {
   const theme = useSplitTheme();
-  const [left, setLeft] = useState(REST_DEFAULT);
+  const { restTimerEnabled } = useWorkoutPrefs();
+  const [left, setLeft] = useState(() => restSecondsForExercise({ restSeconds: seconds }, REST_SECONDS));
   const [closing, setClosing] = useState(false);
   const dismissed = useRef(false);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -57,6 +63,13 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
       stopTick();
     };
   }, []);
+
+  useEffect(() => {
+    if (!shouldDismissActiveRest(restTimerEnabled, true) || dismissed.current) return;
+    dismissed.current = true;
+    stopTick();
+    onDismiss();
+  }, [onDismiss, restTimerEnabled]);
 
   useEffect(() => {
     if (left > 0 || closing || dismissed.current) return;

@@ -1,7 +1,9 @@
 import { today } from "@/lib/dates";
+import { restSecondsFromRoutineDay } from "@/lib/workoutRunner";
 import type { WorkoutDraft } from "@/services/backendTypes";
 import type { DateString, WorkoutWithExercises } from "@/types/database";
 
+import { defaultDayName } from "./crud";
 import { routineDayMuscleGroups } from "./splits";
 import type { CustomRoutine, RoutineDay } from "./types";
 
@@ -123,5 +125,25 @@ function parseReps(reps: string): number {
 }
 
 function emptyDay(): RoutineDay {
-  return { id: "empty", day: 1, name: "Día 1", focus: "", exercises: [] };
+  return { id: "empty", day: 1, name: defaultDayName(1), focus: "", exercises: [] };
+}
+
+/**
+ * Stamp each pending lift with the active routine day's restSeconds so the
+ * player / RestTimer can honor per-exercise rest without a DB column.
+ */
+export function overlayRoutineRestSeconds(
+  workout: WorkoutWithExercises,
+  routine: CustomRoutine | null,
+): WorkoutWithExercises {
+  if (!routine) return workout;
+  const day = matchingRoutineDay(workout, routine);
+  if (!day) return workout;
+  return {
+    ...workout,
+    exercises: workout.exercises.map((exercise, index) => ({
+      ...exercise,
+      restSeconds: restSecondsFromRoutineDay(exercise.exercise_name, day, index),
+    })),
+  };
 }

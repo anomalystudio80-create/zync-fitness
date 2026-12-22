@@ -33,7 +33,7 @@ import { trainingDisclaimer } from "@/content/legal";
 import { confirmDestructive } from "@/lib/confirm";
 import { objectiveToPrimaryGoal, sexLabel } from "@/lib/bioProfile";
 import { FONTS, TYPE } from "@/lib/fonts";
-import { inProfileRange, PROFILE_LIMITS } from "@/lib/profileLimits";
+import { PROFILE_LIMITS, profileSaveAllowed } from "@/lib/profileLimits";
 import {
   DEFAULT_EQUIPMENT,
   DEFAULT_EXPERIENCE,
@@ -127,15 +127,6 @@ export default function ProfileScreen() {
     profile?.height_cm,
   ]);
 
-  const metricsValid = useMemo(
-    () =>
-      inProfileRange(age, PROFILE_LIMITS.age) &&
-      inProfileRange(weight, PROFILE_LIMITS.weight) &&
-      inProfileRange(height, PROFILE_LIMITS.height) &&
-      equipment.length > 0,
-    [age, equipment.length, height, weight],
-  );
-
   const trimmedName = name.trim();
   const storedName = trimmedName.length > 0 ? trimmedName : null;
 
@@ -149,6 +140,18 @@ export default function ProfileScreen() {
       weight !== profile.weight_kg ||
       height !== profile.height_cm ||
       !sameList(equipment, profile.equipment));
+
+  const canSave = useMemo(
+    () =>
+      profileSaveAllowed({
+        dirty,
+        equipmentCount: equipment.length,
+        age,
+        weight,
+        height,
+      }),
+    [age, dirty, equipment.length, height, weight],
+  );
 
   const weightLimits =
     unit === "lbs"
@@ -166,7 +169,7 @@ export default function ProfileScreen() {
         : weight;
 
   const save = async () => {
-    if (!session || !metricsValid || !dirty) return;
+    if (!session || !profile || !canSave) return;
 
     setSaving(true);
     setError(null);
@@ -398,9 +401,12 @@ export default function ProfileScreen() {
               ))}
             </View>
 
-            <SectionHeading label={t("profile.metrics")} style={{ marginTop: 26 }} />
+            <SectionHeading label={t("profile.metricsOptional")} style={{ marginTop: 26 }} />
+            <Body style={{ marginTop: -4, marginBottom: 10, paddingHorizontal: 4, fontSize: 12, lineHeight: 17, color: ZYNC.ghost }}>
+              {t("profile.metricsHint")}
+            </Body>
             <Segmented
-              accessibilityLabel={t("profile.metrics")}
+              accessibilityLabel={t("profile.metricsOptional")}
               style={{ marginBottom: 12 }}
               options={[
                 { value: "kg", label: "KG" },
@@ -416,7 +422,7 @@ export default function ProfileScreen() {
             />
             <View className="gap-4">
               <MetricField
-                label={t("profile.age")}
+                label={`${t("profile.age")} (${t("profile.optional")})`}
                 unit={t("profile.years")}
                 value={age}
                 onChange={(value) => {
@@ -429,7 +435,7 @@ export default function ProfileScreen() {
                 placeholder="30"
               />
               <MetricField
-                label={t("profile.weight")}
+                label={`${t("profile.weight")} (${t("profile.optional")})`}
                 unit={unit}
                 value={displayWeight}
                 onChange={(value) => {
@@ -450,7 +456,7 @@ export default function ProfileScreen() {
                 placeholder={unit === "lbs" ? "165" : "75"}
               />
               <MetricField
-                label={t("profile.height")}
+                label={`${t("profile.height")} (${t("profile.optional")})`}
                 unit="cm"
                 value={height}
                 onChange={(value) => {
@@ -484,7 +490,7 @@ export default function ProfileScreen() {
               leadingIcon={saved && !dirty ? "check" : undefined}
               style={{ marginTop: 22 }}
               onPress={() => void save()}
-              disabled={!dirty || !metricsValid}
+              disabled={!canSave}
               loading={saving || protocolStatus === "loading"}
             />
 

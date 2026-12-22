@@ -8,6 +8,7 @@ import {
   addDay,
   addExercise,
   addRoutine,
+  defaultDayName,
   clampTrainingDays,
   deleteRoutine,
   duplicateRoutine,
@@ -19,6 +20,7 @@ import {
   shouldApplyPremiumDowngrade,
   preferredFacingForMuscles,
   removeExercise,
+  renameDay,
   renameRoutine,
   reorderDays,
   reorderExercises,
@@ -154,6 +156,11 @@ test("routine CRUD: rename, duplicate, delete, reorder, exercises", () => {
   state = reorderDays(state, seed.id, 3, 0);
   assert.equal(state.routines[0]!.days[0]!.name, "Extra");
   assert.equal(state.routines[0]!.days[0]!.day, 1);
+
+  const extraId = state.routines[0]!.days[0]!.id;
+  state = renameDay(state, seed.id, extraId, "Día extra");
+  assert.equal(state.routines[0]!.days[0]!.name, "Día extra");
+  assert.notEqual(defaultDayName(4), "Nuevo día");
 
   state = deleteRoutine(state, seed.id);
   assert.equal(state.activeRoutineId, null);
