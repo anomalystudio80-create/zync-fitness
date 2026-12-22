@@ -56,6 +56,8 @@ export type ExerciseDraft = {
   weight_used?: number | null;
   time_minutes?: number | null;
   target_muscles: MuscleGroup[];
+  /** Custom-name primary. Catalog lifts leave this unset. */
+  primaryMuscle?: MuscleGroup | null;
 };
 
 export type WorkoutDraft = {

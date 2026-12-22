@@ -97,6 +97,7 @@ export function instanceBundles(
     const identity = resolveIdentity({
       name: sample.payload.exercise_name,
       weightKg: sample.payload.weight_kg,
+      primaryMuscle: sample.payload.primary_muscle,
       override: override?.payload ?? null,
       pendingResolution: isPendingResolutionOpen(events, instanceId, asOf),
     });

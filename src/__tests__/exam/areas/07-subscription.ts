@@ -96,5 +96,21 @@ export const subscriptionArea: ExamArea = {
         );
       },
     },
+    {
+      id: "7.5",
+      name: "CustomRoutinePaywallScreen surfaces StoreKit error alerts (PR #17)",
+      run() {
+        const custom = readSrc("src/screens/CustomRoutinePaywallScreen.tsx");
+        const main = readSrc("src/screens/PaywallScreen.tsx");
+        expect(/Alert\.alert\(t\("paywall\.errorTitle"\)/.test(main), "PaywallScreen dropped the error alert");
+        expect(/Alert\.alert\(t\("paywall\.errorTitle"\)/.test(custom), "custom-routine paywall dropped the error alert");
+        expect(/purchase_failed/.test(custom) && /restore_failed/.test(custom), "custom paywall does not handle StoreKit failures");
+        expect(/paywall\.restoredTitle/.test(custom), "custom paywall dropped restore success");
+        expect(/paywall\.nothingTitle/.test(custom), "custom paywall dropped empty-restore copy");
+        const errorAlerts = custom.match(/Alert\.alert\(t\("paywall\.errorTitle"\)/g) ?? [];
+        expect(errorAlerts.length >= 2, "purchase and restore failures both need an error alert");
+        expect(/errorTitle: "La compra falló"/.test(readSrc("src/i18n/es.ts")), "ES paywall error title drifted");
+      },
+    },
   ],
 };

@@ -23,7 +23,13 @@ export type RoutineExercise = {
   rpe: number | null;
   weightKg: number | null;
   target_muscles: MuscleGroup[];
-};
+  /**
+   * Athlete-chosen primary for a custom (unstamped) name. Catalog lifts
+   * ignore this and keep resolving through CLASSIFICATION_REGISTRY_V1.
+   * Optional so stored v1 routines without the field still parse.
+   */
+  primaryMuscle?: MuscleGroup;
+}
 
 export type RoutineDay = {
   id: string;

@@ -124,6 +124,11 @@ export type SetLoggedPayload = {
   /** Pinned on this exercise instance (PD-3). */
   classification_version: ClassificationVersion;
   completion_evidence: CompletionEvidence | null;
+  /**
+   * Athlete-pinned primary for an unstamped custom name. Catalog lifts omit
+   * this; identity still comes from CLASSIFICATION_REGISTRY_V1.
+   */
+  primary_muscle?: MuscleGroup | null;
 };
 
 export type SetVoidedPayload = {

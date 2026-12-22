@@ -622,6 +622,7 @@ class MockBackend implements Backend {
         time_minutes: exercise.time_minutes ?? null,
         target_muscles: exercise.target_muscles,
         position: index,
+        ...(exercise.primaryMuscle ? { primaryMuscle: exercise.primaryMuscle } : {}),
       });
     });
 

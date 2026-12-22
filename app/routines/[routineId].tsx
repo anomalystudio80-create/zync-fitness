@@ -370,6 +370,7 @@ export default function RoutineEditorScreen() {
                 rpe: editing.rpe,
                 weightKg: editing.weightKg,
                 target_muscles: editing.target_muscles,
+                primaryMuscle: editing.primaryMuscle,
               }
             : null
         }

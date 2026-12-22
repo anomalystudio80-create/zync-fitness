@@ -24,6 +24,7 @@ export function volumeByMuscle(
       const identity = resolveIdentity({
         name: exercise.exercise_name,
         storedMuscles: exercise.target_muscles,
+        primaryMuscle: exercise.primaryMuscle,
         weightKg: exercise.weight_used,
       });
       const tagged = identity.primary

@@ -18,6 +18,11 @@ import { InlineError } from "@/components/ui/StateViews";
 import { Body, Label } from "@/components/ui/Typography";
 import { TYPE } from "@/lib/fonts";
 import {
+  CUSTOM_PRIMARY_MUSCLES,
+  isCustomPrimaryMuscle,
+  isKnownCatalogName,
+} from "@/lib/muscleIntelligence";
+import {
   LIBRARY_MUSCLE_FILTERS,
   libraryForEquipment,
   libraryLiftName,
@@ -32,6 +37,7 @@ import {
 } from "@/lib/routines";
 import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
+import type { MuscleGroup } from "@/lib/muscles";
 import type { Equipment } from "@/types/database";
 import { t } from "@/i18n";
 
@@ -40,6 +46,20 @@ export type { ExerciseDraftValues };
 function fieldError(errors: ExerciseDraftError[], field: ExerciseDraftErrorField): string | undefined {
   const hit = errors.find((error) => error.field === field);
   return hit ? t(hit.messageKey) : undefined;
+}
+
+function showCustomPrimaryPicker(name: string): boolean {
+  return name.trim().length > 0 && !isKnownCatalogName(name);
+}
+
+function initialPrimary(initial?: Partial<ExerciseDraftValues> | null): MuscleGroup | null {
+  const pinned = initial?.primaryMuscle;
+  if (pinned && isCustomPrimaryMuscle(pinned)) return pinned;
+  const first = initial?.target_muscles?.[0];
+  if (first && isCustomPrimaryMuscle(first) && initial?.name && showCustomPrimaryPicker(initial.name)) {
+    return first;
+  }
+  return null;
 }
 
 export function ExerciseEditorSheet({
@@ -66,6 +86,7 @@ export function ExerciseEditorSheet({
   const [rpe, setRpe] = useState("");
   const [weight, setWeight] = useState("");
   const [muscles, setMuscles] = useState<LibraryLift["target_muscles"]>([]);
+  const [primaryMuscle, setPrimaryMuscle] = useState<MuscleGroup | null>(null);
   const [errors, setErrors] = useState<ExerciseDraftError[]>([]);
   const [saving, setSaving] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -79,6 +100,7 @@ export function ExerciseEditorSheet({
     setRpe(initial?.rpe != null ? String(initial.rpe) : "");
     setWeight(initial?.weightKg != null ? String(initial.weightKg) : "");
     setMuscles(initial?.target_muscles ? [...initial.target_muscles] : []);
+    setPrimaryMuscle(initialPrimary(initial));
     setQuery("");
     setMuscleFilter("all");
     setErrors([]);
@@ -107,11 +129,13 @@ export function ExerciseEditorSheet({
     setSets(String(lift.defaultSets));
     setReps(lift.defaultReps);
     setMuscles([...lift.target_muscles]);
+    setPrimaryMuscle(null);
     setErrors([]);
     Keyboard.dismiss();
   };
 
   const save = async () => {
+    const catalog = isKnownCatalogName(name);
     const parsed = parseExerciseDraft({
       name,
       sets,
@@ -119,7 +143,8 @@ export function ExerciseEditorSheet({
       restSeconds: rest,
       rpe,
       weightKg: weight,
-      target_muscles: muscles,
+      target_muscles: catalog ? muscles : primaryMuscle ? [primaryMuscle] : [],
+      primaryMuscle: catalog ? null : primaryMuscle,
     });
     if (!parsed.ok) {
       setErrors(parsed.errors);
@@ -246,6 +271,31 @@ export function ExerciseEditorSheet({
               error={fieldError(errors, "name")}
               testID="exercise-name"
             />
+            {showCustomPrimaryPicker(name) ? (
+              <View style={styles.primaryBlock} testID="exercise-primary-muscle-picker">
+                <Label style={{ marginBottom: 6 }}>{t("routines.primaryMuscle")}</Label>
+                <Body style={styles.primaryHint}>{t("routines.primaryMuscleHint")}</Body>
+                <View style={styles.primaryWrap}>
+                  {CUSTOM_PRIMARY_MUSCLES.map((muscle) => {
+                    const selected = primaryMuscle === muscle;
+                    return (
+                      <Pressable
+                        key={muscle}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => setPrimaryMuscle(muscle)}
+                        style={[styles.primaryChip, selected ? styles.primaryChipOn : null]}
+                        testID={`exercise-primary-muscle-${muscle}`}
+                      >
+                        <Text style={[styles.primaryChipText, selected ? styles.primaryChipTextOn : null]}>
+                          {t(`labels.muscle.${muscle}`)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
             <View style={styles.row}>
               <Field
                 label={t("routines.sets")}
@@ -431,5 +481,34 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: ZYNC.ember,
+  },
+  primaryBlock: { marginTop: 10 },
+  primaryHint: { marginBottom: 8, fontSize: 12, color: ZYNC.ghost },
+  primaryWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  primaryChip: {
+    minHeight: 32,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryChipOn: {
+    borderColor: ZYNC.orange,
+    backgroundColor: UI.orangeTint,
+  },
+  primaryChipText: {
+    ...TYPE.satoshiBold,
+    fontSize: 12,
+    color: ZYNC.ghost,
+  },
+  primaryChipTextOn: {
+    color: UI.peach,
   },
 });

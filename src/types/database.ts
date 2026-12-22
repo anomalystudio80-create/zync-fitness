@@ -98,6 +98,12 @@ export type WorkoutExercise = {
    * column — rest falls back to 90s when this is missing.
    */
   restSeconds?: number | null;
+  /**
+   * Athlete-chosen primary for a custom (unstamped) name. Mirrored into
+   * `target_muscles` so a DB snapshot can recover it. Catalog lifts ignore
+   * this field.
+   */
+  primaryMuscle?: MuscleGroup | null;
 };
 
 export const WORKOUT_SET_SIDES = ["left", "right", "unknown"] as const;

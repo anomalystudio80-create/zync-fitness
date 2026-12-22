@@ -31,6 +31,7 @@ import type {
   SetType,
   SetVoidedPayload,
 } from "@/lib/muscleIntelligence/types";
+import type { MuscleGroup } from "@/lib/muscles";
 import type {
   DateString,
   TimestampString,
@@ -318,6 +319,8 @@ export type ConfirmSetInput = {
   timezone?: string;
   rule_set_version?: string;
   classification_version?: string;
+  /** Custom-name primary. Catalog confirms omit this. */
+  primary_muscle?: MuscleGroup | null;
 };
 
 export type ValidatedConfirmSet = ConfirmSetInput & {
@@ -404,6 +407,7 @@ export type ConfirmSetRpcItem = {
   timezone: string;
   rule_set_version: string;
   classification_version: string;
+  primary_muscle?: MuscleGroup | null;
 };
 
 export function confirmSetRpcItem(
@@ -436,6 +440,7 @@ export function confirmSetRpcItem(
     timezone: tz.timezone,
     rule_set_version: valid.rule_set_version ?? RULE_SET_VERSION,
     classification_version: valid.classification_version ?? CLASSIFICATION_VERSION,
+    ...(valid.primary_muscle ? { primary_muscle: valid.primary_muscle } : {}),
   };
 }
 
@@ -511,6 +516,7 @@ export function persistConfirmedSet(input: {
       capturedAt != null && capturedAt !== ""
         ? { confirmed: true, captured_at: capturedAt }
         : { confirmed: true, captured_at: input.recordedAt },
+    ...(input.item.primary_muscle ? { primary_muscle: input.item.primary_muscle } : {}),
   };
   const event = setLoggedEvent({
     event_id: input.item.id,

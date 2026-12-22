@@ -1,3 +1,4 @@
+import { customPrimaryOf, isKnownCatalogName } from "@/lib/muscleIntelligence/identity";
 import { normalizeMuscleGroups, type MuscleGroup } from "@/lib/muscles";
 
 import { findLibraryLift } from "./exerciseLibrary";
@@ -15,6 +16,8 @@ export type ExerciseDraftValues = {
   rpe: number | null;
   weightKg: number | null;
   target_muscles: MuscleGroup[];
+  /** Set when the name is custom (not in the stamped catalog). */
+  primaryMuscle?: MuscleGroup;
 };
 
 /** Raw sheet fields. Blank RPE / weight are optional. */
@@ -26,6 +29,7 @@ export type ExerciseDraftFields = {
   rpe: string;
   weightKg: string;
   target_muscles?: readonly string[];
+  primaryMuscle?: string | null;
 };
 
 export type ExerciseDraftErrorField =
@@ -78,7 +82,8 @@ function optionalInt(raw: string): "empty" | "invalid" | number {
  *
  * Custom names are allowed without a Biblioteca pick. Muscles are inferred
  * from the library when the name matches; otherwise they stay empty so save
- * still succeeds. Blank RPE is optional; a filled value must be 1–10.
+ * still succeeds unless the athlete pinned a custom primary muscle. Blank RPE
+ * is optional; a filled value must be 1–10.
  */
 export function parseExerciseDraft(input: ExerciseDraftFields): ExerciseDraftResult {
   const errors: ExerciseDraftError[] = [];
@@ -139,7 +144,21 @@ export function parseExerciseDraft(input: ExerciseDraftFields): ExerciseDraftRes
 
   const picked = normalizeMuscleGroups(input.target_muscles ?? []);
   const inferred = findLibraryLift(name)?.target_muscles ?? [];
-  const target_muscles = picked.length > 0 ? picked : [...inferred];
+  const catalog = isKnownCatalogName(name);
+  const pinned = catalog
+    ? null
+    : customPrimaryOf({
+        name,
+        primaryMuscle: input.primaryMuscle,
+        storedMuscles: picked,
+      });
+  const target_muscles = catalog
+    ? picked.length > 0
+      ? picked
+      : [...inferred]
+    : pinned
+      ? [pinned]
+      : [];
 
   return {
     ok: true,
@@ -151,6 +170,7 @@ export function parseExerciseDraft(input: ExerciseDraftFields): ExerciseDraftRes
       rpe,
       weightKg,
       target_muscles,
+      ...(pinned ? { primaryMuscle: pinned } : {}),
     },
   };
 }

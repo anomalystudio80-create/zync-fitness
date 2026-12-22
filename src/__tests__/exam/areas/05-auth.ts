@@ -1,3 +1,4 @@
+import { profileSaveAllowed } from "@/lib/profileLimits";
 import type { UserProfile } from "@/types/database";
 import { expect, type ExamArea } from "../harness.ts";
 import { excerpt, readSrc } from "../source.ts";
@@ -165,6 +166,39 @@ export const authArea: ExamArea = {
           /syncOnboarding/.test(hydrate),
           "onAuthStateChange loads the profile but never calls syncOnboarding, so a restored session on a new device can sit at onboarded=null (Splash) until bootstrap finishes — and never recover if bootstrap already failed.",
         );
+      },
+    },
+    {
+      id: "5.7",
+      name: "Profile Save allows blank age/weight/height; BioProfileGate waits and has Cerrar sesión (PR #17)",
+      run() {
+        expect(
+          profileSaveAllowed({ dirty: true, equipmentCount: 1, age: null, weight: null, height: null }),
+          "blank metrics must still allow saving name/goal/equipment",
+        );
+        expect(
+          !profileSaveAllowed({ dirty: false, equipmentCount: 1, age: null, weight: null, height: null }),
+          "clean form should not enable Save",
+        );
+        expect(
+          !profileSaveAllowed({ dirty: true, equipmentCount: 1, age: 9, weight: null, height: null }),
+          "out-of-range age must still block save",
+        );
+        const profileSrc = readSrc("app/(tabs)/profile.tsx");
+        expect(/profileSaveAllowed/.test(profileSrc), "Profile dropped profileSaveAllowed");
+        expect(/disabled=\{!canSave\}/.test(profileSrc), "Save is not gated on canSave");
+        expect(!/disabled=\{!dirty \|\| !metricsValid\}/.test(profileSrc), "Save still requires filled metrics");
+
+        const provider = readSrc("src/hooks/UserProfileProvider.tsx");
+        expect(/hydrateBioState/.test(provider), "UserProfileProvider dropped hydrateBioState");
+        expect(
+          /hydrated: !session \|\| hydratedFor === session\.userId/.test(provider),
+          "bio hydration flag is gone",
+        );
+        const gate = readSrc("src/components/BioProfileGate.tsx");
+        expect(/if \(!hydrated \|\| isComplete\) return null/.test(gate), "BioProfileGate does not wait for hydration");
+        expect(/profile\.signOut/.test(gate) && /void signOut\(\)/.test(gate), "BioProfileGate has no sign-out");
+        expect(/Cerrar sesión/.test(readSrc("src/i18n/es.ts")), "ES sign-out copy is not Cerrar sesión");
       },
     },
   ],
