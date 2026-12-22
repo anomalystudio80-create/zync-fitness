@@ -21,6 +21,7 @@ import {
   readCoachThread,
   rowsToChatMessages,
   rowsToTrainerTurns,
+  writeCoachThread,
 } from "@/lib/coachThread";
 import { addDays, today } from "@/lib/dates";
 import { createId } from "@/lib/id";
@@ -87,6 +88,8 @@ export type CheckInHandlers = {
   onSessionStarted?: (workout: WorkoutWithExercises) => void;
   /** Workout or rest day actually counted. Today syncs streak + heatmap. */
   onSessionLogged?: (result: LoggedSession) => void;
+  /** Board fetch failed — retry refreshBoard instead of sitting on typing. */
+  onBoardRetry?: () => Promise<void>;
 };
 
 /**
@@ -119,6 +122,10 @@ export function useCheckInChat(
   const lastFailed = useRef<{ text: string | null } | null>(null);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
+  const quickRepliesRef = useRef<string[]>([]);
+  quickRepliesRef.current = quickReplies;
 
   useEffect(() => {
     let cancelled = false;
@@ -131,9 +138,20 @@ export function useCheckInChat(
       return;
     }
     setThreadReady(false);
-    void loadPersistedHistory(profile.id).then((rows) => {
+    void (async () => {
+      const stored = await readCoachThread(profile.id);
+      const rows = await loadPersistedHistory(profile.id);
       if (cancelled) return;
-      if (rows.length > 0) {
+      if (stored && stored.messages.length > 0) {
+        const rolled = stored.date !== today();
+        setMessages(rolled ? [...stored.messages, newDayNotice()] : stored.messages);
+        history.current = (
+          rolled ? [...stored.history, newDayTurn()] : stored.history
+        ).slice(-COACH_HISTORY_MAX);
+        if (stored.quickReplies.length > 0) setQuickReplies(stored.quickReplies);
+        opened.current = true;
+        setIsThinking(false);
+      } else if (rows.length > 0) {
         const rolled = chatHistoryRolledOver(rows);
         setMessages(
           rolled
@@ -149,11 +167,20 @@ export function useCheckInChat(
         setIsThinking(false);
       }
       setThreadReady(true);
-    });
+    })();
     return () => {
       cancelled = true;
     };
   }, [profile?.id, threadKey]);
+
+  useEffect(() => {
+    if (!profile || !threadReady || messages.length === 0) return;
+    void writeCoachThread(profile.id, {
+      messages,
+      history: history.current,
+      quickReplies,
+    }).catch(() => undefined);
+  }, [messages, profile, quickReplies, threadReady]);
 
   const run = useCallback(
     async (userText: string | null) => {
@@ -228,8 +255,13 @@ export function useCheckInChat(
           { sessionMinutes: context.session_minutes },
         );
         lastFailed.current = null;
-        commitTurn(spoken, response, setMessages, setQuickReplies, history);
-        void persistTurn(profile.id, "assistant", response.message);
+        const assistant = commitTurn(spoken, response, setMessages, setQuickReplies, history);
+        void persistTurn(profile.id, "assistant", response.message, {
+          messages: [...messagesRef.current, assistant],
+          history: history.current,
+          quickReplies: response.quick_replies,
+          proposal: assistant.proposal,
+        });
       } catch (error) {
         lastFailed.current = { text: spoken };
         if (error instanceof TrainerError && error.kind === "premium-required") {
@@ -279,7 +311,18 @@ export function useCheckInChat(
   );
 
   useEffect(() => {
-    if (!threadReady || !boardReady || !snapshot || !profile || opened.current) return;
+    if (!threadReady || !boardReady || !profile || opened.current) return;
+    if (!snapshot) {
+      // refreshBoard recovered from a failed fetch — stop "typing..." and offer retry.
+      setIsThinking(false);
+      lastFailed.current = { text: null };
+      setMessages((current) =>
+        current.some((message) => message.kind === "error")
+          ? current
+          : [...current, errorNotice(t("chat.unreachableFriendly"))],
+      );
+      return;
+    }
     opened.current = true;
     if (sessionPending) {
       setIsThinking(false);
@@ -300,6 +343,7 @@ export function useCheckInChat(
       ]);
       return;
     }
+    setMessages((current) => current.filter((message) => message.kind !== "error"));
     void run(null);
   }, [
     activeCustomRoutine,
@@ -352,8 +396,15 @@ export function useCheckInChat(
     const trimmed = text.trim();
     if (!trimmed || isThinking || isLogging) return;
 
-    setMessages((current) => [...current, visibleUser(trimmed)]);
-    if (profile) void persistTurn(profile.id, "user", trimmed);
+    const userMsg = visibleUser(trimmed);
+    setMessages((current) => [...current, userMsg]);
+    if (profile) {
+      void persistTurn(profile.id, "user", trimmed, {
+        messages: [...messagesRef.current, userMsg],
+        history: history.current,
+        quickReplies: quickRepliesRef.current,
+      });
+    }
 
     if (sessionPending && isConfirmGo(trimmed)) {
       setMessages((current) => [
@@ -504,6 +555,10 @@ export function useCheckInChat(
     quickReplies,
     send,
     retryLast: () => {
+      if (!snapshot) {
+        void handlersRef.current.onBoardRetry?.();
+        return;
+      }
       const failed = lastFailed.current;
       if (!failed) return;
       lastFailed.current = null;
@@ -526,15 +581,17 @@ function commitTurn(
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>,
   setQuickReplies: Dispatch<SetStateAction<string[]>>,
   history: MutableRefObject<TrainerTurn[]>,
-) {
+): ChatMessage {
   const assistantText = response.message;
   const next: TrainerTurn[] = [];
   if (userText) next.push({ role: "user", content: userText });
   next.push({ role: "assistant", content: assistantText });
   history.current = [...history.current, ...next].slice(-COACH_HISTORY_MAX);
 
+  const assistant = visibleAssistant(response);
   setQuickReplies(response.quick_replies);
-  setMessages((current) => [...current, visibleAssistant(response)]);
+  setMessages((current) => [...current, assistant]);
+  return assistant;
 }
 
 function markAllProposals(
@@ -728,7 +785,7 @@ async function loadPersistedHistory(userId: string): Promise<CoachMessage[]> {
   try {
     const migrated = await fetchChatHistory(userId, COACH_MESSAGES_MAX);
     if (migrated.length > 0) {
-      await clearCoachThread(userId);
+      // Keep the local thread — it holds proposal cards SQL content cannot restore.
       return migrated;
     }
   } catch {
@@ -760,10 +817,35 @@ async function persistTurn(
   userId: string,
   role: CoachMessage["role"],
   content: string,
+  thread?: {
+    messages: ChatMessage[];
+    history: TrainerTurn[];
+    quickReplies: string[];
+    proposal?: ChatMessage["proposal"];
+  },
 ): Promise<void> {
   try {
     await saveMessage(userId, role, content);
   } catch {
     // The bubble is already on screen; persistence retries on the next turn.
+  }
+  if (!thread) return;
+  try {
+    const messages = thread.proposal
+      ? thread.messages.map((message) =>
+          message.role === "assistant" &&
+          message.text === content &&
+          !message.proposal
+            ? { ...message, proposal: thread.proposal, proposalState: "open" as const }
+            : message,
+        )
+      : thread.messages;
+    await writeCoachThread(userId, {
+      messages,
+      history: thread.history,
+      quickReplies: thread.quickReplies,
+    });
+  } catch {
+    // Proposal metadata lives in the local thread; retry on the next turn.
   }
 }

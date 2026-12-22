@@ -13,6 +13,7 @@ import { TYPE } from "@/lib/fonts";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
 import { coachQuotaBannerState, isCoachExhaustedNotice } from "@/lib/coachQuota";
 import { FREE_COACH_MESSAGES, useSubscription } from "@/lib/subscription";
+import { isConfirmGo } from "@/services/ai/todayPlan";
 import { ZYNC } from "@/lib/theme";
 import type { ChatController } from "@/types/chat";
 
@@ -35,6 +36,12 @@ export default function CoachScreen() {
     return {
       ...chat,
       send: (text: string) => {
+        // Local short-circuits (vamos / let's go on a pending session) never
+        // call the trainer — don't burn a free Coach message for that notice.
+        if (isConfirmGo(text) && chat.sessionPending) {
+          chat.send(text);
+          return;
+        }
         void consumeCoachMessage().then((allowed) => {
           if (allowed) {
             chat.send(text);

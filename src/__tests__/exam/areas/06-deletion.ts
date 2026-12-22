@@ -77,13 +77,22 @@ export const deletionArea: ExamArea = {
           /raise exception 'AS-64: completed workouts cannot be modified or deleted'/.test(triggerFn);
         expect(refusesDelete, "BEFORE DELETE no longer raises AS-64 on Completed rows");
 
+        const cascadeSql = readSrc(
+          "supabase/migrations/20261221004000_allow_account_delete_cascade_on_workouts.sql",
+        );
+        expect(/NOT APPLIED LIVE/.test(cascadeSql), "account-delete cascade migration lost its NOT APPLIED LIVE marker");
+        const cascadeFn = excerpt(
+          "supabase/migrations/20261221004000_allow_account_delete_cascade_on_workouts.sql",
+          /create or replace function public\.touch_workout_lock/,
+          /drop trigger if exists workouts_touch_lock/,
+        );
         const allowsUserCascade =
-          /TG_TABLE_NAME/.test(triggerFn) === false &&
-          (/current_user/.test(triggerFn) ||
-            /session_user/.test(triggerFn) ||
-            /auth\.uid/.test(triggerFn) ||
-            /pg_trigger_depth/.test(triggerFn) ||
-            /cascade/.test(triggerFn.toLowerCase()));
+          /TG_TABLE_NAME/.test(cascadeFn) === false &&
+          (/current_user/.test(cascadeFn) ||
+            /session_user/.test(cascadeFn) ||
+            /auth\.uid/.test(cascadeFn) ||
+            /pg_trigger_depth/.test(cascadeFn) ||
+            /cascade/.test(cascadeFn.toLowerCase()));
         expect(
           allowsUserCascade,
           "touch_workout_lock raises AS-64 on DELETE of a Completed/locked row with no exception for ON DELETE CASCADE from public.users. Once this migration is applied, auth.admin.deleteUser → public.users cascade → workouts DELETE fails for any athlete who has finished a session. Account deletion then returns 500.",

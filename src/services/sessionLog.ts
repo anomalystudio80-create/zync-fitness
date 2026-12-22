@@ -44,7 +44,7 @@ export async function finishSession(
   const alreadyDone = workout.status === "Completed";
   const exercises = alreadyDone
     ? workout.exercises
-    : await persistLogs(workout, logs, setRows);
+    : await persistLogs(workout, logs, setRows.length ? setRows : []);
   const resolved = {
     ...workout,
     exercises,

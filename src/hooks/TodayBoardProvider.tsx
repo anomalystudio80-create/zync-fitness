@@ -143,22 +143,28 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       setBoardReady(false);
       return;
     }
-    const [nextSnapshot, nextToday, nextHistory, pins, night] = await Promise.all([
-      fetchFatigueSnapshot(session.userId),
-      fetchTodayWorkout(session.userId),
-      fetchRecentWorkouts(session.userId, SESSION_HISTORY_LIMIT),
-      readTodayTargets(session.userId),
-      readSleepCheck(session.userId),
-    ]);
-    setSnapshot(nextSnapshot);
-    setTodaySession(nextToday);
-    setRecentWorkouts(nextHistory);
-    setTargetMuscles(pins);
-    setSleepState(night);
-    if (nextToday?.status !== "Pending") {
-      setSessionStarted(false);
+    try {
+      const [nextSnapshot, nextToday, nextHistory, pins, night] = await Promise.all([
+        fetchFatigueSnapshot(session.userId),
+        fetchTodayWorkout(session.userId),
+        fetchRecentWorkouts(session.userId, SESSION_HISTORY_LIMIT),
+        readTodayTargets(session.userId),
+        readSleepCheck(session.userId),
+      ]);
+      setSnapshot(nextSnapshot);
+      setTodaySession(nextToday);
+      setRecentWorkouts(nextHistory);
+      setTargetMuscles(pins);
+      setSleepState(night);
+      if (nextToday?.status !== "Pending") {
+        setSessionStarted(false);
+      }
+      setBoardReady(true);
+    } catch {
+      // Coach waits on boardReady. A failed fetch must still leave a retry
+      // path instead of sitting on "typing..." forever.
+      setBoardReady(true);
     }
-    setBoardReady(true);
   }, [session]);
 
   useEffect(() => {
@@ -286,6 +292,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
       onSessionLogged: (result) => {
         void applyLogged(result);
       },
+      onBoardRetry: () => refreshBoard(),
     },
     todaySession?.status === "Pending",
     targetMuscles,

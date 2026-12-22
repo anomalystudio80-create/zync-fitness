@@ -44,13 +44,7 @@ export function matchingRoutineDay(
   routine: CustomRoutine,
 ): RoutineDay | null {
   if (workout.type !== "Workout") return null;
-  const pendingFp = fingerprint(workout.exercises.map((exercise) => exercise.exercise_name));
-  if (!pendingFp) return null;
-  return (
-    routine.days.find(
-      (day) => fingerprint(day.exercises.map((exercise) => exercise.name)) === pendingFp,
-    ) ?? null
-  );
+  return routine.days.find((day) => pendingMatchesRoutineDay(workout, day)) ?? null;
 }
 
 /**
@@ -121,14 +115,6 @@ function completedTrainingCount(recent: WorkoutWithExercises[], before: DateStri
     }
   }
   return dates.size;
-}
-
-function fingerprint(names: readonly string[]): string {
-  return names
-    .map((name) => name.trim().toLowerCase())
-    .filter(Boolean)
-    .sort()
-    .join("|");
 }
 
 function parseReps(reps: string): number {

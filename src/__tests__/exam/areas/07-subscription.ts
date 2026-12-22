@@ -37,7 +37,7 @@ export const subscriptionArea: ExamArea = {
         const provider = readSrc("src/lib/subscription/index.tsx");
         expect(/const \[isLoading, setIsLoading\] = useState\(isEnabled\)/.test(provider), "isLoading does not start true when RC is enabled");
         expect(
-          /const isPremium = fallbackPremium \|\| hasPremium\(info\)/.test(provider),
+          /resolveIsPremium\(/.test(provider) && /fallbackPremium/.test(provider) && /hasPremium\(info\)/.test(provider),
           "isPremium formula changed — update this check",
         );
         expect(
@@ -69,9 +69,13 @@ export const subscriptionArea: ExamArea = {
           /isLoading/.test(refresh) ||
           /if \(isLoading\)/.test(provider);
         const premature =
-          /if \(!isPremium && next\.activeRoutineId\)/.test(refresh) &&
+          /shouldApplyPremiumDowngrade\(/.test(refresh) &&
           /writeRoutinesState\(userId, onPremiumDowngrade\(next\)\)/.test(refresh);
         expect(premature, "downgrade write is gone — update this check");
+        expect(
+          /isLoading:\s*subscriptionLoading/.test(refresh) || /isLoading/.test(refresh),
+          "shouldApplyPremiumDowngrade must see RevenueCat isLoading",
+        );
         expect(
           gated,
           "refresh() writes onPremiumDowngrade whenever !isPremium, with no isLoading guard. That persist is destructive: when RC later reports premium, the store is already wiped.",

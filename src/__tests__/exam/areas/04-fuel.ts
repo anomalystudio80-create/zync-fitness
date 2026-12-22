@@ -123,16 +123,16 @@ export const fuelArea: ExamArea = {
       name: "Multi-food save does not silently keep partial inserts on error",
       run() {
         const save = excerpt("app/(tabs)/fuel.tsx", /const saveFoods = async/, /const remove = async/);
-        const sequential = /for \(const food of foods\)/.test(save) && /await addFuelEntry/.test(save);
-        expect(sequential, "saveFoods is no longer a sequential addFuelEntry loop — update this check");
-        const hasRollback =
-          /transaction/.test(save) ||
-          /rollback/.test(save) ||
-          /deleteFuelEntry/.test(save) ||
-          /Promise\.all/.test(save);
+        const batch = /await addFuelEntries/.test(save) && /fuelDraftsFromFoods/.test(save);
+        expect(batch, "saveFoods is no longer a sequential addFuelEntry loop — update this check");
         expect(
-          hasRollback,
-          "saveFoods awaits addFuelEntry one food at a time with no rollback. If food 2 throws, food 1 is already inserted; catch only sets schemaMissing for a missing table.",
+          !/for \(const food of foods\)/.test(save),
+          "saveFoods fell back to a sequential addFuelEntry loop, which can keep food 1 if food 2 throws",
+        );
+        const live = readSrc("src/services/supabaseBackend.ts");
+        expect(
+          /async addFuelEntries/.test(live) && /\.insert\(\s*drafts\.map/.test(live),
+          "addFuelEntries must insert the whole meal in one statement so a failure keeps nothing",
         );
       },
     },
