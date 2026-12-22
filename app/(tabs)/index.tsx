@@ -40,7 +40,7 @@ import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { muscleLabel } from "@/lib/muscles";
 import { matchingProtocolDay, protocolDayMuscleGroups } from "@/lib/protocolSession";
-import { matchingRoutineDay, routineDayMuscleGroups } from "@/lib/routines";
+import { customSessionTitle, routineDayMuscleGroups } from "@/lib/routines";
 import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
 import { estimateWorkoutDuration } from "@/lib/sessionDuration";
 import { describeStreak } from "@/lib/streaks";
@@ -249,8 +249,7 @@ export default function TodayScreen() {
     if (!workout) return t("today.noPlan");
     if (workout.type === "Active Recovery") return t("proposal.recovery");
     if (activeCustomRoutine) {
-      const customMatch = matchingRoutineDay(workout, activeCustomRoutine);
-      if (customMatch) return customMatch.name;
+      return customSessionTitle(workout, activeCustomRoutine, selectedProtocolDay, recentWorkouts);
     }
     const matched = protocol ? matchingProtocolDay(workout, protocol) : null;
     return matched?.title ?? protocolDay?.title ?? workout.exercises[0]?.exercise_name ?? t("progress.plannedWorkout");

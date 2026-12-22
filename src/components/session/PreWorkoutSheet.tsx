@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useMemo } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { useId, useMemo } from "react";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, View, type ImageSourcePropType } from "react-native";
+import Svg, { Defs, Ellipse, FeGaussianBlur, Filter, RadialGradient, Stop } from "react-native-svg";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,7 +10,7 @@ import { Text } from "@/components/ui/ScaledText";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
-import { TYPE } from "@/lib/fonts";
+import { CLASH_TRACKING, TYPE } from "@/lib/fonts";
 import { pepTalkIndex, previewRows, type PreviewRow } from "@/lib/preWorkout";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
@@ -80,7 +81,7 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
               </Text>
               <Text style={styles.sub}>{t("preWorkout.sub")}</Text>
             </View>
-            <Image source={theme.mascot} style={styles.mascot} resizeMode="contain" />
+            <PreWorkoutMascot source={theme.mascot} accent={theme.a} secondary={theme.b} />
           </View>
 
           <View style={[styles.card, { borderColor: `${theme.a}40` }]}>
@@ -132,6 +133,55 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
   );
 }
 
+/** Asset is 560×747. Match that aspect so contain never letterboxes a dark box. */
+const MASCOT_H = 148;
+const MASCOT_W = Math.round((MASCOT_H * 560) / 747);
+const MASCOT_BLOOM = 22;
+
+function PreWorkoutMascot({
+  source,
+  accent,
+  secondary,
+}: {
+  source: ImageSourcePropType;
+  accent: string;
+  secondary: string;
+}) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const svgW = MASCOT_W + MASCOT_BLOOM * 2;
+  const svgH = MASCOT_H + MASCOT_BLOOM * 2;
+  return (
+    <View style={styles.mascotWrap} pointerEvents="none" testID="pre-workout-mascot">
+      <Svg
+        width={svgW}
+        height={svgH}
+        style={{ position: "absolute", top: -MASCOT_BLOOM, left: -MASCOT_BLOOM }}
+        pointerEvents="none"
+      >
+        <Defs>
+          <Filter id={`preSoft${uid}`} x="-50%" y="-50%" width="200%" height="200%">
+            <FeGaussianBlur stdDeviation="12" />
+          </Filter>
+          <RadialGradient id={`preGlow${uid}`} cx="50%" cy="42%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor={secondary} stopOpacity={0.28} />
+            <Stop offset="0.55" stopColor={accent} stopOpacity={0.1} />
+            <Stop offset="1" stopColor={ZYNC.obsidian} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse
+          cx={MASCOT_BLOOM + MASCOT_W * 0.5}
+          cy={MASCOT_BLOOM + MASCOT_H * 0.42}
+          rx={MASCOT_W * 0.42}
+          ry={MASCOT_H * 0.38}
+          fill={`url(#preGlow${uid})`}
+          filter={`url(#preSoft${uid})`}
+        />
+      </Svg>
+      <Image source={source} style={styles.mascot} resizeMode="contain" />
+    </View>
+  );
+}
+
 function planLabel(row: PreviewRow): string {
   if (row.kind === "timed") return t("common.minutes", { count: row.minutes });
   return row.reps != null
@@ -160,14 +210,28 @@ const styles = StyleSheet.create({
     minHeight: 132,
   },
   heroCopy: { flex: 1, minWidth: 0, paddingBottom: 8 },
-  mascot: {
-    width: 118,
-    height: 148,
+  mascotWrap: {
+    width: MASCOT_W,
+    height: MASCOT_H,
     marginRight: -6,
     marginBottom: -8,
+    overflow: "visible",
+    backgroundColor: "transparent",
+  },
+  mascot: {
+    width: MASCOT_W,
+    height: MASCOT_H,
+    backgroundColor: "transparent",
   },
   kicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase" },
-  pep: { ...TYPE.clash, marginTop: 6, fontSize: 32, lineHeight: 36, letterSpacing: -1, color: ZYNC.ink },
+  pep: {
+    ...TYPE.clash,
+    marginTop: 6,
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: CLASH_TRACKING.display,
+    color: ZYNC.ink,
+  },
   sub: { ...TYPE.satoshi, marginTop: 8, fontSize: 14, lineHeight: 20, color: UI.softInk },
   card: {
     marginTop: 18,
@@ -178,7 +242,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingBottom: 8,
   },
-  cardTitle: { ...TYPE.clash, fontSize: 22, lineHeight: 26, letterSpacing: -0.5, color: ZYNC.ink },
+  cardTitle: { ...TYPE.clash, fontSize: 22, lineHeight: 26, letterSpacing: CLASH_TRACKING.headline, color: ZYNC.ink },
   cardMeta: { ...TYPE.satoshiBold, marginTop: 6, fontSize: 13, color: ZYNC.ghost },
   list: { marginTop: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13 },

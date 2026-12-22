@@ -285,6 +285,10 @@ test("mid-day apply only when the session has not started", () => {
   assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: false, todayStatus: "none" }), true);
   assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: true, todayStatus: "Pending" }), false);
   assert.equal(shouldApplyActiveRoutineToday({ sessionStarted: false, todayStatus: "Completed" }), false);
+  assert.equal(
+    shouldApplyActiveRoutineToday({ sessionStarted: false, todayStatus: "Pending", locked: true }),
+    false,
+  );
 });
 
 test("splitDayBlueprints expose day ids and muscles for the carousel", () => {
