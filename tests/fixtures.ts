@@ -11,6 +11,7 @@ export function workout(
     date: patch.date ?? "2026-11-09",
     user_feedback: patch.user_feedback ?? null,
     created_at: patch.created_at ?? "2026-11-09T12:00:00.000Z",
+    locked_at: patch.locked_at,
     exercises: patch.exercises ?? [],
   };
 }

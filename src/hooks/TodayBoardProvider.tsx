@@ -14,10 +14,15 @@ import {
   matchingProtocolDay,
   retargetProtocolDraft,
 } from "@/lib/protocolSession";
+import { isWorkoutLocked } from "@/lib/muscleIntelligence/writeProtocol";
 import {
   activeRoutineDay,
   matchingRoutineDay,
+  pendingMatchesRoutineDay,
+  pendingWorkoutNeedsRoutineSync,
   routineDayByNumber,
+  routineDayForPendingSync,
+  routineSyncStamp,
   routineToWorkoutDraft,
   shouldApplyActiveRoutineToday,
   type CustomRoutine,
@@ -426,26 +431,34 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     [activeCustomRoutine, session, sessionStarted, todaySession],
   );
 
-  // Mid-day activate: replace Today only when the session hasn't started.
-  const lastAppliedRoutineId = useRef<string | null>(null);
+  // Activate / edit: replace Today when the pending row is stale, never when locked.
+  const lastAppliedRoutineStamp = useRef<string | null>(null);
   useEffect(() => {
-    if (!session || !activeCustomRoutine || !routinesReady || pickingDay.current) return;
-    if (lastAppliedRoutineId.current === activeCustomRoutine.id) return;
-    if (
-      !shouldApplyActiveRoutineToday({
-        sessionStarted,
-        todayStatus: todaySession?.status ?? (todaySession ? undefined : "none"),
-      })
-    ) {
-      lastAppliedRoutineId.current = activeCustomRoutine.id;
+    if (!session || !activeCustomRoutine || !routinesReady || pickingDay.current || queueing.current) {
       return;
     }
-    if (todaySession && matchingRoutineDay(todaySession, activeCustomRoutine)) {
-      lastAppliedRoutineId.current = activeCustomRoutine.id;
+    const stamp = routineSyncStamp(activeCustomRoutine);
+    const day = routineDayForPendingSync(
+      activeCustomRoutine,
+      todaySession,
+      selectedProtocolDay,
+      recentWorkouts,
+    );
+    const locked = isWorkoutLocked(todaySession);
+    const inSync = Boolean(todaySession && pendingMatchesRoutineDay(todaySession, day));
+    const needsSync = pendingWorkoutNeedsRoutineSync({
+      sessionStarted,
+      todayStatus: todaySession?.status ?? (todaySession ? undefined : "none"),
+      locked,
+      inSync,
+    });
+    if (!needsSync) {
+      lastAppliedRoutineStamp.current = stamp;
       return;
     }
-    const day = activeRoutineDay(activeCustomRoutine, recentWorkouts);
-    lastAppliedRoutineId.current = activeCustomRoutine.id;
+    // One create per routine save. Catch clears the stamp so a failed insert retries.
+    if (lastAppliedRoutineStamp.current === stamp) return;
+    lastAppliedRoutineStamp.current = stamp;
     queueing.current = true;
     void createWorkout(session.userId, routineToWorkoutDraft(day))
       .then((workout) => {
@@ -454,7 +467,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
         setSessionStarted(false);
       })
       .catch(() => {
-        lastAppliedRoutineId.current = null;
+        lastAppliedRoutineStamp.current = null;
       })
       .finally(() => {
         queueing.current = false;
@@ -463,6 +476,7 @@ export function TodayBoardProvider({ children }: { children: ReactNode }) {
     activeCustomRoutine,
     recentWorkouts,
     routinesReady,
+    selectedProtocolDay,
     session,
     sessionStarted,
     todaySession,

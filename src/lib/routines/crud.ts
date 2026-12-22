@@ -37,6 +37,37 @@ export function replaceActiveTemplateRoutine(
   };
 }
 
+/**
+ * Replace one routine in place (editor Save). Always bumps `updatedAt` so
+ * Today can resync the pending workout even when the athlete taps Save
+ * without further edits.
+ */
+export function replaceRoutine(state: RoutinesState, routine: CustomRoutine, now = new Date()): RoutinesState {
+  return patchRoutine(state, routine.id, () => touch(structuredClone(routine), now));
+}
+
+/** Stable snapshot of editor-visible fields — ignores timestamps. */
+export function routineDraftFingerprint(routine: CustomRoutine): string {
+  return JSON.stringify({
+    name: routine.name.trim(),
+    days: routine.days.map((day) => ({
+      id: day.id,
+      name: day.name,
+      focus: day.focus,
+      exercises: day.exercises.map((exercise) => ({
+        id: exercise.id,
+        name: exercise.name,
+        sets: exercise.sets,
+        reps: exercise.reps,
+        restSeconds: exercise.restSeconds,
+        rpe: exercise.rpe,
+        weightKg: exercise.weightKg,
+        target_muscles: exercise.target_muscles,
+      })),
+    })),
+  });
+}
+
 export function renameRoutine(state: RoutinesState, routineId: string, name: string, now = new Date()): RoutinesState {
   const trimmed = name.trim();
   if (!trimmed) return state;

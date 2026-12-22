@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,15 +13,19 @@ import { Screen } from "@/components/ui/Screen";
 import { Body, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoutines } from "@/hooks/RoutinesProvider";
-import { TYPE } from "@/lib/fonts";
+import { CLASH_TRACKING, TYPE } from "@/lib/fonts";
+import { haptics } from "@/lib/haptics";
 import {
   addDay,
   addExercise,
   removeDay,
   removeExercise,
-  renameRoutine,
   reorderExercises,
+  replaceRoutine,
+  routineDraftFingerprint,
   updateExercise,
+  type CustomRoutine,
+  type RoutinesState,
 } from "@/lib/routines";
 import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
@@ -29,19 +33,90 @@ import { t } from "@/i18n";
 
 export default function RoutineEditorScreen() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const { routineId } = useLocalSearchParams<{ routineId: string }>();
   const { profile } = useAuth();
   const { state, access, replaceState, activate } = useRoutines();
-  const routine = useMemo(
+  const stored = useMemo(
     () => state.routines.find((row) => row.id === routineId) ?? null,
     [routineId, state.routines],
+  );
+  const [draft, setDraft] = useState<CustomRoutine | null>(() =>
+    stored ? structuredClone(stored) : null,
   );
   const [dayId, setDayId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editExerciseId, setEditExerciseId] = useState<string | null>(null);
-  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"clean" | "dirty" | "saving" | "saved">("clean");
 
-  if (!routine) {
+  useEffect(() => {
+    if (!stored) {
+      setDraft(null);
+      return;
+    }
+    if (saveStatus === "dirty" || saveStatus === "saving") return;
+    setDraft(structuredClone(stored));
+  }, [saveStatus, stored]);
+
+  const dirty = Boolean(
+    stored && draft && routineDraftFingerprint(stored) !== routineDraftFingerprint(draft),
+  );
+
+  useEffect(() => {
+    if (dirty && saveStatus !== "dirty" && saveStatus !== "saving") setSaveStatus("dirty");
+    if (!dirty && saveStatus === "dirty") setSaveStatus("clean");
+  }, [dirty, saveStatus]);
+
+  useEffect(() => {
+    const sub = navigation.addListener("beforeRemove", (event) => {
+      if (!dirty || saveStatus === "saving") return;
+      event.preventDefault();
+      Alert.alert(t("routines.unsavedTitle"), t("routines.unsavedBody"), [
+        { text: t("routines.unsavedStay"), style: "cancel" },
+        {
+          text: t("routines.unsavedLeave"),
+          style: "destructive",
+          onPress: () => navigation.dispatch(event.data.action),
+        },
+      ]);
+    });
+    return sub;
+  }, [dirty, navigation, saveStatus]);
+
+  const applyDraft = useCallback((map: (state: RoutinesState) => RoutinesState) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const next = map({
+        version: 1,
+        routines: [current],
+        activeRoutineId: current.id,
+      });
+      return next.routines[0] ?? current;
+    });
+    setSaveStatus("dirty");
+  }, []);
+
+  const persistDraft = useCallback(async () => {
+    if (!draft || !access.canEdit) return false;
+    setSaveStatus("saving");
+    const payload: CustomRoutine = {
+      ...draft,
+      name: draft.name.trim() || stored?.name || t("routines.blankName"),
+    };
+    try {
+      await replaceState((current) => replaceRoutine(current, payload));
+      setDraft(payload);
+      setSaveStatus("saved");
+      haptics.success();
+      return true;
+    } catch {
+      setSaveStatus("dirty");
+      Alert.alert(t("routines.saveFailedRoutine"));
+      return false;
+    }
+  }, [access.canEdit, draft, replaceState, stored?.name]);
+
+  if (!stored || !draft) {
     return (
       <Screen>
         <View style={styles.pad}>
@@ -52,14 +127,23 @@ export default function RoutineEditorScreen() {
     );
   }
 
-  const activeDay = routine.days.find((day) => day.id === (dayId ?? routine.days[0]?.id)) ?? routine.days[0]!;
+  const activeDay = draft.days.find((day) => day.id === (dayId ?? draft.days[0]?.id)) ?? draft.days[0]!;
   const editing = editExerciseId
     ? activeDay.exercises.find((exercise) => exercise.id === editExerciseId)
     : null;
+  const saveLabel =
+    saveStatus === "saving"
+      ? t("routines.savingChanges")
+      : saveStatus === "saved" && !dirty
+        ? t("routines.savedChanges")
+        : t("routines.saveChanges");
 
   return (
     <Screen edges={{ bottom: false }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 28 }} testID="routine-editor">
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + (access.canEdit ? 148 : 28) }}
+        testID="routine-editor"
+      >
         <View style={styles.pad}>
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
             <MaterialCommunityIcons name="chevron-left" size={28} color={ZYNC.ink} />
@@ -70,19 +154,17 @@ export default function RoutineEditorScreen() {
 
           <Label style={{ marginTop: 16 }}>{t("routines.rename")}</Label>
           <TextInput
-            value={nameDraft ?? routine.name}
+            value={draft.name}
             editable={access.canEdit}
-            onChangeText={setNameDraft}
-            onEndEditing={() => {
-              if (!access.canEdit || nameDraft == null) return;
-              void replaceState((current) => renameRoutine(current, routine.id, nameDraft));
-              setNameDraft(null);
+            onChangeText={(text) => {
+              setDraft((current) => (current ? { ...current, name: text } : current));
+              setSaveStatus("dirty");
             }}
             style={styles.nameInput}
           />
 
           <View style={styles.dayTabs}>
-            {routine.days.map((day) => (
+            {draft.days.map((day) => (
               <Pressable
                 key={day.id}
                 onPress={() => setDayId(day.id)}
@@ -111,8 +193,8 @@ export default function RoutineEditorScreen() {
                     <Pressable
                       accessibilityLabel="up"
                       onPress={() =>
-                        void replaceState((current) =>
-                          reorderExercises(current, routine.id, activeDay.id, index, Math.max(0, index - 1)),
+                        applyDraft((current) =>
+                          reorderExercises(current, draft.id, activeDay.id, index, Math.max(0, index - 1)),
                         )
                       }
                     >
@@ -128,7 +210,7 @@ export default function RoutineEditorScreen() {
                     </Pressable>
                     <Pressable
                       onPress={() =>
-                        void replaceState((current) => removeExercise(current, routine.id, activeDay.id, exercise.id))
+                        applyDraft((current) => removeExercise(current, draft.id, activeDay.id, exercise.id))
                       }
                     >
                       <MaterialCommunityIcons name="close" size={20} color={ZYNC.ember} />
@@ -154,32 +236,63 @@ export default function RoutineEditorScreen() {
                 label={t("routines.addDay")}
                 variant="glass"
                 style={{ marginTop: 10 }}
-                onPress={() => void replaceState((current) => addDay(current, routine.id))}
+                onPress={() => applyDraft((current) => addDay(current, draft.id))}
               />
-              {routine.days.length > 1 ? (
+              {draft.days.length > 1 ? (
                 <Pressable
                   style={styles.removeDay}
-                  onPress={() => void replaceState((current) => removeDay(current, routine.id, activeDay.id))}
+                  onPress={() => applyDraft((current) => removeDay(current, draft.id, activeDay.id))}
                 >
                   <Text style={styles.removeDayText}>{t("routines.delete")} — {activeDay.name}</Text>
                 </Pressable>
               ) : null}
               <GradientButton
                 label={
-                  state.activeRoutineId === routine.id ? t("routines.clearActive") : t("routines.setActive")
+                  state.activeRoutineId === draft.id ? t("routines.clearActive") : t("routines.setActive")
                 }
                 variant="glass"
                 style={{ marginTop: 18 }}
                 onPress={() =>
-                  void activate(state.activeRoutineId === routine.id ? null : routine.id).then(() =>
-                    Alert.alert(t("routines.active")),
-                  )
+                  void (async () => {
+                    if (dirty) {
+                      const ok = await persistDraft();
+                      if (!ok) return;
+                    }
+                    await activate(state.activeRoutineId === draft.id ? null : draft.id);
+                    Alert.alert(t("routines.active"));
+                  })()
                 }
               />
             </>
           ) : null}
         </View>
       </ScrollView>
+
+      {access.canEdit ? (
+        <View style={[styles.saveBar, { paddingBottom: insets.bottom + 12 }]} testID="routine-save-bar">
+          {saveStatus === "saved" && !dirty ? (
+            <View style={styles.savedBanner} testID="routine-saved-banner">
+              <MaterialCommunityIcons name="check-circle-outline" size={18} color={ZYNC.steel} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.savedTitle}>{t("routines.savedChanges")}</Text>
+                <Text style={styles.savedHint}>{t("routines.savedHint")}</Text>
+              </View>
+            </View>
+          ) : dirty ? (
+            <Text style={styles.dirtyHint} testID="routine-dirty-hint">
+              {t("routines.saveChanges")}
+            </Text>
+          ) : null}
+          <GradientButton
+            label={saveLabel}
+            accessibilityLabel={t("routines.saveRoutine")}
+            loading={saveStatus === "saving"}
+            disabled={saveStatus === "saving"}
+            variant={saveStatus === "saved" && !dirty ? "glass" : "primary"}
+            onPress={() => void persistDraft()}
+          />
+        </View>
+      ) : null}
 
       <ExerciseEditorSheet
         open={sheetOpen}
@@ -198,12 +311,12 @@ export default function RoutineEditorScreen() {
             : null
         }
         onClose={() => setSheetOpen(false)}
-        onSave={async (values) => {
-          await replaceState((current) => {
+        onSave={(values) => {
+          applyDraft((current) => {
             if (editExerciseId) {
-              return updateExercise(current, routine.id, activeDay.id, editExerciseId, values);
+              return updateExercise(current, draft.id, activeDay.id, editExerciseId, values);
             }
-            return addExercise(current, routine.id, activeDay.id, values);
+            return addExercise(current, draft.id, activeDay.id, values);
           });
           setSheetOpen(false);
           setEditExerciseId(null);
@@ -229,6 +342,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 22,
+    letterSpacing: CLASH_TRACKING.headline,
   },
   dayTabs: { marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   dayTab: {
@@ -242,7 +356,7 @@ const styles = StyleSheet.create({
   dayTabOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   dayTabText: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ghost },
   dayTabTextOn: { color: ZYNC.ink },
-  dayTitle: { ...TYPE.clash, fontSize: 22, color: ZYNC.ink },
+  dayTitle: { ...TYPE.clash, fontSize: 22, color: ZYNC.ink, letterSpacing: CLASH_TRACKING.headline },
   dayFocus: { marginTop: 4, color: ZYNC.ghost, marginBottom: 10 },
   exRow: {
     flexDirection: "row",
@@ -257,4 +371,26 @@ const styles = StyleSheet.create({
   exActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   removeDay: { marginTop: 14, alignItems: "center" },
   removeDayText: { ...TYPE.satoshiBold, color: ZYNC.ember, fontSize: 13 },
+  saveBar: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: MERGED.border,
+    backgroundColor: ZYNC.obsidian,
+    gap: 10,
+  },
+  savedBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: MERGED.radius.chip,
+    borderWidth: 1,
+    borderColor: "rgba(10,132,255,0.35)",
+    backgroundColor: "rgba(10,132,255,0.12)",
+  },
+  savedTitle: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
+  savedHint: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, lineHeight: 16, color: ZYNC.ghost },
+  dirtyHint: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.orange },
 });

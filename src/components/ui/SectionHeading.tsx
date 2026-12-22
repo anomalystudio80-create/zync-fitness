@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Text } from "@/components/ui/ScaledText";
 
 import { Body, Heading } from "@/components/ui/Typography";
-import { TYPE } from "@/lib/fonts";
+import { CLASH_TRACKING, TYPE } from "@/lib/fonts";
 import { ZYNC } from "@/lib/theme";
 
 /** Uppercase section label with an optional trailing action. */
@@ -50,6 +50,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
   // Same header as the Today mockup: quiet grey line over a big Clash title.
   kicker: { ...TYPE.satoshi, fontSize: 14, letterSpacing: 0.15, color: ZYNC.ghost },
-  title: { marginTop: 4, fontSize: 32, lineHeight: 36, letterSpacing: -0.9 },
+  title: { marginTop: 4, fontSize: 32, lineHeight: 36, letterSpacing: CLASH_TRACKING.display },
   subtitle: { marginTop: 4, fontSize: 14, lineHeight: 20, color: ZYNC.ghost },
 });
