@@ -1118,6 +1118,8 @@ const en = {
       saveFailed: "Couldn't save that exercise. Try again.",
     },
     library: "Library",
+    librarySearch: "Search exercises",
+    libraryEmpty: "No exercises match that search.",
     blankName: "My routine",
     readOnly: "Read-only — upgrade to Premium to edit or activate.",
     coachRespect: "Coach can suggest changes, but never overwrites your routine without confirmation.",

@@ -1124,6 +1124,8 @@ const es: DeepString<Translation> = {
       saveFailed: "No se pudo guardar el ejercicio. Inténtalo de nuevo.",
     },
     library: "Biblioteca",
+    librarySearch: "Buscar ejercicios",
+    libraryEmpty: "Ningún ejercicio coincide con esa búsqueda.",
     blankName: "Mi rutina",
     readOnly: "Solo lectura — mejora a Premium para editar o activar.",
     coachRespect: "El coach puede sugerir cambios, pero no reescribe tu rutina sin confirmación.",

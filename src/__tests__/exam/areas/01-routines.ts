@@ -87,16 +87,17 @@ export const routinesArea: ExamArea = {
       run() {
         const effect = excerpt(
           "src/hooks/TodayBoardProvider.tsx",
-          /const lastAppliedRoutineId/,
+          /const lastAppliedRoutineStamp/,
           /const dismissFlexCard/,
         );
         expect(
-          /lastAppliedRoutineId/.test(effect),
-          "TodayBoardProvider no longer tracks lastAppliedRoutineId",
+          /lastAppliedRoutineStamp/.test(effect) && /routineSyncStamp/.test(effect),
+          "TodayBoardProvider no longer stamps the last applied routine as id:updatedAt",
         );
         const stampsUpdatedAt =
           /updatedAt/.test(effect) ||
           /id:updatedAt/.test(effect) ||
+          /routineSyncStamp/.test(effect) ||
           /lastAppliedKey/.test(effect) ||
           /lastAppliedStamp/.test(effect);
         expect(

@@ -2,9 +2,9 @@ import type { UserProfile } from "@/types/database";
 import { expect, type ExamArea } from "../harness.ts";
 import { excerpt, readSrc } from "../source.ts";
 
-/** Mirrors `isProfileComplete` in src/services/database.ts without importing the backend switch. */
+/** Mirrors `isProfileComplete` in src/lib/profileComplete.ts (bio fields from onboarding). */
 function isProfileComplete(profile: UserProfile | null): boolean {
-  return Boolean(profile && profile.age !== null && profile.weight_kg !== null);
+  return Boolean(profile && profile.biological_sex && profile.objective && profile.experience);
 }
 
 const AUTH_FIX =
@@ -73,20 +73,29 @@ export const authArea: ExamArea = {
       id: "5.3",
       name: "Reinstall with a complete server profile skips onboarding",
       run() {
-        expect(isProfileComplete(profile({})), "age+weight profile should be complete");
-        expect(!isProfileComplete(profile({ age: null })), "missing age must be incomplete");
-        expect(!isProfileComplete(profile({ weight_kg: null })), "missing weight must be incomplete");
+        expect(isProfileComplete(profile({})), "bio profile should be complete");
+        expect(!isProfileComplete(profile({ biological_sex: null })), "missing biological_sex must be incomplete");
+        expect(!isProfileComplete(profile({ objective: undefined as never })), "missing objective must be incomplete");
         expect(!isProfileComplete(null), "null profile must be incomplete");
         expect(
-          /profile && profile\.age !== null && profile\.weight_kg !== null/.test(
-            readSrc("src/services/database.ts"),
-          ),
-          "isProfileComplete in database.ts no longer keys off age + weight_kg",
+          /biological_sex/.test(readSrc("src/lib/profileComplete.ts")) &&
+            /isBioProfileComplete/.test(readSrc("src/lib/profileComplete.ts")),
+          "isProfileComplete no longer keys off onboarding bio fields (sex, objective, experience)",
+        );
+        expect(
+          isProfileComplete(profile({ age: null, weight_kg: null })),
+          "age and weight are Profile-only and must not block a reinstall skip",
         );
 
         const sync = excerpt("src/hooks/useAuth.tsx", /const syncOnboarding = /, /\/\/ Restore a persisted session/);
-        expect(/flag === null/.test(sync), "syncOnboarding no longer treats a missing local flag as first launch on this device");
-        expect(/isProfileComplete\(nextProfile\)/.test(sync), "returning device does not adopt the server profile completeness");
+        expect(
+          /hasOnboarded === null/.test(sync),
+          "syncOnboarding no longer treats a missing local flag as first launch on this device",
+        );
+        expect(
+          /deriveOnboardedFromProfile/.test(sync),
+          "returning device does not adopt the server profile completeness",
+        );
       },
     },
     {
@@ -116,22 +125,25 @@ export const authArea: ExamArea = {
       knownIssue: AUTH_FIX,
       run() {
         const bootstrap = excerpt("src/hooks/useAuth.tsx", /const bootstrap = async/, /void bootstrap\(\)/);
-        const setsSessionBeforeProfile = /setSession\(restored\)/.test(bootstrap) && /loadProfile/.test(bootstrap);
-        expect(setsSessionBeforeProfile, "bootstrap no longer restores the session before loadProfile");
-        const catchSetsOnboarded = /catch \(bootstrapError\)[\s\S]{0,200}setOnboarded/.test(bootstrap);
-        expect(
-          catchSetsOnboarded,
-          "If loadProfile throws after setSession(restored), onboarded stays null. status is 'loading' whenever session is set and onboarded is null, so SplashScreen never yields to retry/error.",
-        );
+        expect(/hydrateSession\(restored\)/.test(bootstrap), "bootstrap no longer restores the session before loadProfile");
 
-        const status = excerpt("src/hooks/useAuth.tsx", /const status: AuthStatus =/, /return \{/);
-        const hang =
-          /onboarded === null/.test(status) &&
-          /\? "loading"/.test(status);
-        expect(hang, "status machine no longer maps onboarded=null to loading — update this check");
-        // Desired: hang is false. Current: hang is true, so the expect(catchSetsOnboarded) above fails first.
+        const hydrate = excerpt("src/hooks/useAuth.tsx", /const hydrateSession = /, /\/\/ Restore a persisted session/);
+        const setsSessionBeforeProfile = /setSession\(next\)/.test(hydrate) && /loadProfile/.test(hydrate);
+        expect(setsSessionBeforeProfile, "hydrateSession must setSession before loadProfile");
         expect(
-          !hang || catchSetsOnboarded,
+          /catch \(hydrateError\)/.test(hydrate) && /setProfileError/.test(hydrate),
+          "If loadProfile throws after setSession, onboarded stays null. status is 'loading' whenever session is set and onboarded is null, so SplashScreen never yields to retry/error.",
+        );
+        expect(/retryProfile/.test(readSrc("src/hooks/useAuth.tsx")), "no retryProfile after a failed fetch");
+
+        const status = excerpt("src/lib/authStatus.ts", /export function resolveAuthStatus/, /export function deriveOnboardedFromProfile/);
+        expect(/profileError/.test(status), "status machine dropped the profileError recovery path");
+        expect(
+          /onboarded === true/.test(status) && /"loading"/.test(status),
+          "status machine no longer maps onboarded=null to loading — update this check",
+        );
+        expect(
+          /profileError && !input\.isResolving/.test(status),
           "session + onboarded=null still maps to loading with no recovery path after getProfile throws",
         );
       },
@@ -146,9 +158,11 @@ export const authArea: ExamArea = {
           /backend\.onAuthStateChange/,
           /return \(\) => \{/,
         );
-        expect(/loadProfile/.test(listener), "onAuthStateChange dropped loadProfile");
+        expect(/hydrateSession/.test(listener), "onAuthStateChange dropped loadProfile");
+        const hydrate = excerpt("src/hooks/useAuth.tsx", /const hydrateSession = /, /\/\/ Restore a persisted session/);
+        expect(/loadProfile/.test(hydrate), "hydrateSession dropped loadProfile");
         expect(
-          /syncOnboarding/.test(listener),
+          /syncOnboarding/.test(hydrate),
           "onAuthStateChange loads the profile but never calls syncOnboarding, so a restored session on a new device can sit at onboarded=null (Splash) until bootstrap finishes — and never recover if bootstrap already failed.",
         );
       },

@@ -335,7 +335,7 @@ export function WorkoutPlayer({
         collectConfirmedSets(exercises, sets),
       );
     } catch (finishError) {
-      setError(sessionFinishErrorMessage(finishError));
+      setError(finishError ? sessionFinishErrorMessage(finishError) : t("session.logError"));
     }
   };
 

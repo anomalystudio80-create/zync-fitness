@@ -53,6 +53,7 @@ export function ExerciseEditorSheet({
 }) {
   const insets = useSafeAreaInsets();
   const library = useMemo(() => libraryForEquipment(equipment), [equipment]);
+  const [query, setQuery] = useState("");
   const [name, setName] = useState("");
   const [sets, setSets] = useState("3");
   const [reps, setReps] = useState("8-12");
@@ -73,6 +74,7 @@ export function ExerciseEditorSheet({
     setRpe(initial?.rpe != null ? String(initial.rpe) : "");
     setWeight(initial?.weightKg != null ? String(initial.weightKg) : "");
     setMuscles(initial?.target_muscles ? [...initial.target_muscles] : []);
+    setQuery("");
     setErrors([]);
     setSaving(false);
     // Snapshot fields when the sheet opens; later parent rerenders must not wipe typing.
@@ -128,6 +130,18 @@ export function ExerciseEditorSheet({
     }
   };
 
+  const visibleLibrary = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return library;
+    return library.filter((lift) => {
+      const liftName = libraryLiftName(lift).toLowerCase();
+      const muscles = lift.target_muscles
+        .map((muscle) => t(`labels.muscle.${muscle}`).toLowerCase())
+        .join(" ");
+      return liftName.includes(needle) || muscles.includes(needle) || lift.id.replace(/_/g, " ").includes(needle);
+    });
+  }, [library, query]);
+
   const formError = fieldError(errors, "form");
 
   return (
@@ -163,13 +177,23 @@ export function ExerciseEditorSheet({
               pointerEvents={keyboardVisible ? "none" : "auto"}
             >
               <Text style={styles.title}>{t("routines.library")}</Text>
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t("routines.librarySearch")}
+                placeholderTextColor={UI.muted}
+                autoCorrect={false}
+                autoCapitalize="none"
+                testID="exercise-library-search"
+                style={styles.search}
+              />
               <ScrollView
                 style={styles.library}
                 nestedScrollEnabled
                 keyboardShouldPersistTaps="handled"
                 testID="exercise-library"
               >
-                {library.slice(0, 24).map((lift) => (
+                {visibleLibrary.map((lift) => (
                   <Pressable key={lift.id} onPress={() => pick(lift)} style={styles.liftRow}>
                     <Text style={styles.liftName}>{libraryLiftName(lift)}</Text>
                     <Body style={styles.liftMeta}>
@@ -177,6 +201,9 @@ export function ExerciseEditorSheet({
                     </Body>
                   </Pressable>
                 ))}
+                {visibleLibrary.length === 0 ? (
+                  <Body style={styles.libraryEmpty}>{t("routines.libraryEmpty")}</Body>
+                ) : null}
               </ScrollView>
             </View>
 
@@ -311,7 +338,20 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   bodyContent: { paddingBottom: 4 },
-  library: { maxHeight: 180 },
+  library: { maxHeight: 220 },
+  search: {
+    ...TYPE.satoshi,
+    borderRadius: MERGED.radius.chip,
+    borderWidth: 1,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
+    color: ZYNC.ink,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 14,
+    marginBottom: 8,
+  },
+  libraryEmpty: { marginTop: 8, fontSize: 13, color: ZYNC.ghost },
   libraryCollapsed: { height: 0, overflow: "hidden", marginBottom: 0, opacity: 0 },
   title: { ...TYPE.clash, fontSize: 22, color: ZYNC.ink, marginBottom: 10 },
   liftRow: {
