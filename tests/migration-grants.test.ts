@@ -52,6 +52,28 @@ test("premium entitlements migration is service-role only and not marked applied
   assert.match(sql, /lifetime_coach_calls < 3/);
 });
 
+test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_rd_approved false", () => {
+  const p0 = readFileSync(
+    path.join(root, "supabase/migrations/20261223120000_sec_p0_privilege_remediation.sql"),
+    "utf8",
+  );
+  const n1 = readFileSync(
+    path.join(root, "supabase/migrations/20261223120100_nutrition_n1_infrastructure.sql"),
+    "utf8",
+  );
+  assert.match(p0, /NOT APPLIED LIVE/);
+  assert.match(n1, /NOT APPLIED LIVE/);
+  assert.match(p0, /revoke all[\s\S]*from public, anon/i);
+  assert.match(p0, /alter default privileges[\s\S]*revoke execute on functions from public, anon/i);
+  assert.match(p0, /pg_has_role\(current_user, 'supabase_admin', 'MEMBER'\)/);
+  assert.match(n1, /restrictive_targets_rd_approved boolean not null default false/);
+  assert.match(n1, /security definer\s+set search_path = public, pg_temp/);
+  assert.match(n1, /revoke all on function public\.log_meal_event\(jsonb\) from public, anon/i);
+  assert.match(n1, /grant execute on function public\.log_meal_event\(jsonb\) to authenticated, service_role/i);
+  assert.match(n1, /create or replace function public\.set_nutrition_safety_attestation/);
+  assert.doesNotMatch(n1, /restrictive_targets_rd_approved\s*=\s*true/);
+});
+
 test("app backends do not write premium entitlements from the client", () => {
   const mock = readFileSync(path.join(root, "src/services/mockBackend.ts"), "utf8");
   const live = readFileSync(path.join(root, "src/services/supabaseBackend.ts"), "utf8");
