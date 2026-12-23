@@ -147,6 +147,9 @@ export function evaluateTargetGate(input: {
     input.carbs_g != null &&
     input.fat_g != null
   ) {
+    if (input.protein_g < 0 || input.carbs_g < 0 || input.fat_g < 0) {
+      return { ok: false, error: "infeasible_macros", detail: "negative macro values" };
+    }
     if (!macrosReconcile(input.calories, input.protein_g, input.carbs_g, input.fat_g)) {
       return { ok: false, error: "infeasible_macros", detail: "calorie–macro combination does not reconcile within ±5 kcal" };
     }

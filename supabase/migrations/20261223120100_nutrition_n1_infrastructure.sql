@@ -298,14 +298,21 @@ security invoker
 set search_path = public, pg_temp
 as $$
 begin
-  if tg_op = 'UPDATE' then
-    if current_setting('zync.nutrition_safety_rpc', true) is distinct from 'set_nutrition_safety_attestation' then
-      if new.nutrition_restrictive_ineligible is distinct from old.nutrition_restrictive_ineligible
-         or new.nutrition_safety_attested_at is distinct from old.nutrition_safety_attested_at then
-        raise exception 'nutrition_restrictive_ineligible can only be updated via set_nutrition_safety_attestation'
-          using errcode = '42501';
-      end if;
+  if current_setting('zync.allow_safety_attestation_write', true) = 'true' then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.nutrition_restrictive_ineligible is distinct from true
+       or new.nutrition_safety_attested_at is not null then
+      raise exception 'nutrition_restrictive_ineligible can only be updated via set_nutrition_safety_attestation'
+        using errcode = '42501';
     end if;
+    return new;
+  end if;
+  if new.nutrition_restrictive_ineligible is distinct from old.nutrition_restrictive_ineligible
+     or new.nutrition_safety_attested_at is distinct from old.nutrition_safety_attested_at then
+    raise exception 'nutrition_restrictive_ineligible can only be updated via set_nutrition_safety_attestation'
+      using errcode = '42501';
   end if;
   return new;
 end;
@@ -313,7 +320,7 @@ $$;
 
 drop trigger if exists users_protect_nutrition_safety on public.users;
 create trigger users_protect_nutrition_safety
-  before update on public.users
+  before insert or update on public.users
   for each row execute function public.protect_nutrition_safety_columns();
 
 revoke all on function public.protect_nutrition_safety_columns() from public, anon;
@@ -378,6 +385,10 @@ begin
 
   if new.calories < 1200 then
     raise exception '403 custom_kcal_floor' using errcode = 'P0001';
+  end if;
+
+  if new.protein_g < 0 or new.carbs_g < 0 or new.fat_g < 0 then
+    raise exception '400 infeasible_macros' using errcode = 'P0001';
   end if;
 
   v_maint := public.nutrition_maintenance_ref_kcal(new.user_id);
@@ -513,6 +524,12 @@ begin
   if v_kcal is null or v_kcal < 0 then
     raise exception '400 calories_required' using errcode = '22023';
   end if;
+  if v_p < 0 or v_c < 0 or v_f < 0 then
+    raise exception '400 infeasible_macros' using errcode = '22023';
+  end if;
+  if v_g is not null and v_g <= 0 then
+    raise exception '400 invalid_payload' using errcode = '22023';
+  end if;
   v_complete := case
     when v_p is not null and v_c is not null and v_f is not null then 'full_macros'
     else 'calories_only_missing_macros'
@@ -612,9 +629,7 @@ declare
   v_item jsonb;
   v_out jsonb := '[]'::jsonb;
 begin
-  if p_scan is not null then
-    perform set_config('zync.scan_id', p_scan::text, true);
-  end if;
+  perform set_config('zync.scan_id', coalesce(p_scan::text, ''), true);
   for v_item in select value from jsonb_array_elements(coalesce(p_items, '[]'::jsonb))
   loop
     v_out := v_out || jsonb_build_array(public.nutrition_derive_item(v_item, p_user_id));
@@ -698,6 +713,7 @@ as $$
 declare
   v_row record;
   v_item jsonb;
+  v_items jsonb;
   v_confirmed int := 0;
   v_e4 boolean := false;
   v_missing boolean := false;
@@ -715,7 +731,18 @@ begin
       continue;
     end if;
     v_confirmed := v_confirmed + 1;
-    for v_item in select value from jsonb_array_elements(coalesce(v_row.payload->'items', '[]'::jsonb))
+    v_items := v_row.payload->'items';
+    if v_row.event_type = 'meal_restored'
+       and (v_items is null or v_items = '[]'::jsonb) then
+      select e.payload->'items' into v_items
+        from public.nutrition_ledger_events e
+       where e.user_id = p_user_id
+         and e.meal_id = v_row.meal_id
+         and e.event_type in ('meal_logged', 'meal_corrected')
+       order by e.recorded_at desc, e.seq desc
+       limit 1;
+    end if;
+    for v_item in select value from jsonb_array_elements(coalesce(v_items, '[]'::jsonb))
     loop
       if coalesce(v_item->>'evidence_class', '') = 'E4_unconfirmed_estimate'
          or coalesce(v_item->>'confirmation_state', '') = 'unconfirmed' then
@@ -941,6 +968,14 @@ begin
     v_hash, v_meal_id, v_rev
   );
   perform public.nutrition_invalidate_affirmed_day(v_uid, v_local, v_tz, 'subsequent_meal_correction');
+  if v_latest.local_date is distinct from v_local then
+    perform public.nutrition_invalidate_affirmed_day(
+      v_uid,
+      v_latest.local_date,
+      coalesce(v_latest.timezone, v_tz),
+      'subsequent_meal_correction'
+    );
+  end if;
   return jsonb_build_object(
     'event_id', v_event_id,
     'meal_id', v_meal_id,
@@ -1067,9 +1102,14 @@ declare
   v_seq bigint;
   v_event_id uuid;
   v_canon jsonb;
+  v_stored jsonb;
+  v_pre public.nutrition_ledger_events%rowtype;
   v_rev integer;
 begin
   perform pg_advisory_xact_lock(hashtext('nutrition:' || v_uid::text));
+  if p_meal_id is null or p_expected_revision is null or p_idempotency_key is null then
+    raise exception '400 invalid_payload' using errcode = '22023';
+  end if;
   v_canon := jsonb_build_object(
     'meal_id', p_meal_id,
     'expected_revision', p_expected_revision,
@@ -1105,12 +1145,25 @@ begin
     raise exception '409 revision_conflict' using errcode = 'P0409';
   end if;
 
+  select * into v_pre
+    from public.nutrition_ledger_events
+   where user_id = v_uid
+     and meal_id = p_meal_id
+     and event_type in ('meal_logged', 'meal_corrected')
+   order by recorded_at desc, seq desc
+   limit 1;
+
   v_rev := v_latest.meal_revision + 1;
   v_seq := public.nutrition_next_seq(v_uid);
   v_event_id := gen_random_uuid();
   -- Keep payload_hash on the client identity (meal_id, expected_revision, reason)
-  -- so retries match. Attach restored_from_void_event_id on the stored payload only.
-  v_canon := v_canon || jsonb_build_object('restored_from_void_event_id', v_latest.event_id);
+  -- so retries match. Copy pre-void items onto the stored payload only.
+  v_stored := v_canon || jsonb_build_object(
+    'restored_from_void_event_id', v_latest.event_id,
+    'items', coalesce(v_pre.payload->'items', '[]'::jsonb),
+    'slot', v_pre.payload->>'slot',
+    'eaten_at', v_pre.payload->'eaten_at'
+  );
   insert into public.nutrition_ledger_events (
     event_id, user_id, event_type, recorded_at, seq, idempotency_key,
     local_date, timezone, source, nutrition_rule_set_version, payload,
@@ -1118,7 +1171,7 @@ begin
   ) values (
     v_event_id, v_uid, 'meal_restored', v_now, v_seq, p_idempotency_key,
     v_latest.local_date, v_latest.timezone, 'player_confirmed', 'nutrition-rules-1.1.0',
-    v_canon, v_hash, p_meal_id, v_rev
+    v_stored, v_hash, p_meal_id, v_rev
   );
   perform public.nutrition_invalidate_affirmed_day(v_uid, v_latest.local_date, v_latest.timezone, 'subsequent_meal_restore');
   return jsonb_build_object(
@@ -1166,6 +1219,9 @@ begin
   select * into v_u from public.users where id = v_uid;
   v_key := p_payload->>'idempotency_key';
   v_source := coalesce(p_payload->>'target_source', 'user_custom');
+  if v_source not in ('formula_v1', 'user_custom') then
+    raise exception '400 invalid_target_source' using errcode = '22023';
+  end if;
   v_tz := coalesce(p_payload->>'recorded_timezone', 'America/Bogota');
   v_local := coalesce((p_payload->>'effective_local_date')::date, (p_payload->>'local_date')::date);
   v_calories := nullif(p_payload->>'calories', '')::integer;
@@ -1256,6 +1312,9 @@ begin
   end if;
 
   if v_protein is null or v_carbs is null or v_fat is null then
+    raise exception '400 infeasible_macros' using errcode = '22023';
+  end if;
+  if v_protein < 0 or v_carbs < 0 or v_fat < 0 then
     raise exception '400 infeasible_macros' using errcode = '22023';
   end if;
   v_recon := 4 * v_protein + 4 * v_carbs + 9 * v_fat;
@@ -1376,18 +1435,21 @@ declare
   v_seq bigint;
   v_event_id uuid;
   v_canon jsonb;
-  v_tz text := 'America/Bogota';
+  v_tz text;
   v_conflict text := null;
 begin
   perform pg_advisory_xact_lock(hashtext('nutrition:' || v_uid::text));
   if p_status not in ('complete_confirmed', 'incomplete_marked', 'fasted', 'status_cleared') then
     raise exception '400 invalid_day_status' using errcode = '22023';
   end if;
-  perform public.nutrition_validate_local_date(p_local_date, v_tz);
-  if p_status = 'complete_confirmed'
-     and public.nutrition_day_has_blocking_quality(v_uid, p_local_date) then
-    raise exception '409 day_not_affirmable' using errcode = 'P0409';
+  if p_idempotency_key is null then
+    raise exception '400 invalid_payload' using errcode = '22023';
   end if;
+  select timezone into v_tz from public.users where id = v_uid;
+  v_tz := coalesce(v_tz, 'America/Bogota');
+  perform public.nutrition_validate_local_date(p_local_date, v_tz);
+
+  -- NDI-06c: client-identity hash + replay BEFORE lifecycle/quality gates.
   v_canon := jsonb_build_object('status', p_status, 'local_date', p_local_date);
   v_hash := public.nutrition_payload_hash(v_canon);
   select * into v_existing
@@ -1405,33 +1467,26 @@ begin
       'day_status_conflict', v_existing.payload->>'day_status_conflict'
     );
   end if;
-  if p_status = 'fasted' and not public.nutrition_day_has_blocking_quality(v_uid, p_local_date) then
-    -- live confirmed meals present (has_blocking is true when 0 meals OR e4/missing)
-    -- If there is at least one live meal, override fasted.
-    if exists (
-      select 1 from public.nutrition_ledger_events e
-      where e.user_id = v_uid and e.local_date = p_local_date and e.meal_id is not null
-    ) and not public.nutrition_day_has_blocking_quality(v_uid, p_local_date) then
-      v_conflict := 'fasted_overridden_by_logged_meals';
-    end if;
+
+  if p_status = 'complete_confirmed'
+     and public.nutrition_day_has_blocking_quality(v_uid, p_local_date) then
+    raise exception '409 day_not_affirmable' using errcode = 'P0409';
   end if;
-  if p_status = 'fasted' then
-    -- If any live (non-voided) meal exists, flag conflict.
-    if exists (
-      select 1
-      from (
-        select distinct on (meal_id) event_type
-        from public.nutrition_ledger_events
-        where user_id = v_uid and local_date = p_local_date and meal_id is not null
-        order by meal_id, recorded_at desc, seq desc
-      ) s
-      where s.event_type <> 'meal_voided'
-    ) then
-      v_conflict := 'fasted_overridden_by_logged_meals';
-    end if;
+
+  if p_status = 'fasted' and exists (
+    select 1
+    from (
+      select distinct on (meal_id) event_type
+      from public.nutrition_ledger_events
+      where user_id = v_uid and local_date = p_local_date and meal_id is not null
+      order by meal_id, recorded_at desc, seq desc
+    ) s
+    where s.event_type <> 'meal_voided'
+  ) then
+    v_conflict := 'fasted_overridden_by_logged_meals';
   end if;
+
   v_canon := v_canon || jsonb_build_object('day_status_conflict', v_conflict);
-  v_hash := public.nutrition_payload_hash(v_canon);
   v_seq := public.nutrition_next_seq(v_uid);
   v_event_id := gen_random_uuid();
   insert into public.nutrition_ledger_events (
@@ -1552,7 +1607,7 @@ begin
   else
     v_flag := coalesce(p_ineligible, true);
   end if;
-  perform set_config('zync.nutrition_safety_rpc', 'set_nutrition_safety_attestation', true);
+  perform set_config('zync.allow_safety_attestation_write', 'true', true);
   update public.users
      set nutrition_restrictive_ineligible = v_flag,
          nutrition_safety_attested_at = timezone('utc', now())

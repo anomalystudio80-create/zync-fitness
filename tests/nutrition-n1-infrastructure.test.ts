@@ -114,6 +114,23 @@ test("TypeScript N1 contracts export RPCs, event types, and keep RD gate false",
   });
   assert.equal(spoof.evidence_class, "E3_ai_confirmed");
   assert.equal(macrosReconcile(2500, 150, 318, 70), true);
+  const neg = evaluateTargetGate({
+    profile: {
+      age: 30,
+      weight_kg: 80,
+      height_cm: 180,
+      biological_sex: "male",
+      nutrition_restrictive_ineligible: false,
+    },
+    calories: 2500,
+    protein_g: 250,
+    carbs_g: 600,
+    fat_g: -100,
+    target_source: "user_custom",
+    restrictive_targets_rd_approved: false,
+  });
+  assert.equal(neg.ok, false);
+  if (!neg.ok) assert.equal(neg.error, "infeasible_macros");
 });
 
 test("NAT-15: anon has zero N1 table/RPC access; authenticated cannot write ledger/catalog", () => {
@@ -699,4 +716,308 @@ test("append-only trigger blocks direct update/delete except user cascade", () =
     `delete from public.nutrition_ledger_events where user_id = '${USER_A}';`,
   );
   assert.match(del, /append-only|permission denied/i);
+});
+
+const USER_C = "33333333-3333-4333-8333-333333333333";
+const USER_D = "44444444-4444-4444-8444-444444444444";
+
+test("B-1: unknown target_source bypass is rejected with 400 invalid_target_source", () => {
+  const bypass = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.set_nutrition_target('${JSON.stringify({
+      calories: 800,
+      protein_g: 50,
+      carbs_g: 100,
+      fat_g: 22,
+      target_source: "bypass",
+      effective_local_date: "2026-11-01",
+      local_date: "2026-11-01",
+      recorded_timezone: "America/Bogota",
+      idempotency_key: "target:bypass-800",
+    }).replaceAll("'", "''")}'::jsonb);
+    `,
+  );
+  assert.match(bypass, /invalid_target_source/);
+  const leaked = rpc(
+    `select count(*) from public.nutrition_ledger_events
+      where event_type = 'macro_target_set' and payload->>'calories' = '800';`,
+  );
+  assert.equal(leaked, "0");
+});
+
+test("B-2: mark_day replay is idempotent and precedes day_not_affirmable", () => {
+  const mealFasted = "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb01";
+  logMeal({ mealId: mealFasted, localDate: "2026-11-01", key: `meal_logged:${mealFasted}` });
+  const fasted = JSON.parse(
+    rpc(
+      `select public.mark_day_nutrition_status('2026-11-01'::date, 'fasted', 'day_status_marked:2026-11-01:b2a')::text;`,
+    ),
+  );
+  assert.equal(fasted.idempotent_replay, false);
+  assert.equal(fasted.day_status_conflict, "fasted_overridden_by_logged_meals");
+  const fastedRetry = JSON.parse(
+    rpc(
+      `select public.mark_day_nutrition_status('2026-11-01'::date, 'fasted', 'day_status_marked:2026-11-01:b2a')::text;`,
+    ),
+  );
+  assert.equal(fastedRetry.idempotent_replay, true);
+  assert.equal(fastedRetry.event_id, fasted.event_id);
+
+  const mealOk = "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb02";
+  logMeal({ mealId: mealOk, localDate: "2026-11-02", key: `meal_logged:${mealOk}` });
+  const affirmed = JSON.parse(
+    rpc(
+      `select public.mark_day_nutrition_status('2026-11-02'::date, 'complete_confirmed', 'day_status_marked:2026-11-02:b2b')::text;`,
+    ),
+  );
+  assert.equal(affirmed.idempotent_replay, false);
+  const mealE4 = "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb03";
+  logMeal({
+    mealId: mealE4,
+    localDate: "2026-11-02",
+    key: `meal_logged:${mealE4}`,
+    items: [
+      mealItem({
+        food_id: null,
+        source_type: "user_manual",
+        confirmation_state: "unconfirmed",
+        measurement_precision: "visual_estimate",
+        evidence_class: "E1_reference_weighed",
+        protein_g: null,
+        carbs_g: null,
+        fat_g: null,
+      }),
+    ],
+  });
+  const replayAfterE4 = JSON.parse(
+    rpc(
+      `select public.mark_day_nutrition_status('2026-11-02'::date, 'complete_confirmed', 'day_status_marked:2026-11-02:b2b')::text;`,
+    ),
+  );
+  assert.equal(replayAfterE4.idempotent_replay, true);
+  assert.equal(replayAfterE4.event_id, affirmed.event_id);
+  const freshAffirm = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.mark_day_nutrition_status('2026-11-02'::date, 'complete_confirmed', 'day_status_marked:2026-11-02:b2b-new');
+    `,
+  );
+  assert.match(freshAffirm, /day_not_affirmable/);
+});
+
+test("B-3: void+restore of E4/missing-macro meal still blocks complete_confirmed", () => {
+  const mealId = "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb04";
+  logMeal({
+    mealId,
+    localDate: "2026-11-05",
+    key: `meal_logged:${mealId}`,
+    items: [
+      mealItem({
+        food_id: null,
+        source_type: "user_manual",
+        confirmation_state: "unconfirmed",
+        measurement_precision: "visual_estimate",
+        evidence_class: "E1_reference_weighed",
+        protein_g: null,
+        carbs_g: null,
+        fat_g: null,
+      }),
+    ],
+  });
+  const before = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.mark_day_nutrition_status('2026-11-05'::date, 'complete_confirmed', 'day_status_marked:2026-11-05:b3a');
+    `,
+  );
+  assert.match(before, /day_not_affirmable/);
+  const voided = JSON.parse(
+    rpc(`select public.void_meal_event('${mealId}'::uuid, 1, 'oops', 'meal_voided:${mealId}:b3')::text;`),
+  );
+  assert.equal(voided.already_voided, false);
+  const nullArg = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.restore_meal_event(null, 2, 'undo', 'meal_restored:${mealId}:null');
+    `,
+  );
+  assert.match(nullArg, /invalid_payload/);
+  const restored = JSON.parse(
+    rpc(`select public.restore_meal_event('${mealId}'::uuid, 2, 'undo', 'meal_restored:${mealId}:b3')::text;`),
+  );
+  assert.equal(restored.idempotent_replay, false);
+  const items = rpc(
+    `select coalesce(jsonb_array_length(payload->'items'), 0)::text
+       from public.nutrition_ledger_events where event_id = '${restored.event_id}';`,
+  );
+  assert.equal(items, "1");
+  const after = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.mark_day_nutrition_status('2026-11-05'::date, 'complete_confirmed', 'day_status_marked:2026-11-05:b3b');
+    `,
+  );
+  assert.match(after, /day_not_affirmable/);
+});
+
+test("B-4: users INSERT cannot set nutrition_restrictive_ineligible false; default sign-up succeeds", () => {
+  psql(
+    db,
+    `
+    insert into auth.users (id, email) values
+      ('${USER_C}', 'c@example.test'),
+      ('${USER_D}', 'd@example.test')
+    on conflict do nothing;
+    `,
+  );
+  const adversarial = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_D}';
+    set role authenticated;
+    insert into public.users (id, nutrition_restrictive_ineligible, nutrition_safety_attested_at)
+    values ('${USER_D}', false, now());
+    `,
+  );
+  assert.match(adversarial, /set_nutrition_safety_attestation|42501/);
+  rpc(
+    `insert into public.users (id) values ('${USER_C}');`,
+    USER_C,
+  );
+  const ineligible = psql(
+    db,
+    `select nutrition_restrictive_ineligible from public.users where id = '${USER_C}'`,
+  );
+  const attestedNull = psql(
+    db,
+    `select nutrition_safety_attested_at is null from public.users where id = '${USER_C}'`,
+  );
+  assert.equal(ineligible, "t");
+  assert.equal(attestedNull, "t");
+});
+
+test("B-5: negative macros and non-positive grams are rejected", () => {
+  const negTarget = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.set_nutrition_target('${JSON.stringify({
+      calories: 2500,
+      protein_g: 250,
+      carbs_g: 600,
+      fat_g: -100,
+      target_source: "user_custom",
+      effective_local_date: "2026-11-06",
+      local_date: "2026-11-06",
+      recorded_timezone: "America/Bogota",
+      idempotency_key: "target:neg-fat",
+    }).replaceAll("'", "''")}'::jsonb);
+    `,
+  );
+  assert.match(negTarget, /infeasible_macros/);
+
+  const negProtein = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.log_meal_event('${JSON.stringify({
+      meal_id: "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb05",
+      local_date: "2026-11-06",
+      recorded_timezone: "America/Bogota",
+      eaten_at: null,
+      slot: "lunch",
+      items: [mealItem({ protein_g: -50, calories: 300, carbs_g: 100, fat_g: 10, food_id: null, source_type: "user_manual" })],
+      idempotency_key: "meal_logged:b5-neg-p",
+    }).replaceAll("'", "''")}'::jsonb);
+    `,
+  );
+  assert.match(negProtein, /infeasible_macros|invalid_payload/);
+
+  const gramsZero = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.log_meal_event('${JSON.stringify({
+      meal_id: "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb06",
+      local_date: "2026-11-06",
+      recorded_timezone: "America/Bogota",
+      eaten_at: null,
+      slot: "lunch",
+      items: [mealItem({ grams: 0, food_id: null, source_type: "user_manual" })],
+      idempotency_key: "meal_logged:b5-g0",
+    }).replaceAll("'", "''")}'::jsonb);
+    `,
+  );
+  assert.match(gramsZero, /invalid_payload/);
+
+  const gramsNeg = psqlExpectError(
+    db,
+    `
+    set request.jwt.claim.sub = '${USER_A}';
+    set role authenticated;
+    select public.log_meal_event('${JSON.stringify({
+      meal_id: "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb07",
+      local_date: "2026-11-06",
+      recorded_timezone: "America/Bogota",
+      eaten_at: null,
+      slot: "lunch",
+      items: [mealItem({ grams: -10, food_id: null, source_type: "user_manual" })],
+      idempotency_key: "meal_logged:b5-gneg",
+    }).replaceAll("'", "''")}'::jsonb);
+    `,
+  );
+  assert.match(gramsNeg, /invalid_payload/);
+});
+
+test("B-6: correcting local_date invalidates the original affirmed day", () => {
+  const mealId = "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbb08";
+  logMeal({ mealId, localDate: "2026-11-03", key: `meal_logged:${mealId}` });
+  const affirmed = JSON.parse(
+    rpc(
+      `select public.mark_day_nutrition_status('2026-11-03'::date, 'complete_confirmed', 'day_status_marked:2026-11-03:b6')::text;`,
+    ),
+  );
+  assert.equal(affirmed.idempotent_replay, false);
+  JSON.parse(
+    rpc(
+      `select public.correct_meal_event('${JSON.stringify({
+        meal_id: mealId,
+        expected_revision: 1,
+        local_date: "2026-11-04",
+        recorded_timezone: "America/Bogota",
+        eaten_at: null,
+        slot: "lunch",
+        items: [mealItem()],
+        idempotency_key: `meal_corrected:${mealId}:move`,
+      }).replaceAll("'", "''")}'::jsonb)::text;`,
+    ),
+  );
+  const d3 = rpc(
+    `select payload->>'status' from public.nutrition_ledger_events
+      where local_date = '2026-11-03' and event_type = 'day_status_marked'
+      order by recorded_at desc, seq desc limit 1;`,
+  );
+  assert.equal(d3, "status_cleared");
+  const d4 = rpc(
+    `select coalesce((
+      select payload->>'status' from public.nutrition_ledger_events
+       where local_date = '2026-11-04' and event_type = 'day_status_marked'
+       order by recorded_at desc, seq desc limit 1
+    ), 'none');`,
+  );
+  assert.notEqual(d4, "complete_confirmed");
 });

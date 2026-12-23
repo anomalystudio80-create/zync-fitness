@@ -72,6 +72,17 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.match(n1, /grant execute on function public\.log_meal_event\(jsonb\) to authenticated, service_role/i);
   assert.match(n1, /create or replace function public\.set_nutrition_safety_attestation/);
   assert.doesNotMatch(n1, /restrictive_targets_rd_approved\s*=\s*true/);
+  assert.match(n1, /invalid_target_source/);
+  assert.match(n1, /before insert or update on public\.users/i);
+  const rollback = readFileSync(
+    path.join(root, "supabase/rollbacks/20261223120000_sec_p0_privilege_remediation_rollback.sql"),
+    "utf8",
+  );
+  assert.doesNotMatch(
+    rollback,
+    /alter default privileges\s+grant all on tables to anon, authenticated/,
+  );
+  assert.match(rollback, /alter default privileges in schema public\s+grant all on tables to anon, authenticated/);
 });
 
 test("app backends do not write premium entitlements from the client", () => {

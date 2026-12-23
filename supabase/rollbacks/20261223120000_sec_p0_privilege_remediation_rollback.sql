@@ -35,15 +35,14 @@ grant execute on function public.record_streak_checkin(uuid, date) to authentica
 grant execute on function public.target_muscles_are_valid(text[]) to authenticated, service_role;
 grant execute on function public.touch_muscle_state() to authenticated, service_role;
 
--- Restore owner default ACLs to the pre-P0 shape (anon/authenticated ALL on
--- new tables, EXECUTE on new functions, rwU on new sequences) so re-applying
--- SEC-P0 has something to revoke. Does not grant anon on existing tables.
+-- Restore owner default ACLs so re-applying SEC-P0 has something to revoke.
+-- Live pre-P0 had 0 global pg_default_acl rows for tables/sequences — do NOT
+-- restore global ALL ON TABLES/SEQUENCES. Function EXECUTE is restored
+-- globally because P0 revoked the built-in PUBLIC EXECUTE default globally.
+-- Tables/sequences stay IN SCHEMA public only. Does not grant anon on
+-- existing tables.
 alter default privileges
   grant execute on functions to public, anon, authenticated;
-alter default privileges
-  grant all on tables to anon, authenticated;
-alter default privileges
-  grant all on sequences to anon, authenticated;
 
 alter default privileges in schema public
   grant execute on functions to public, anon, authenticated;
@@ -56,8 +55,6 @@ do $$
 begin
   if current_user = 'postgres' or pg_has_role(current_user, 'postgres', 'MEMBER') then
     execute 'alter default privileges for role postgres grant execute on functions to public, anon, authenticated';
-    execute 'alter default privileges for role postgres grant all on tables to anon, authenticated';
-    execute 'alter default privileges for role postgres grant all on sequences to anon, authenticated';
     execute 'alter default privileges for role postgres in schema public grant execute on functions to public, anon, authenticated';
     execute 'alter default privileges for role postgres in schema public grant all on tables to anon, authenticated';
     execute 'alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated';
@@ -70,8 +67,6 @@ begin
   if exists (select 1 from pg_roles where rolname = 'supabase_admin')
      and pg_has_role(current_user, 'supabase_admin', 'MEMBER') then
     execute 'alter default privileges for role supabase_admin grant execute on functions to public, anon, authenticated';
-    execute 'alter default privileges for role supabase_admin grant all on tables to anon, authenticated';
-    execute 'alter default privileges for role supabase_admin grant all on sequences to anon, authenticated';
     execute 'alter default privileges for role supabase_admin in schema public grant execute on functions to public, anon, authenticated';
     execute 'alter default privileges for role supabase_admin in schema public grant all on tables to anon, authenticated';
     execute 'alter default privileges for role supabase_admin in schema public grant all on sequences to anon, authenticated';
