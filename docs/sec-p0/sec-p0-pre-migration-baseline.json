@@ -1,0 +1,2776 @@
+{
+  "metadata": {
+    "title": "Zync SEC-P0 + Phase N1 read-only pre-migration permission & schema baseline",
+    "project": "angzflgdzakdhjmvhqoo",
+    "captured_at_bogota": "2026-12-23 17:32 -05:00 (America/Bogota)",
+    "server": "PostgreSQL 17.6",
+    "mode": "READ-ONLY: SELECT-only catalog queries via Supabase execute_sql; zero DDL/DML; no repo clone/commit/PR",
+    "compared_against": "ZYNC-DB-SEC-REM-V1 (/workspace/zync-nutrition-v01/zync-db-security-remediation-plan.md)",
+    "privilege_letters": "r=SELECT a=INSERT w=UPDATE d=DELETE D=TRUNCATE x=REFERENCES t=TRIGGER m=MAINTAIN"
+  },
+  "roles_and_memberships": {
+    "note": "anon and authenticated inherit privileges granted to PUBLIC (rolinherit=true). has_*_privilege() reflects effective privileges including PUBLIC grants and role inheritance.",
+    "public_schema_acl": "{pg_database_owner=UC/pg_database_owner,=U/pg_database_owner,postgres=U/pg_database_owner,anon=U/pg_database_owner,authenticated=U/pg_database_owner,service_role=U/pg_database_owner}",
+    "postgres_is_superuser": false,
+    "postgres_member_of_supabase_admin": false,
+    "all_public_relations_and_functions_owned_by": "postgres"
+  },
+  "effective_table_privileges": [
+    {
+      "relname": "ai_usage",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "bodyweight_logs",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": true,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "creators",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "exercise_classifications",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": true,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "fuel_entries",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "fuel_targets",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "meal_scan_free",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "meal_scan_usage",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "messages",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 3
+    },
+    {
+      "relname": "muscle_intelligence_events",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": true,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "muscle_rule_sets",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": true,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "muscle_states",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "nutrition_ledger_events",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": true,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "premium_entitlements",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "referral_attributions",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "revenuecat_events",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "sleep_checks",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "user_ai_state",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "users",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "workout_exercises",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "workout_sets",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arxtm/postgres,authenticated=arxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": false,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": false,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": false,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": false,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 2
+    },
+    {
+      "relname": "workouts",
+      "relkind": "r",
+      "owner": "postgres",
+      "rls": true,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "auth_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 1
+    },
+    {
+      "relname": "creator_payout_summary",
+      "relkind": "v",
+      "owner": "postgres",
+      "rls": false,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    },
+    {
+      "relname": "referral_code_stats",
+      "relkind": "v",
+      "owner": "postgres",
+      "rls": false,
+      "force_rls": false,
+      "relacl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "anon_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "auth_eff": {
+        "DELETE": false,
+        "INSERT": false,
+        "SELECT": false,
+        "UPDATE": false,
+        "TRIGGER": false,
+        "MAINTAIN": false,
+        "TRUNCATE": false,
+        "REFERENCES": false
+      },
+      "service_eff": {
+        "DELETE": true,
+        "INSERT": true,
+        "SELECT": true,
+        "UPDATE": true,
+        "TRIGGER": true,
+        "MAINTAIN": true,
+        "TRUNCATE": true,
+        "REFERENCES": true
+      },
+      "n_policies": 0
+    }
+  ],
+  "public_sequences": [],
+  "sequences_other_schemas": [
+    {
+      "nspname": "auth",
+      "relname": "refresh_tokens_id_seq",
+      "relkind": "S",
+      "relacl": "{supabase_auth_admin=rwU/supabase_auth_admin,dashboard_user=rwU/supabase_auth_admin,postgres=rwU/supabase_auth_admin}",
+      "anon_usage": false,
+      "auth_usage": false
+    },
+    {
+      "nspname": "realtime",
+      "relname": "subscription_id_seq",
+      "relkind": "S",
+      "relacl": "{supabase_realtime_admin=rwU/supabase_realtime_admin,postgres=rwU/supabase_realtime_admin,dashboard_user=rwU/supabase_realtime_admin,anon=U/supabase_realtime_admin,authenticated=U/supabase_realtime_admin,service_role=U/supabase_realtime_admin}",
+      "anon_usage": true,
+      "auth_usage": true
+    }
+  ],
+  "effective_function_privileges": [
+    {
+      "proname": "append_muscle_intelligence_event",
+      "args": "p_event jsonb",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": true,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "bump_ai_usage",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "sql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "confirm_workout_sets",
+      "args": "p_payload jsonb",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": true,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "consume_free_coach_call",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "consume_free_meal_scan",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "consume_meal_scan",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "handle_new_user",
+      "args": "",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": "auth.users"
+    },
+    {
+      "proname": "mark_first_protocol",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "next_muscle_intelligence_seq",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": false,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "sql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "record_streak_checkin",
+      "args": "p_user_id uuid, p_date date",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": false,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": true,
+      "auth_exec": true,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "release_free_meal_scan",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "release_meal_scan",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "seed_muscle_states",
+      "args": "p_user_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "sql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "target_muscles_are_valid",
+      "args": "muscles text[]",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": false,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "lanname": "sql",
+      "anon_exec": true,
+      "auth_exec": true,
+      "service_exec": true,
+      "trigger_on": null
+    },
+    {
+      "proname": "touch_muscle_state",
+      "args": "",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": false,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": true,
+      "auth_exec": true,
+      "service_exec": true,
+      "trigger_on": "muscle_states"
+    },
+    {
+      "proname": "touch_workout_lock",
+      "args": "",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": false,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": false,
+      "service_exec": true,
+      "trigger_on": "workouts"
+    },
+    {
+      "proname": "void_workout_set",
+      "args": "p_voided_event_id uuid, p_reason text, p_idempotency_key text, p_workout_id uuid",
+      "prokind": "f",
+      "owner": "postgres",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=public"
+      ],
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "lanname": "plpgsql",
+      "anon_exec": false,
+      "auth_exec": true,
+      "service_exec": true,
+      "trigger_on": null
+    }
+  ],
+  "public_acl_entries": [
+    {
+      "kind": "function",
+      "obj": "record_streak_checkin(p_user_id uuid, p_date date)",
+      "priv": "EXECUTE"
+    },
+    {
+      "kind": "function",
+      "obj": "target_muscles_are_valid(muscles text[])",
+      "priv": "EXECUTE"
+    },
+    {
+      "kind": "function",
+      "obj": "touch_muscle_state()",
+      "priv": "EXECUTE"
+    },
+    {
+      "kind": "schema",
+      "obj": "information_schema",
+      "priv": "USAGE by supabase_admin"
+    },
+    {
+      "kind": "schema",
+      "obj": "pg_catalog",
+      "priv": "USAGE by supabase_admin"
+    },
+    {
+      "kind": "schema",
+      "obj": "public",
+      "priv": "USAGE by pg_database_owner"
+    }
+  ],
+  "function_checks": {
+    "owners": [
+      {
+        "owner": "postgres",
+        "relkind": "r",
+        "count": 22
+      },
+      {
+        "owner": "postgres",
+        "relkind": "v",
+        "count": 2
+      },
+      {
+        "owner": "postgres",
+        "relkind": "f",
+        "count": 17
+      }
+    ],
+    "ledgerTrg": [
+      {
+        "relname": "bodyweight_logs",
+        "user_triggers": 0,
+        "rules": null
+      },
+      {
+        "relname": "fuel_entries",
+        "user_triggers": 0,
+        "rules": null
+      },
+      {
+        "relname": "fuel_targets",
+        "user_triggers": 0,
+        "rules": null
+      },
+      {
+        "relname": "nutrition_ledger_events",
+        "user_triggers": 0,
+        "rules": null
+      },
+      {
+        "relname": "users",
+        "user_triggers": 0,
+        "rules": null
+      }
+    ],
+    "rpcs": [
+      {
+        "proname": "append_muscle_intelligence_event",
+        "lanname": "plpgsql",
+        "result": "jsonb",
+        "exec_by": "authenticated",
+        "mentions_auth_uid": true,
+        "takes_p_user_id": false
+      },
+      {
+        "proname": "bump_ai_usage",
+        "lanname": "sql",
+        "result": "integer",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "confirm_workout_sets",
+        "lanname": "plpgsql",
+        "result": "jsonb",
+        "exec_by": "authenticated",
+        "mentions_auth_uid": true,
+        "takes_p_user_id": false
+      },
+      {
+        "proname": "consume_free_coach_call",
+        "lanname": "plpgsql",
+        "result": "integer",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "consume_free_meal_scan",
+        "lanname": "plpgsql",
+        "result": "boolean",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "consume_meal_scan",
+        "lanname": "plpgsql",
+        "result": "integer",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "handle_new_user",
+        "lanname": "plpgsql",
+        "result": "trigger",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": false
+      },
+      {
+        "proname": "mark_first_protocol",
+        "lanname": "plpgsql",
+        "result": "timestamp with time zone",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "next_muscle_intelligence_seq",
+        "lanname": "sql",
+        "result": "bigint",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "record_streak_checkin",
+        "lanname": "plpgsql",
+        "result": "TABLE(current_streak integer, last_streak_date date)",
+        "exec_by": "anon,authenticated",
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "release_free_meal_scan",
+        "lanname": "plpgsql",
+        "result": "void",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "release_meal_scan",
+        "lanname": "plpgsql",
+        "result": "void",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "seed_muscle_states",
+        "lanname": "sql",
+        "result": "void",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": true
+      },
+      {
+        "proname": "target_muscles_are_valid",
+        "lanname": "sql",
+        "result": "boolean",
+        "exec_by": "anon,authenticated",
+        "mentions_auth_uid": false,
+        "takes_p_user_id": false
+      },
+      {
+        "proname": "touch_muscle_state",
+        "lanname": "plpgsql",
+        "result": "trigger",
+        "exec_by": "anon,authenticated",
+        "mentions_auth_uid": false,
+        "takes_p_user_id": false
+      },
+      {
+        "proname": "touch_workout_lock",
+        "lanname": "plpgsql",
+        "result": "trigger",
+        "exec_by": null,
+        "mentions_auth_uid": false,
+        "takes_p_user_id": false
+      },
+      {
+        "proname": "void_workout_set",
+        "lanname": "plpgsql",
+        "result": "jsonb",
+        "exec_by": "authenticated",
+        "mentions_auth_uid": true,
+        "takes_p_user_id": false
+      }
+    ]
+  },
+  "pg_default_acl_all": [
+    {
+      "oid": 16494,
+      "defaclrole": "postgres",
+      "schema": "public",
+      "ns": 2200,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=rwU/postgres,anon=rwU/postgres,authenticated=rwU/postgres,service_role=rwU/postgres}"
+    },
+    {
+      "oid": 16493,
+      "defaclrole": "postgres",
+      "schema": "public",
+      "ns": 2200,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "oid": 16492,
+      "defaclrole": "postgres",
+      "schema": "public",
+      "ns": 2200,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+    },
+    {
+      "oid": 16550,
+      "defaclrole": "postgres",
+      "schema": "storage",
+      "ns": 16546,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=rwU/postgres,anon=rwU/postgres,authenticated=rwU/postgres,service_role=rwU/postgres}"
+    },
+    {
+      "oid": 16549,
+      "defaclrole": "postgres",
+      "schema": "storage",
+      "ns": 16546,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "oid": 16548,
+      "defaclrole": "postgres",
+      "schema": "storage",
+      "ns": 16546,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+    },
+    {
+      "oid": 16495,
+      "defaclrole": "supabase_admin",
+      "schema": "public",
+      "ns": 2200,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+    },
+    {
+      "oid": 16497,
+      "defaclrole": "supabase_admin",
+      "schema": "public",
+      "ns": 2200,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+    },
+    {
+      "oid": 16496,
+      "defaclrole": "supabase_admin",
+      "schema": "public",
+      "ns": 2200,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+    },
+    {
+      "oid": 16636,
+      "defaclrole": "supabase_admin",
+      "schema": "extensions",
+      "ns": 16392,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=r*w*U*/supabase_admin}"
+    },
+    {
+      "oid": 16635,
+      "defaclrole": "supabase_admin",
+      "schema": "extensions",
+      "ns": 16392,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X*/supabase_admin}"
+    },
+    {
+      "oid": 16634,
+      "defaclrole": "supabase_admin",
+      "schema": "extensions",
+      "ns": 16392,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=a*r*w*d*D*x*t*m*/supabase_admin}"
+    },
+    {
+      "oid": 16561,
+      "defaclrole": "supabase_admin",
+      "schema": "realtime",
+      "ns": 16559,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=rwU/supabase_admin,dashboard_user=rwU/supabase_admin}"
+    },
+    {
+      "oid": 16562,
+      "defaclrole": "supabase_admin",
+      "schema": "realtime",
+      "ns": 16559,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X/supabase_admin,dashboard_user=X/supabase_admin}"
+    },
+    {
+      "oid": 16560,
+      "defaclrole": "supabase_admin",
+      "schema": "realtime",
+      "ns": 16559,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=a*r*wdDxtm/supabase_admin,dashboard_user=arwdDxtm/supabase_admin}"
+    },
+    {
+      "oid": 16571,
+      "defaclrole": "supabase_admin",
+      "schema": "graphql_public",
+      "ns": 16567,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+    },
+    {
+      "oid": 16570,
+      "defaclrole": "supabase_admin",
+      "schema": "graphql_public",
+      "ns": 16567,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+    },
+    {
+      "oid": 16569,
+      "defaclrole": "supabase_admin",
+      "schema": "graphql_public",
+      "ns": 16567,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+    },
+    {
+      "oid": 16591,
+      "defaclrole": "supabase_admin",
+      "schema": "graphql",
+      "ns": 16578,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+    },
+    {
+      "oid": 16590,
+      "defaclrole": "supabase_admin",
+      "schema": "graphql",
+      "ns": 16578,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+    },
+    {
+      "oid": 16589,
+      "defaclrole": "supabase_admin",
+      "schema": "graphql",
+      "ns": 16578,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+    },
+    {
+      "oid": 16557,
+      "defaclrole": "supabase_auth_admin",
+      "schema": "auth",
+      "ns": 16498,
+      "defaclobjtype": "S",
+      "defaclacl": "{postgres=rwU/supabase_auth_admin,dashboard_user=rwU/supabase_auth_admin}"
+    },
+    {
+      "oid": 16558,
+      "defaclrole": "supabase_auth_admin",
+      "schema": "auth",
+      "ns": 16498,
+      "defaclobjtype": "f",
+      "defaclacl": "{postgres=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}"
+    },
+    {
+      "oid": 16556,
+      "defaclrole": "supabase_auth_admin",
+      "schema": "auth",
+      "ns": 16498,
+      "defaclobjtype": "r",
+      "defaclacl": "{postgres=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}"
+    }
+  ],
+  "pg_default_acl_global_rows": 0,
+  "rls_policies_public": [
+    {
+      "tablename": "bodyweight_logs",
+      "policyname": "users read own bodyweight logs",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "with_check": null
+    },
+    {
+      "tablename": "exercise_classifications",
+      "policyname": "users read exercise classifications",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "fuel_entries",
+      "policyname": "users manage own fuel entries",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "(auth.uid() = user_id)",
+      "with_check": "(auth.uid() = user_id)"
+    },
+    {
+      "tablename": "fuel_targets",
+      "policyname": "users manage own fuel target",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "(auth.uid() = user_id)",
+      "with_check": "(auth.uid() = user_id)"
+    },
+    {
+      "tablename": "messages",
+      "policyname": "Users can delete their own messages",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "DELETE",
+      "qual": "(auth.uid() = user_id)",
+      "with_check": null
+    },
+    {
+      "tablename": "messages",
+      "policyname": "Users can insert their own messages",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "(auth.uid() = user_id)"
+    },
+    {
+      "tablename": "messages",
+      "policyname": "Users can view their own messages",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "(auth.uid() = user_id)",
+      "with_check": null
+    },
+    {
+      "tablename": "muscle_intelligence_events",
+      "policyname": "users read own muscle intelligence events",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "with_check": null
+    },
+    {
+      "tablename": "muscle_rule_sets",
+      "policyname": "users read muscle rule sets",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "true",
+      "with_check": null
+    },
+    {
+      "tablename": "muscle_states",
+      "policyname": "users manage own muscle states",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "(auth.uid() = user_id)",
+      "with_check": "(auth.uid() = user_id)"
+    },
+    {
+      "tablename": "nutrition_ledger_events",
+      "policyname": "users read own nutrition ledger events",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "with_check": null
+    },
+    {
+      "tablename": "sleep_checks",
+      "policyname": "users manage own sleep checks",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "(auth.uid() = user_id)",
+      "with_check": "(auth.uid() = user_id)"
+    },
+    {
+      "tablename": "users",
+      "policyname": "users manage own profile",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "(auth.uid() = id)",
+      "with_check": "(auth.uid() = id)"
+    },
+    {
+      "tablename": "workout_exercises",
+      "policyname": "users manage own workout exercises",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "(EXISTS ( SELECT 1\n   FROM workouts w\n  WHERE ((w.id = workout_exercises.workout_id) AND (w.user_id = auth.uid()))))",
+      "with_check": "(EXISTS ( SELECT 1\n   FROM workouts w\n  WHERE ((w.id = workout_exercises.workout_id) AND (w.user_id = auth.uid()))))"
+    },
+    {
+      "tablename": "workout_sets",
+      "policyname": "users insert own unconfirmed workout sets",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((( SELECT auth.uid() AS uid) = user_id) AND (EXISTS ( SELECT 1\n   FROM workouts w\n  WHERE ((w.id = workout_sets.workout_id) AND (w.user_id = ( SELECT auth.uid() AS uid))))) AND (EXISTS ( SELECT 1\n   FROM workout_exercises e\n  WHERE ((e.id = workout_sets.workout_exercise_id) AND (e.workout_id = workout_sets.workout_id)))) AND ((confirmation_state IS NULL) OR (confirmation_state = 'unconfirmed'::text)))"
+    },
+    {
+      "tablename": "workout_sets",
+      "policyname": "users read own workout sets",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "SELECT",
+      "qual": "((( SELECT auth.uid() AS uid) = user_id) AND (EXISTS ( SELECT 1\n   FROM workouts w\n  WHERE ((w.id = workout_sets.workout_id) AND (w.user_id = ( SELECT auth.uid() AS uid))))))",
+      "with_check": null
+    },
+    {
+      "tablename": "workouts",
+      "policyname": "users manage own workouts",
+      "permissive": "PERMISSIVE",
+      "roles": "{authenticated}",
+      "cmd": "ALL",
+      "qual": "(auth.uid() = user_id)",
+      "with_check": "(auth.uid() = user_id)"
+    }
+  ],
+  "triggers_public": [
+    {
+      "tbl": "muscle_states",
+      "tgname": "muscle_states_touch",
+      "tgenabled": "O",
+      "def": "CREATE TRIGGER muscle_states_touch BEFORE UPDATE ON public.muscle_states FOR EACH ROW EXECUTE FUNCTION touch_muscle_state()"
+    },
+    {
+      "tbl": "workouts",
+      "tgname": "workouts_touch_lock",
+      "tgenabled": "O",
+      "def": "CREATE TRIGGER workouts_touch_lock BEFORE INSERT OR DELETE OR UPDATE ON public.workouts FOR EACH ROW EXECUTE FUNCTION touch_workout_lock()"
+    }
+  ],
+  "views_public": [
+    {
+      "relname": "referral_code_stats",
+      "reloptions": [
+        "security_invoker=true"
+      ]
+    },
+    {
+      "relname": "creator_payout_summary",
+      "reloptions": [
+        "security_invoker=true"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "tbl": "bodyweight_logs",
+      "attnum": 1,
+      "attname": "id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "attnum": 2,
+      "attname": "user_id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "attnum": 3,
+      "attname": "local_date",
+      "typ": "date",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "attnum": 4,
+      "attname": "timezone",
+      "typ": "text",
+      "?column?": true,
+      "dflt": "'America/Bogota'::text",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "attnum": 5,
+      "attname": "weight_kg",
+      "typ": "numeric(5,2)",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "attnum": 6,
+      "attname": "recorded_at",
+      "typ": "timestamp with time zone",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "attnum": 7,
+      "attname": "ledger_event_id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 1,
+      "attname": "id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": "gen_random_uuid()",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 2,
+      "attname": "user_id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 3,
+      "attname": "date",
+      "typ": "date",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 4,
+      "attname": "slot",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 5,
+      "attname": "name",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 6,
+      "attname": "calories",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 7,
+      "attname": "protein_g",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": "0",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 8,
+      "attname": "carbs_g",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": "0",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 9,
+      "attname": "fat_g",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": "0",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 10,
+      "attname": "grams",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 11,
+      "attname": "source",
+      "typ": "text",
+      "?column?": true,
+      "dflt": "'text'::text",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_entries",
+      "attnum": 12,
+      "attname": "created_at",
+      "typ": "timestamp with time zone",
+      "?column?": true,
+      "dflt": "timezone('utc'::text, now())",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_targets",
+      "attnum": 1,
+      "attname": "user_id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_targets",
+      "attnum": 2,
+      "attname": "calories",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_targets",
+      "attnum": 3,
+      "attname": "protein_g",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_targets",
+      "attnum": 4,
+      "attname": "carbs_g",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_targets",
+      "attnum": 5,
+      "attname": "fat_g",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "fuel_targets",
+      "attnum": 6,
+      "attname": "updated_at",
+      "typ": "timestamp with time zone",
+      "?column?": true,
+      "dflt": "now()",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 1,
+      "attname": "event_id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 2,
+      "attname": "user_id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 3,
+      "attname": "event_type",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 4,
+      "attname": "recorded_at",
+      "typ": "timestamp with time zone",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 5,
+      "attname": "seq",
+      "typ": "bigint",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 6,
+      "attname": "idempotency_key",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 7,
+      "attname": "local_date",
+      "typ": "date",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 8,
+      "attname": "timezone",
+      "typ": "text",
+      "?column?": true,
+      "dflt": "'America/Bogota'::text",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 9,
+      "attname": "source",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 10,
+      "attname": "nutrition_rule_set_version",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "attnum": 11,
+      "attname": "payload",
+      "typ": "jsonb",
+      "?column?": true,
+      "dflt": "'{}'::jsonb",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 1,
+      "attname": "id",
+      "typ": "uuid",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 2,
+      "attname": "objective",
+      "typ": "text",
+      "?column?": true,
+      "dflt": "'General Health'::text",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 3,
+      "attname": "weight_kg",
+      "typ": "double precision",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 4,
+      "attname": "height_cm",
+      "typ": "double precision",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 5,
+      "attname": "age",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 6,
+      "attname": "current_streak",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": "0",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 7,
+      "attname": "last_streak_date",
+      "typ": "date",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 8,
+      "attname": "created_at",
+      "typ": "timestamp with time zone",
+      "?column?": true,
+      "dflt": "now()",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 9,
+      "attname": "display_name",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 10,
+      "attname": "experience",
+      "typ": "text",
+      "?column?": true,
+      "dflt": "'intermediate'::text",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 11,
+      "attname": "equipment",
+      "typ": "text[]",
+      "?column?": true,
+      "dflt": "ARRAY['full_gym'::text, 'dumbbells'::text, 'bodyweight'::text]",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 12,
+      "attname": "session_minutes",
+      "typ": "integer",
+      "?column?": true,
+      "dflt": "45",
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    },
+    {
+      "tbl": "users",
+      "attnum": 13,
+      "attname": "biological_sex",
+      "typ": "text",
+      "?column?": true,
+      "dflt": null,
+      "attidentity": "",
+      "attgenerated": "",
+      "col_acl": null
+    }
+  ],
+  "constraints": [
+    {
+      "tbl": "bodyweight_logs",
+      "conname": "bodyweight_logs_weight_kg_check",
+      "contype": "c",
+      "def": "CHECK ((weight_kg > (0)::numeric))"
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "conname": "bodyweight_logs_ledger_event_id_fkey",
+      "contype": "f",
+      "def": "FOREIGN KEY (ledger_event_id) REFERENCES nutrition_ledger_events(event_id) ON DELETE SET NULL"
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "conname": "bodyweight_logs_user_id_fkey",
+      "contype": "f",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "conname": "bodyweight_logs_pkey",
+      "contype": "p",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "tbl": "bodyweight_logs",
+      "conname": "bodyweight_logs_user_date_key",
+      "contype": "u",
+      "def": "UNIQUE (user_id, local_date)"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_calories_check",
+      "contype": "c",
+      "def": "CHECK ((calories >= 0))"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_carbs_g_check",
+      "contype": "c",
+      "def": "CHECK ((carbs_g >= 0))"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_fat_g_check",
+      "contype": "c",
+      "def": "CHECK ((fat_g >= 0))"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_grams_check",
+      "contype": "c",
+      "def": "CHECK (((grams IS NULL) OR (grams >= 0)))"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_protein_g_check",
+      "contype": "c",
+      "def": "CHECK ((protein_g >= 0))"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_slot_check",
+      "contype": "c",
+      "def": "CHECK ((slot = ANY (ARRAY['breakfast'::text, 'lunch'::text, 'dinner'::text, 'snack'::text, 'pre_workout'::text, 'post_workout'::text])))"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_source_check",
+      "contype": "c",
+      "def": "CHECK ((source = ANY (ARRAY['text'::text, 'template'::text, 'manual'::text, 'photo'::text])))"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_user_id_fkey",
+      "contype": "f",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "tbl": "fuel_entries",
+      "conname": "fuel_entries_pkey",
+      "contype": "p",
+      "def": "PRIMARY KEY (id)"
+    },
+    {
+      "tbl": "fuel_targets",
+      "conname": "fuel_targets_calories_check",
+      "contype": "c",
+      "def": "CHECK ((calories >= 0))"
+    },
+    {
+      "tbl": "fuel_targets",
+      "conname": "fuel_targets_carbs_g_check",
+      "contype": "c",
+      "def": "CHECK ((carbs_g >= 0))"
+    },
+    {
+      "tbl": "fuel_targets",
+      "conname": "fuel_targets_fat_g_check",
+      "contype": "c",
+      "def": "CHECK ((fat_g >= 0))"
+    },
+    {
+      "tbl": "fuel_targets",
+      "conname": "fuel_targets_protein_g_check",
+      "contype": "c",
+      "def": "CHECK ((protein_g >= 0))"
+    },
+    {
+      "tbl": "fuel_targets",
+      "conname": "fuel_targets_user_id_fkey",
+      "contype": "f",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "tbl": "fuel_targets",
+      "conname": "fuel_targets_pkey",
+      "contype": "p",
+      "def": "PRIMARY KEY (user_id)"
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "conname": "nutrition_ledger_events_event_type_check",
+      "contype": "c",
+      "def": "CHECK ((event_type = ANY (ARRAY['meal_logged'::text, 'meal_corrected'::text, 'meal_voided'::text, 'macro_target_set'::text, 'weigh_in_logged'::text])))"
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "conname": "nutrition_ledger_events_seq_check",
+      "contype": "c",
+      "def": "CHECK ((seq > 0))"
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "conname": "nutrition_ledger_events_source_check",
+      "contype": "c",
+      "def": "CHECK ((source = ANY (ARRAY['player_confirmed'::text, 'coach'::text, 'import'::text, 'legacy'::text, 'ai'::text, 'system'::text])))"
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "conname": "nutrition_ledger_events_user_id_fkey",
+      "contype": "f",
+      "def": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "conname": "nutrition_ledger_events_pkey",
+      "contype": "p",
+      "def": "PRIMARY KEY (event_id)"
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "conname": "nutrition_ledger_events_idempotency_key",
+      "contype": "u",
+      "def": "UNIQUE (user_id, idempotency_key)"
+    },
+    {
+      "tbl": "nutrition_ledger_events",
+      "conname": "nutrition_ledger_events_order_key",
+      "contype": "u",
+      "def": "UNIQUE (user_id, recorded_at, seq)"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_age_check",
+      "contype": "c",
+      "def": "CHECK (((age IS NULL) OR ((age >= 13) AND (age <= 100))))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_biological_sex_check",
+      "contype": "c",
+      "def": "CHECK (((biological_sex IS NULL) OR (biological_sex = ANY (ARRAY['male'::text, 'female'::text]))))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_current_streak_check",
+      "contype": "c",
+      "def": "CHECK ((current_streak >= 0))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_equipment_values_check",
+      "contype": "c",
+      "def": "CHECK (((equipment <@ ARRAY['full_gym'::text, 'dumbbells'::text, 'bodyweight'::text]) AND (cardinality(equipment) >= 1)))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_experience_check",
+      "contype": "c",
+      "def": "CHECK ((experience = ANY (ARRAY['beginner'::text, 'intermediate'::text, 'advanced'::text])))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_height_cm_check",
+      "contype": "c",
+      "def": "CHECK (((height_cm IS NULL) OR ((height_cm >= (80)::double precision) AND (height_cm <= (260)::double precision))))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_objective_check",
+      "contype": "c",
+      "def": "CHECK ((objective = ANY (ARRAY['Hypertrophy'::text, 'Strength'::text, 'Marathon'::text, 'Fat Loss'::text, 'General Health'::text])))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_session_minutes_check",
+      "contype": "c",
+      "def": "CHECK ((session_minutes = ANY (ARRAY[30, 45, 60])))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_weight_kg_check",
+      "contype": "c",
+      "def": "CHECK (((weight_kg IS NULL) OR ((weight_kg >= (20)::double precision) AND (weight_kg <= (400)::double precision))))"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_id_fkey",
+      "contype": "f",
+      "def": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "tbl": "users",
+      "conname": "users_pkey",
+      "contype": "p",
+      "def": "PRIMARY KEY (id)"
+    }
+  ],
+  "row_counts": {
+    "users": 32,
+    "fuel_entries": 37,
+    "fuel_targets": 0,
+    "bodyweight_logs": 0,
+    "muscle_rule_sets": 1,
+    "nutrition_ledger_events": 0
+  },
+  "applied_migrations_latest_15": [
+    {
+      "version": "20261223020640",
+      "name": "creator_referral_registry",
+      "n_statements": 1
+    },
+    {
+      "version": "20261222005728",
+      "name": "expand_exercise_classifications_smart_fit",
+      "n_statements": 1
+    },
+    {
+      "version": "20261222003436",
+      "name": "allow_account_delete_cascade_on_workouts",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221211029",
+      "name": "harden_workout_lock_and_unilateral_sets",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221064548",
+      "name": "exercise_classification_registry",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221064544",
+      "name": "server_write_rpc_and_workout_lock",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221062910",
+      "name": "revoke_workout_sets_client_mutating_grants",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221062010",
+      "name": "workout_sets_phase3_capture",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221062003",
+      "name": "macro_intelligence_ledger",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221061957",
+      "name": "muscle_intelligence_ledger",
+      "n_statements": 1
+    },
+    {
+      "version": "20261221061950",
+      "name": "rule_set_registry",
+      "n_statements": 1
+    },
+    {
+      "version": "20261210224648",
+      "name": "workout_sets",
+      "n_statements": 1
+    },
+    {
+      "version": "20261130001056",
+      "name": "meal_scan_free",
+      "n_statements": 1
+    },
+    {
+      "version": "20261124073000",
+      "name": "meal_scan_usage",
+      "n_statements": 10
+    },
+    {
+      "version": "20261124065000",
+      "name": "referral_attributions",
+      "n_statements": 11
+    }
+  ],
+  "applied_migrations_all_versions": [
+    "0001",
+    "0002",
+    "0003",
+    "0004",
+    "0005",
+    "0006",
+    "0007",
+    "20261110030258",
+    "20261110030503",
+    "20261120035925",
+    "20261124065000",
+    "20261124073000",
+    "20261130001056",
+    "20261210224648",
+    "20261221061950",
+    "20261221061957",
+    "20261221062003",
+    "20261221062010",
+    "20261221062910",
+    "20261221064544",
+    "20261221064548",
+    "20261221211029",
+    "20261222003436",
+    "20261222005728",
+    "20261223020640"
+  ],
+  "drift_vs_plan_tables": [],
+  "relations_not_in_plan": [],
+  "plan_relations_missing_live": [],
+  "repo": {
+    "repository": "anomalystudio80-create/zync-fitness",
+    "default_branch": "release/1.1.0",
+    "default_branch_head": "aa41dea4e99ea4d20dfacf1f95ee335d979a339a",
+    "dev_branch": "cursor/body-map-redesign-6ae2",
+    "dev_branch_head": "4e4336a6f82a1661eda89efd988b169602c34f78",
+    "dev_branch_changed_since_4e4336a": false,
+    "open_pr_from_dev": "#1 (cursor/body-map-redesign-6ae2 -> release/1.1.0), head 4e4336a",
+    "migrations_on_dev_branch": [
+      "0001_init.sql",
+      "0002_profile_prefs.sql",
+      "0003_biological_sex.sql",
+      "0004_messages.sql",
+      "0005_fuel.sql",
+      "0006_sleep.sql",
+      "0007_ai_usage.sql",
+      "0008_custom_routines.sql",
+      "20261110030258_revoke_public_security_definer_execute.sql",
+      "20261110030503_premium_entitlements.sql",
+      "20261120035925_harden_ai_usage_grants_and_search_path.sql",
+      "20261124065000_referral_attributions.sql",
+      "20261124073000_meal_scan_usage.sql",
+      "20261130001056_meal_scan_free.sql",
+      "20261210224100_workout_sets.sql",
+      "20261220000500_rule_set_registry.sql",
+      "20261220001000_muscle_intelligence_ledger.sql",
+      "20261220002000_macro_intelligence_ledger.sql",
+      "20261220003000_workout_sets_phase3_capture.sql",
+      "20261221001000_server_write_rpc_and_workout_lock.sql",
+      "20261221002000_exercise_classification_registry.sql",
+      "20261221003000_harden_workout_lock_and_unilateral_sets.sql",
+      "20261221004000_allow_account_delete_cascade_on_workouts.sql",
+      "20261221005000_expand_exercise_classifications_smart_fit.sql",
+      "20261222001000_creator_referral_registry.sql"
+    ],
+    "latest_migration_file": "supabase/migrations/20261222001000_creator_referral_registry.sql"
+  },
+  "drift_note": "No privilege drift: live effective privileges on all 24 public relations match ZYNC-DB-SEC-REM-V1 §1.1 (the 9 affected relations unchanged). Letter-order differences in earlier comparison were display-only.",
+  "observations": [
+    "SEC-01: pg_default_acl has ZERO global rows (defaclnamespace=0). The public defaults are schema-specific rows for postgres and supabase_admin (r, f, S). Per PostgreSQL docs, per-schema defaults are ADDED to global defaults, and a per-schema REVOKE cannot remove a privilege granted globally (including the built-in PUBLIC EXECUTE on new functions). The plan's 'REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon' IN SCHEMA public therefore cannot remove the built-in PUBLIC EXECUTE default for future functions.",
+    "SEC-01: function default ACLs in public list anon/authenticated EXECUTE but no PUBLIC entry; table defaults grant anon/authenticated ALL incl. TRUNCATE/MAINTAIN; sequence defaults grant anon/authenticated rwU.",
+    "SEC-01: postgres is not superuser and is not a member of supabase_admin, so 'ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin ...' may fail or be a no-op when run as postgres via migrations; all current public relations/functions are owned by postgres.",
+    "Sequences: public has ZERO sequences, so sequence checks are vacuous today; sequence default privileges still matter for future objects.",
+    "Data drift (non-privilege): public.users has 32 rows vs 31 in the plan baseline.",
+    "Repo: 0008_custom_routines.sql exists on the dev branch but custom_routines tables are absent live and 0008 is not in schema_migrations.",
+    "Repo migration filenames differ from recorded schema_migrations versions for later migrations (e.g., file 20261222001000_creator_referral_registry.sql recorded as 20261223020640)."
+  ]
+}
