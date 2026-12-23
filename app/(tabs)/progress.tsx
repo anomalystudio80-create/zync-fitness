@@ -31,6 +31,7 @@ import {
   today,
   weekdayLetter,
 } from "@/lib/dates";
+import { WorkoutShareSheet } from "@/components/share/WorkoutShareSheet";
 import { formatExerciseVolume } from "@/lib/exerciseLog";
 import { FATIGUE } from "@/lib/fatigue";
 import { TYPE } from "@/lib/fonts";
@@ -375,7 +376,9 @@ export default function ProgressScreen() {
           />
           {expanded && selected && canPlanSelected ? (
             <View className="gap-2">
-              {selectedWorkout ? <SessionRow workout={selectedWorkout} /> : null}
+              {selectedWorkout ? (
+                <SessionRow workout={selectedWorkout} history={monthWorkouts} protocol={protocol} />
+              ) : null}
               <PlanSessionCard
                 protocol={protocol}
                 planned={selectedWorkout}
@@ -391,8 +394,13 @@ export default function ProgressScreen() {
             />
           ) : (
             <View className="gap-2">
-              {sessionList.map((workout) => (
-                <SessionRow key={workout.id} workout={workout} />
+              {sessionList.map((row) => (
+                <SessionRow
+                  key={row.id}
+                  workout={row}
+                  history={expanded ? monthWorkouts : weekWorkouts}
+                  protocol={protocol}
+                />
               ))}
             </View>
           )}
@@ -602,43 +610,85 @@ function VolumeRow({
   );
 }
 
-function SessionRow({ workout }: { workout: WorkoutWithExercises }) {
+function SessionRow({
+  workout,
+  history,
+  protocol,
+}: {
+  workout: WorkoutWithExercises;
+  history: WorkoutWithExercises[];
+  protocol: TrainingProtocol | null;
+}) {
   const theme = useSplitTheme();
+  const [shareOpen, setShareOpen] = useState(false);
   const rest = workout.type === "Active Recovery";
   const pending = workout.status === "Pending";
+  const completed = workout.status === "Completed";
   const lines = workout.exercises.slice(0, 4);
+  const match = protocol ? matchingProtocolDay(workout, protocol) : null;
+  const shareTitle = rest ? "Active Recovery" : match?.title ?? workout.exercises[0]?.exercise_name ?? null;
 
   return (
-    <GlowCard contentStyle={{ paddingVertical: 14 }}>
-      <View className="flex-row items-start gap-3">
-        <IconTile
-          icon={rest ? "spa-outline" : pending ? "calendar-month-outline" : "dumbbell"}
-          tint={rest ? ZYNC.steel : pending ? theme.hi : theme.a}
-          size={36}
-        />
-        <View className="min-w-0 flex-1">
-          <Body style={{ fontSize: 11, color: ZYNC.ghost }}>
-            {formatSessionDate(workout.date)}
-          </Body>
-          <Heading style={{ fontSize: 16, marginTop: 2 }}>
-            {rest ? t("proposal.recovery") : pending ? t("progress.plannedWorkout") : t("progress.workout")}
-          </Heading>
-          {lines.map((exercise) => (
-            <View
-              key={exercise.id}
-              className="mt-0.5 flex-row items-baseline justify-between gap-2"
-            >
-              <Body numberOfLines={1} style={{ flex: 1, fontSize: 12, color: ZYNC.ghost }}>
-                {exercise.exercise_name}
-              </Body>
-              <Body style={{ fontSize: 11, color: ZYNC.ghost }}>
-                {formatExerciseVolume(exercise)}
-              </Body>
-            </View>
-          ))}
+    <>
+      <GlowCard contentStyle={{ paddingVertical: 14 }}>
+        <View className="flex-row items-start gap-3">
+          <IconTile
+            icon={rest ? "spa-outline" : pending ? "calendar-month-outline" : "dumbbell"}
+            tint={rest ? ZYNC.steel : pending ? theme.hi : theme.a}
+            size={36}
+          />
+          <View className="min-w-0 flex-1">
+            <Body style={{ fontSize: 11, color: ZYNC.ghost }}>
+              {formatSessionDate(workout.date)}
+            </Body>
+            <Heading style={{ fontSize: 16, marginTop: 2 }}>
+              {rest ? t("proposal.recovery") : pending ? t("progress.plannedWorkout") : t("progress.workout")}
+            </Heading>
+            {lines.map((exercise) => (
+              <View
+                key={exercise.id}
+                className="mt-0.5 flex-row items-baseline justify-between gap-2"
+              >
+                <Body numberOfLines={1} style={{ flex: 1, fontSize: 12, color: ZYNC.ghost }}>
+                  {exercise.exercise_name}
+                </Body>
+                <Body style={{ fontSize: 11, color: ZYNC.ghost }}>
+                  {formatExerciseVolume(exercise)}
+                </Body>
+              </View>
+            ))}
+            {completed ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("shareStory.share")}
+                onPress={() => setShareOpen(true)}
+                style={{
+                  marginTop: 10,
+                  alignSelf: "flex-start",
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: `${theme.a}73`,
+                  backgroundColor: `${theme.a}1F`,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text style={{ ...TYPE.satoshiBold, fontSize: 12, color: theme.hi }}>
+                  {t("shareStory.share")}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-      </View>
-    </GlowCard>
+      </GlowCard>
+      <WorkoutShareSheet
+        visible={shareOpen}
+        workout={workout}
+        title={shareTitle}
+        history={history}
+        onClose={() => setShareOpen(false)}
+      />
+    </>
   );
 }
 
