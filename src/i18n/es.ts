@@ -1328,6 +1328,21 @@ const es: DeepString<Translation> = {
     loadError: "No se pudo cargar tu perfil.",
     loadErrorBody: "Revisa tu conexión e inténtalo de nuevo, o cierra sesión.",
   },
+  creator: {
+    prompt: "¿Tienes código de creador?",
+    kicker: "Creador",
+    title: "Código de creador",
+    hint: "Si un creador te compartió su código, escríbelo aquí. Queda guardado en este dispositivo aunque todavía no te suscribas.",
+    placeholder: "Tu código",
+    save: "Guardar código",
+    invalid: "Ese código no es válido. Usa 3 a 24 letras, números, guiones o guiones bajos.",
+    applied: "Código aplicado: {{code}}",
+    redeemStore: "Canjear código de oferta en App Store",
+    unavailableTitle: "No disponible en este dispositivo",
+    unavailableBody: "El canje de códigos de oferta de Apple solo funciona en un iPhone con Zync instalada desde el App Store.",
+    dismiss: "Cerrar",
+    entryHint: "Guárdalo aquí o canjea uno del App Store.",
+  },
 };
 
 export default es;

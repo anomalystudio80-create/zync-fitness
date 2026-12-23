@@ -1322,6 +1322,21 @@ const en = {
     loadError: "Could not load your profile.",
     loadErrorBody: "Check your connection and try again, or sign out.",
   },
+  creator: {
+    prompt: "Have a creator code?",
+    kicker: "Creator",
+    title: "Creator code",
+    hint: "If a creator shared their code with you, type it here. It's saved on this device even if you haven't subscribed yet.",
+    placeholder: "Your code",
+    save: "Save code",
+    invalid: "That code isn't valid. Use 3 to 24 letters, numbers, hyphens, or underscores.",
+    applied: "Code applied: {{code}}",
+    redeemStore: "Redeem an App Store offer code",
+    unavailableTitle: "Not available on this device",
+    unavailableBody: "Apple offer-code redemption only works on an iPhone with Zync installed from the App Store.",
+    dismiss: "Close",
+    entryHint: "Save it here, or redeem an App Store offer.",
+  },
 };
 
 export type Translation = typeof en;

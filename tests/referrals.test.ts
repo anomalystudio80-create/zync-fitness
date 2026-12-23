@@ -97,6 +97,32 @@ test("renewals without offer_code inherit the code from the same subscription", 
   assert.equal(needsInheritedOfferCode(purchase()!), false);
 });
 
+test("subscriber_attributes.creator_code attributes when Apple offer_code is missing", () => {
+  const event = purchase({
+    offer_code: null,
+    subscriber_attributes: { creator_code: { value: "fit-crew", updated_at_ms: now } },
+  })!;
+  assert.equal(event.offerCode, null);
+  assert.equal(event.creatorCode, "FIT-CREW");
+  const row = planReferralAttribution(event);
+  assert.ok(row);
+  assert.equal(row.offer_code, "FIT-CREW");
+  assert.equal(row.code_source, "attribute");
+  assert.equal(needsInheritedOfferCode(event), false);
+});
+
+test("Apple offer_code wins over an in-app creator_code attribute", () => {
+  const event = purchase({
+    offer_code: "store-offer",
+    subscriber_attributes: { creator_code: { value: "in-app" } },
+  })!;
+  assert.equal(event.offerCode, "STORE-OFFER");
+  assert.equal(event.creatorCode, "IN-APP");
+  const row = planReferralAttribution(event)!;
+  assert.equal(row.offer_code, "STORE-OFFER");
+  assert.equal(row.code_source, "event");
+});
+
 test("no attribution for plain purchases, TEST events, or unbound users", () => {
   assert.equal(planReferralAttribution(purchase({ offer_code: null })!), null);
   assert.equal(planReferralAttribution(purchase({ type: "TEST" })!), null);
@@ -168,10 +194,22 @@ test("redeem-code copy exists in English and Spanish", () => {
   }
 });
 
-test("paywall keeps Apple's required pieces next to the code link", () => {
+test("paywall keeps Apple's required pieces next to the creator-code entry", () => {
   const src = read("src/screens/PaywallScreen.tsx");
-  for (const key of ["paywall.redeemCode", "paywall.restore", "paywall.autoRenew", "legal.terms", "legal.privacy", "renewLine("]) {
+  for (const key of ["CreatorCodeLink", "paywall.restore", "paywall.autoRenew", "legal.terms", "legal.privacy", "renewLine("]) {
     assert.ok(src.includes(key), key);
   }
-  assert.match(src, /canRedeemCode \?/);
+  assert.match(src, /CreatorCodeSheet/);
+});
+
+test("creator registry migration is local-only, service-role, and empty of seed codes", () => {
+  const sql = read("supabase/migrations/20261222001000_creator_referral_registry.sql");
+  assert.match(sql, /NOT APPLIED LIVE/);
+  assert.match(sql, /create table if not exists public\.creators/);
+  assert.match(sql, /create or replace view public\.creator_payout_summary/);
+  assert.match(sql, /left join public\.referral_code_stats/);
+  assert.match(sql, /alter table public\.creators enable row level security/);
+  assert.match(sql, /revoke all on table public\.creators from public, anon, authenticated/);
+  assert.doesNotMatch(sql, /create policy/i);
+  assert.doesNotMatch(sql, /insert into public\.creators/i);
 });

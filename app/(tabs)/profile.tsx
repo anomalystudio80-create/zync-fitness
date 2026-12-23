@@ -58,6 +58,7 @@ import {
 } from "@/types/database";
 import { useI18n } from "@/i18n";
 import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
+import { CreatorCodeSheet } from "@/components/referrals/CreatorCodeSheet";
 import { useSubscription } from "@/lib/subscription";
 
 export default function ProfileScreen() {
@@ -67,8 +68,9 @@ export default function ProfileScreen() {
     useAuth();
   const { resetDemo: resetBoard } = useTodayBoard();
   const { saveBioProfile, protocolStatus, protocolError } = useUserProfile();
-  const { isPremium, restore, manageSubscription } = useSubscription();
+  const { isPremium, restore, manageSubscription, appliedCreatorCode } = useSubscription();
   const [restoring, setRestoring] = useState(false);
+  const [creatorOpen, setCreatorOpen] = useState(false);
 
   const [name, setName] = useState(profile?.display_name ?? "");
   const [objective, setObjective] = useState<Objective>(
@@ -557,6 +559,19 @@ export default function ProfileScreen() {
                 />
               )}
               <IconRow
+                icon="tag-outline"
+                tint={ZYNC.ghost}
+                title={t("creator.prompt")}
+                subtitle={
+                  appliedCreatorCode
+                    ? t("creator.applied", { code: appliedCreatorCode })
+                    : t("creator.entryHint")
+                }
+                chevron
+                onPress={() => setCreatorOpen(true)}
+              />
+              <IconRow
+                divider
                 icon="restore"
                 tint={ZYNC.ghost}
                 title={t("paywall.restore")}
@@ -659,6 +674,7 @@ export default function ProfileScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <CreatorCodeSheet open={creatorOpen} onClose={() => setCreatorOpen(false)} />
     </Screen>
   );
 }

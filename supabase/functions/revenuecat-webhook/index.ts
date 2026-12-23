@@ -12,10 +12,11 @@
  * logged but never changes access.
  *
  * Referral attribution: events that used an App Store offer code (RevenueCat
- * `offer_code`, i.e. the offer's reference name such as JULIAN) are copied to
- * public.referral_attributions, and later renewals of the same subscription
- * inherit the code via original_transaction_id. Attribution never changes
- * entitlements, and a failed attribution write doesn't fail the webhook.
+ * `offer_code`) are copied to public.referral_attributions. When the event has
+ * no offer_code, `subscriber_attributes.creator_code.value` is the fallback so
+ * an in-app creator code still attributes. Later renewals of the same
+ * subscription inherit the code via original_transaction_id. Attribution never
+ * changes entitlements, and a failed attribution write doesn't fail the webhook.
  */
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
@@ -202,7 +203,7 @@ async function recordReferralAttribution(admin: Admin, event: ParsedRcEvent) {
         .from("referral_attributions")
         .select("offer_code")
         .eq("original_transaction_id", event.originalTransactionId)
-        .eq("code_source", "event")
+        .in("code_source", ["event", "attribute"])
         .order("event_at", { ascending: true })
         .limit(1)
         .maybeSingle();

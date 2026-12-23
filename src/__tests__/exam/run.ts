@@ -17,6 +17,7 @@ import { deletionArea } from "./areas/06-deletion.ts";
 import { subscriptionArea } from "./areas/07-subscription.ts";
 import { coachArea } from "./areas/08-coach.ts";
 import { shareArea } from "./areas/09-share.ts";
+import { referralsArea } from "./areas/10-referrals.ts";
 
 const AREAS = [
   routinesArea,
@@ -28,6 +29,7 @@ const AREAS = [
   subscriptionArea,
   coachArea,
   shareArea,
+  referralsArea,
 ];
 
 const bold = (text: string) => `\x1b[1m${text}\x1b[0m`;

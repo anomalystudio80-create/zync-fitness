@@ -36,6 +36,7 @@ import { getReminderCapability } from "@/lib/trialReminder";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
 import { PlanPrice } from "@/components/paywall/PlanPrice";
 import { defaultPackageId, intlMoney, priceAnchor, type PriceAnchor } from "@/lib/paywallPricing";
+import { CreatorCodeLink, CreatorCodeSheet } from "@/components/referrals/CreatorCodeSheet";
 import { useSubscription } from "@/lib/subscription";
 import {
   trialTimeline,
@@ -104,9 +105,8 @@ export function PaywallScreen() {
     restore,
     refreshOfferings,
     introOffer,
-    canRedeemCode,
-    redeemOfferCode,
     closingOffer,
+    appliedCreatorCode,
   } = useSubscription();
   const { session, profile } = useAuth();
   const userId = session?.userId ?? null;
@@ -118,6 +118,7 @@ export function PaywallScreen() {
   const hero = HERO_KEYS[moment ?? "default"];
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
+  const [creatorOpen, setCreatorOpen] = useState(false);
 
   useEffect(() => {
     void refreshOfferings();
@@ -200,17 +201,6 @@ export function PaywallScreen() {
       Alert.alert(t("paywall.errorTitle"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(null);
-    }
-  };
-
-  const onRedeem = async () => {
-    try {
-      await redeemOfferCode();
-      redeemStarted.current = true;
-      trackPaywallEvent("offer_code_sheet_opened", { source });
-    } catch {
-      // The sheet can fail if the App Store terms haven't been accepted on this device.
-      Alert.alert(t("paywall.redeemErrorTitle"), t("paywall.redeemErrorBody"));
     }
   };
 
@@ -338,18 +328,13 @@ export function PaywallScreen() {
           <Body style={[styles.fine, { marginTop: 16 }]}>{t("paywall.noCharge")}</Body>
         ) : null}
 
-        {canRedeemCode ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={t("paywall.redeemHint")}
-            onPress={() => void onRedeem()}
-            disabled={busy !== null}
-            hitSlop={8}
-            style={({ pressed }) => [styles.redeem, (pressed || busy !== null) && { opacity: 0.6 }]}
-          >
-            <Text style={styles.redeemText}>{t("paywall.redeemCode")}</Text>
-          </Pressable>
-        ) : null}
+        <CreatorCodeLink
+          appliedCode={appliedCreatorCode}
+          onPress={() => {
+            redeemStarted.current = true;
+            setCreatorOpen(true);
+          }}
+        />
 
         <View style={styles.links}>
           <FooterLink label={t("legal.privacy")} onPress={() => void Linking.openURL(PRIVACY_URL)} />
@@ -371,6 +356,8 @@ export function PaywallScreen() {
       >
         <MaterialCommunityIcons name="close" size={20} color={ZYNC.ink} />
       </Pressable>
+
+      <CreatorCodeSheet open={creatorOpen} onClose={() => setCreatorOpen(false)} />
     </View>
   );
 }
