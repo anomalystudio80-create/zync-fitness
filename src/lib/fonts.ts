@@ -41,3 +41,13 @@ export const TYPE = {
   satoshi: { fontFamily: FONTS.satoshiMedium },
   satoshiBold: { fontFamily: FONTS.satoshiBold },
 };
+
+/**
+ * Clash Display's sidebearings are already tight. Negative tracking on iOS
+ * collapses word spaces (`Editar rutina` → `Editarrutina`). Keep display
+ * headings at or above 0.
+ */
+export const CLASH_TRACKING = {
+  display: 0.4,
+  headline: 0.25,
+} as const;

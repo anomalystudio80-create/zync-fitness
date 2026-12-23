@@ -64,6 +64,9 @@ test("questions about rest and change-of-mind are not rest requests", () => {
     "Swap the main lift",
     "I've only got 20 minutes",
     "how is my recovery looking?",
+    "hoy toca Push",
+    "mi split es PPL",
+    "Se ve bien, ¡vamos!",
     "",
     null,
   ]) {
@@ -100,6 +103,8 @@ test("the fallback answers in Spanish when asked in Spanish", () => {
   const fixed = enforceRestReply(pushReply, { language: "es", planLiftNames: ["Bench Press"] });
   assert.equal(fixed.type, "Active Recovery");
   assert.match(fixed.message, /descanso/i);
+  assert.doesNotMatch(fixed.message, /Hoy toca descanso/);
+  assert.match(fixed.message, /Descanso, entonces/);
   assert.ok(fixed.quick_replies.includes("Me tomo el descanso"));
   assert.equal(fixed.exercises[0]?.exercise_name, "Caminata suave");
 });

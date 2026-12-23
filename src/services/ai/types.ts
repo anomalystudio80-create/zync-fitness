@@ -1,5 +1,7 @@
 import type { CoachTone } from "@/lib/coachStyle";
 import { today } from "@/lib/dates";
+import type { MacroIntelligenceSnapshot } from "@/lib/macroIntelligence";
+import type { MuscleIntelligenceSnapshot } from "@/lib/muscleIntelligence";
 import type { MuscleGroup } from "@/lib/muscles";
 import type { ExerciseDraft, WorkoutDraft } from "@/services/backendTypes";
 import type {
@@ -117,6 +119,16 @@ export type TrainerContext = {
   display_name?: string | null;
   /** Allowlisted onboarding tone. Omitted on older builds; server ignores anything else. */
   coach_tone?: CoachTone;
+  /**
+   * Deterministic Muscle Intelligence snapshot. Coach may only quote these
+   * numbers and must never write the completion ledger.
+   */
+  muscle_intelligence?: MuscleIntelligenceSnapshot;
+  /**
+   * Deterministic Macro Intelligence snapshot. Coach may only quote these
+   * numbers and must never write the nutrition ledger.
+   */
+  macro_intelligence?: MacroIntelligenceSnapshot;
 };
 
 /**

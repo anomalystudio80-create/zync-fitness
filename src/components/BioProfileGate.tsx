@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/ScaledText";
 
@@ -7,6 +7,7 @@ import { BioSexChips } from "@/components/ui/BioSexChips";
 import { Button } from "@/components/ui/Button";
 import { Pill } from "@/components/ui/Pill";
 import { ObjectiveOption } from "@/components/ui/ObjectiveOption";
+import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { objectiveToPrimaryGoal, primaryGoalToObjective } from "@/lib/bioProfile";
 import { FONTS } from "@/lib/fonts";
@@ -22,9 +23,13 @@ import { t } from "@/i18n";
 /**
  * Blocks Today/Coach until biological sex, goal, and level are stored.
  * Returning installs from before this field existed land here.
+ * Hidden until UserProfileProvider finishes hydrate so a null profile
+ * never flashes this sheet; local prefs still fill the form. Sign out
+ * is always available so nobody can be trapped here.
  */
 export function BioProfileGate() {
-  const { bio, isComplete, protocolStatus, protocolError, saveBioProfile } =
+  const { signOut } = useAuth();
+  const { bio, isComplete, hydrated, protocolStatus, protocolError, saveBioProfile } =
     useUserProfile();
   const [sex, setSex] = useState<BiologicalSex | null>(bio?.biologicalSex ?? null);
   const [goal, setGoal] = useState(bio?.primaryGoal ?? null);
@@ -32,8 +37,16 @@ export function BioProfileGate() {
     bio?.fitnessLevel ?? "intermediate",
   );
   const [error, setError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
-  if (isComplete) return null;
+  useEffect(() => {
+    if (!hydrated || !bio) return;
+    setSex((current) => current ?? bio.biologicalSex);
+    setGoal((current) => current ?? bio.primaryGoal);
+    setLevel((current) => current ?? bio.fitnessLevel);
+  }, [bio, hydrated]);
+
+  if (!hydrated || isComplete) return null;
 
   const canSave = sex !== null && goal !== null;
 
@@ -108,6 +121,20 @@ export function BioProfileGate() {
             loading={protocolStatus === "loading"}
             className="mt-6"
           />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("profile.signOut")}
+            disabled={signingOut}
+            onPress={() => {
+              setSigningOut(true);
+              void signOut().finally(() => setSigningOut(false));
+            }}
+            style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.signOutLabel}>{t("profile.signOut")}</Text>
+          </Pressable>
+          <Text style={styles.signOutHint}>{t("bioGate.signOutHint")}</Text>
         </View>
       </View>
     </Modal>
@@ -164,5 +191,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: ONBOARD.ember,
     fontWeight: "500",
+  },
+  signOut: {
+    marginTop: 16,
+    alignItems: "center",
+    paddingVertical: 10,
+  },
+  signOutLabel: {
+    fontFamily: FONTS.satoshiMedium,
+    fontSize: 14,
+    color: ONBOARD.ghost,
+  },
+  signOutHint: {
+    marginTop: 2,
+    fontFamily: FONTS.satoshiMedium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: ONBOARD.ghost,
+    textAlign: "center",
   },
 });

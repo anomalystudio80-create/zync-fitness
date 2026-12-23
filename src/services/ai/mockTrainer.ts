@@ -1,4 +1,6 @@
 import { FATIGUE } from "@/lib/fatigue";
+import { detectRestRequest } from "@/lib/restIntent";
+import { hasActiveScheduledSession } from "@/lib/scheduledSession";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 import { feedbackWasTooHard } from "@/lib/negotiate";
 import type { Equipment } from "@/types/database";
@@ -109,7 +111,7 @@ function compose(context: TrainerContext, intent: Intent): TrainerResponse {
   }
 
   if (
-    context.today_plan.exercises.length > 0 &&
+    hasActiveScheduledSession(context.today_plan) &&
     !intent.swap &&
     !intent.wantsRest &&
     !intent.tooHard
@@ -133,9 +135,15 @@ function compose(context: TrainerContext, intent: Intent): TrainerResponse {
     };
   }
 
+  if (intent.wantsRest) {
+    return recoveryPlan(context, hot, short);
+  }
   if (
-    intent.wantsRest ||
-    (globallyCooked && !intent.pushHard && !intent.tooHard && !intent.swap)
+    globallyCooked &&
+    !hasActiveScheduledSession(context.today_plan) &&
+    !intent.pushHard &&
+    !intent.tooHard &&
+    !intent.swap
   ) {
     return recoveryPlan(context, hot, short);
   }
@@ -362,9 +370,7 @@ function readIntent(text: string): Intent {
   const lowered = text.toLowerCase();
   const minutes = parseMinutes(lowered);
   return {
-    wantsRest:
-      /\b(rest|recover|off day|sore|exhausted|sleep|easy day|descanso|recuper)\b/.test(lowered) &&
-      !/\b(actually|want to train|push|quiero entrenar)\b/.test(lowered),
+    wantsRest: detectRestRequest(text).rest,
     minutes,
     wantsLower: /\b(leg|squat|lower|quad|glute|pierna|sentadilla)\b/.test(lowered),
     wantsUpper: /\b(push|pull|upper|chest|back|arm|pecho|espalda|brazo)\b/.test(lowered),

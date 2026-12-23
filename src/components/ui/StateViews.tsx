@@ -14,7 +14,9 @@ import Animated, {
 
 import { GradientButton } from "@/components/ui/GradientButton";
 import { Text } from "@/components/ui/ScaledText";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
+import { MERGED } from "@/lib/mergedChrome";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -79,6 +81,7 @@ export function LoadingState({
   /** Optional skeleton rows under the spinner. */
   rows?: number;
 }) {
+  const theme = useSplitTheme();
   return (
     <View
       accessibilityRole="progressbar"
@@ -86,7 +89,7 @@ export function LoadingState({
       style={[variant === "card" ? styles.card : styles.plain, styles.loading, style]}
     >
       <View style={styles.loadingRow}>
-        <ActivityIndicator size="small" color={ZYNC.orange} />
+        <ActivityIndicator size="small" color={theme.a} />
         <Text style={styles.loadingLabel}>{label ?? t("states.loading")}</Text>
       </View>
       {rows > 0 ? (
@@ -150,7 +153,8 @@ function StateShell({
   tone,
   glassAction = false,
 }: StateProps & { icon: IconName; tone: "orange" | "ember"; glassAction?: boolean }) {
-  const tint = tone === "orange" ? ZYNC.orange : ZYNC.ember;
+  const theme = useSplitTheme();
+  const tint = tone === "orange" ? theme.a : ZYNC.ember;
   const size = compact ? 44 : 56;
   return (
     <View style={[variant === "card" ? styles.card : styles.plain, compact && styles.compact, style]}>
@@ -179,10 +183,10 @@ function StateShell({
 const styles = StyleSheet.create({
   card: {
     alignItems: "center",
-    borderRadius: UI.radius.card,
+    borderRadius: MERGED.radius.panel,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panel,
     paddingHorizontal: 22,
     paddingVertical: 26,
   },

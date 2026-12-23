@@ -19,6 +19,7 @@ import { FlexCard, ZYNC } from "@/components/FlexCard";
 import type { FlexCardData } from "@/lib/flexCard";
 import { FONTS } from "@/lib/fonts";
 import { t } from "@/i18n";
+import { WEB_FIXED_FILL } from "@/components/ui/webFixedFill";
 
 type FlexCardModalProps = {
   data: FlexCardData | null;
@@ -176,16 +177,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: ZYNC.obsidian,
     paddingHorizontal: 20,
-    ...(Platform.OS === "web"
-      ? {
-          position: "fixed" as const,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 1000,
-        }
-      : null),
+    ...WEB_FIXED_FILL,
   },
   stack: {
     width: "100%",

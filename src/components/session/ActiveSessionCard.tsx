@@ -12,6 +12,9 @@ import { GradientButton } from "@/components/ui/GradientButton";
 import { ZYNC } from "@/components/FlexCard";
 import { GhostSetRow, SetLogHeader } from "@/components/session/GhostSetRow";
 import { LogStat } from "@/components/session/LogStat";
+import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
+import { shouldEnterRestAfterSet } from "@/lib/workoutPrefs";
+import { restSecondsForExercise } from "@/lib/workoutRunner";
 import {
   clampExerciseValue,
   EXERCISE_LIMITS,
@@ -20,6 +23,7 @@ import {
 } from "@/lib/exerciseLog";
 import { FONTS } from "@/lib/fonts";
 import {
+  collectConfirmedSets,
   confirmSet,
   emptySets,
   foldConfirmedSets,
@@ -28,6 +32,8 @@ import {
   type GhostLoad,
   type SetDraft,
 } from "@/lib/ghostSets";
+import { sessionFinishErrorMessage } from "@/lib/persistWorkoutLogs";
+import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
 import { muscleLabel } from "@/lib/muscles";
 import {
   composeFeedback,
@@ -38,11 +44,9 @@ import {
 import type { WeightUnit } from "@/lib/units";
 import { fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
-import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import type { WorkoutExercise, WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
-import { UI } from "@/lib/theme";
-
-const BORDER = "#2C2E3A";
+import { MERGED } from "@/lib/mergedChrome";
 
 /**
  * In-progress session on Today. One-tap checkmarks log ghost sets from the
@@ -55,11 +59,16 @@ export function ActiveSessionCard({
   logging = false,
 }: {
   workout: WorkoutWithExercises;
-  onFinish: (logs: ExerciseLog[], feedback: string | null) => void | Promise<void>;
-  onSetLogged?: () => void;
+  onFinish: (
+    logs: ExerciseLog[],
+    feedback: string | null,
+    setRows?: WorkoutSetDraft[],
+  ) => void | Promise<void>;
+  onSetLogged?: (restSeconds?: number) => void;
   logging?: boolean;
 }) {
   const isRecovery = workout.type === "Active Recovery";
+  const { restTimerEnabled } = useWorkoutPrefs();
   const [drafts, setDrafts] = useState(() => toDrafts(workout));
   const [setsByExercise, setSetsByExercise] = useState(() => toSetMap(workout));
   const [ghosts, setGhosts] = useState<Record<string, GhostLoad>>({});
@@ -150,19 +159,19 @@ export function ActiveSessionCard({
         ),
       };
     });
-    onSetLogged?.();
+    if (shouldEnterRestAfterSet(restTimerEnabled)) onSetLogged?.(restSecondsForExercise(exercise));
   };
 
   const finish = async () => {
     setError(null);
     try {
-      await onFinish(logs.map(sanitizeLog), composeFeedback(feel, note));
-    } catch (finishError) {
-      setError(
-        finishError instanceof Error
-          ? finishError.message
-          : t("session.logError"),
+      await onFinish(
+        logs.map(sanitizeLog),
+        composeFeedback(feel, note),
+        collectConfirmedSets(workout.exercises, setsByExercise),
       );
+    } catch (finishError) {
+      setError(sessionFinishErrorMessage(finishError));
     }
   };
 
@@ -230,6 +239,7 @@ export function ActiveSessionCard({
                       ghostReps={ghost.reps}
                       ghostWeightKg={ghost.weightKg}
                       unit={unit}
+                      unilateral={isUnilateralExercise(exercise.exercise_name)}
                       onChange={(patch) => patchSet(exercise.id, index, patch)}
                       onConfirm={() => logSet(exercise, index)}
                     />
@@ -322,10 +332,10 @@ function sanitizeLog(log: ExerciseLog): ExerciseLog {
 
 const styles = StyleSheet.create({
   canvas: {
-    backgroundColor: "rgba(22,23,31,0.94)",
-    borderRadius: 28,
+    backgroundColor: MERGED.panel,
+    borderRadius: MERGED.radius.panel,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: MERGED.border,
     padding: 14,
     gap: 12,
   },
@@ -357,10 +367,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   exercise: {
-    backgroundColor: ZYNC.surface,
-    borderColor: BORDER,
+    backgroundColor: MERGED.panelRaised,
+    borderColor: MERGED.border,
     borderWidth: 1,
-    borderRadius: UI.radius.card,
+    borderRadius: MERGED.radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 14,
   },
@@ -415,10 +425,10 @@ const styles = StyleSheet.create({
   feelChip: {
     flex: 1,
     alignItems: "center",
-    borderRadius: 999,
+    borderRadius: MERGED.radius.pill,
     borderWidth: 1,
-    borderColor: BORDER,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.pill,
     paddingVertical: 9,
   },
   feelChipOn: {
@@ -437,10 +447,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   note: {
-    borderRadius: 18,
+    borderRadius: MERGED.radius.chip,
     borderWidth: 1,
-    borderColor: BORDER,
-    backgroundColor: ZYNC.surface,
+    borderColor: MERGED.border,
+    backgroundColor: MERGED.panelRaised,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontFamily: FONTS.satoshiMedium,

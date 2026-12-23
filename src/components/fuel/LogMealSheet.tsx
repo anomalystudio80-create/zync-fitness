@@ -40,6 +40,7 @@ import { REWARD, UI, ZYNC } from "@/lib/theme";
 import { compressMealPhoto, estimateMealPhoto, pickMealPhoto, type PhotoSource } from "@/services/mealScan";
 import type { FuelSlot } from "@/types/database";
 import { t } from "@/i18n";
+import { WEB_FIXED_FILL } from "@/components/ui/webFixedFill";
 
 const SLOT_LABEL: Record<FuelSlot, string> = {
   get breakfast() { return t("fuel.slot.breakfast"); },
@@ -424,16 +425,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
     backgroundColor: "rgba(6,7,12,0.72)",
-    ...(Platform.OS === "web"
-      ? {
-          position: "fixed" as const,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 1000,
-        }
-      : null),
+    ...WEB_FIXED_FILL,
   },
   kicker: { ...TYPE.satoshi, fontSize: 14, color: ZYNC.ghost },
   title: { marginTop: 2, fontSize: 26, lineHeight: 31, letterSpacing: -0.6 },

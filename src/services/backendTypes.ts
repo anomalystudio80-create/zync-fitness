@@ -1,4 +1,5 @@
 import type { MuscleGroup } from "@/lib/muscles";
+import type { LedgerEvent } from "@/lib/muscleIntelligence/types";
 import type {
   BiologicalSex,
   DateString,
@@ -10,6 +11,8 @@ import type {
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutStatus,
   WorkoutType,
   WorkoutWithExercises,
@@ -53,6 +56,8 @@ export type ExerciseDraft = {
   weight_used?: number | null;
   time_minutes?: number | null;
   target_muscles: MuscleGroup[];
+  /** Custom-name primary. Catalog lifts leave this unset. */
+  primaryMuscle?: MuscleGroup | null;
 };
 
 export type WorkoutDraft = {
@@ -150,6 +155,18 @@ export type Backend = {
       Pick<WorkoutExercise, "sets" | "reps" | "weight_used" | "time_minutes">
     >,
   ): Promise<WorkoutExercise>;
+  /**
+   * Insert confirmed working sets. Finish never deletes first, so a failed
+   * insert cannot wipe rows. Throws on error — the finish path must not mark
+   * the workout Completed when this fails. Unique-index retries are no-ops.
+   */
+  insertWorkoutSets(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void>;
+  getWorkoutSets(workoutId: string): Promise<WorkoutSet[]>;
+  getMuscleIntelligenceEvents(userId: string): Promise<LedgerEvent[]>;
 
   // --- streaks --------------------------------------------------------------
   recordStreakCheckin(userId: string, date: DateString): Promise<StreakResult>;
@@ -173,6 +190,8 @@ export type Backend = {
     to: DateString,
   ): Promise<FuelEntry[]>;
   addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry>;
+  /** All-or-nothing meal insert. Empty drafts are a no-op. */
+  addFuelEntries(userId: string, drafts: FuelEntryDraft[]): Promise<FuelEntry[]>;
   deleteFuelEntry(entryId: string): Promise<void>;
 
   // --- sleep ----------------------------------------------------------------

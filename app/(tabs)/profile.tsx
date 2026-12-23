@@ -26,13 +26,14 @@ import { Segmented } from "@/components/ui/Segmented";
 import { InlineError } from "@/components/ui/StateViews";
 import { Body, Heading, Label } from "@/components/ui/Typography";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { trainingDisclaimer } from "@/content/legal";
 import { confirmDestructive } from "@/lib/confirm";
 import { objectiveToPrimaryGoal, sexLabel } from "@/lib/bioProfile";
 import { FONTS, TYPE } from "@/lib/fonts";
-import { inProfileRange, PROFILE_LIMITS } from "@/lib/profileLimits";
+import { PROFILE_LIMITS, profileSaveAllowed } from "@/lib/profileLimits";
 import {
   DEFAULT_EQUIPMENT,
   DEFAULT_EXPERIENCE,
@@ -56,16 +57,20 @@ import {
   type SessionMinutes,
 } from "@/types/database";
 import { useI18n } from "@/i18n";
+import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
+import { CreatorCodeSheet } from "@/components/referrals/CreatorCodeSheet";
 import { useSubscription } from "@/lib/subscription";
 
 export default function ProfileScreen() {
+  const theme = useSplitTheme();
   const { t, language, setLanguage } = useI18n();
   const { session, profile, refreshProfile, signOut, deleteAccount, isMock, replayOnboarding } =
     useAuth();
   const { resetDemo: resetBoard } = useTodayBoard();
   const { saveBioProfile, protocolStatus, protocolError } = useUserProfile();
-  const { isPremium, restore, manageSubscription } = useSubscription();
+  const { isPremium, restore, manageSubscription, appliedCreatorCode } = useSubscription();
   const [restoring, setRestoring] = useState(false);
+  const [creatorOpen, setCreatorOpen] = useState(false);
 
   const [name, setName] = useState(profile?.display_name ?? "");
   const [objective, setObjective] = useState<Objective>(
@@ -124,15 +129,6 @@ export default function ProfileScreen() {
     profile?.height_cm,
   ]);
 
-  const metricsValid = useMemo(
-    () =>
-      inProfileRange(age, PROFILE_LIMITS.age) &&
-      inProfileRange(weight, PROFILE_LIMITS.weight) &&
-      inProfileRange(height, PROFILE_LIMITS.height) &&
-      equipment.length > 0,
-    [age, equipment.length, height, weight],
-  );
-
   const trimmedName = name.trim();
   const storedName = trimmedName.length > 0 ? trimmedName : null;
 
@@ -146,6 +142,18 @@ export default function ProfileScreen() {
       weight !== profile.weight_kg ||
       height !== profile.height_cm ||
       !sameList(equipment, profile.equipment));
+
+  const canSave = useMemo(
+    () =>
+      profileSaveAllowed({
+        dirty,
+        equipmentCount: equipment.length,
+        age,
+        weight,
+        height,
+      }),
+    [age, dirty, equipment.length, height, weight],
+  );
 
   const weightLimits =
     unit === "lbs"
@@ -163,7 +171,7 @@ export default function ProfileScreen() {
         : weight;
 
   const save = async () => {
-    if (!session || !metricsValid || !dirty) return;
+    if (!session || !profile || !canSave) return;
 
     setSaving(true);
     setError(null);
@@ -245,7 +253,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen edges={{ bottom: false }} glow>
+    <Screen edges={{ bottom: false }} glow="data">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -263,13 +271,18 @@ export default function ProfileScreen() {
             <View style={styles.hero}>
               <LinearGradient
                 pointerEvents="none"
-                colors={["rgba(255,92,0,0.16)", "rgba(28,30,38,0)"]}
+                colors={[`${theme.a}29`, "rgba(28,30,38,0)"]}
                 start={{ x: 1, y: 0 }}
                 end={{ x: 0.3, y: 0.9 }}
                 style={StyleSheet.absoluteFill}
               />
               <View style={styles.identity}>
-                <LinearGradient colors={PRIMARY_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
+                <LinearGradient
+                  colors={[theme.a, theme.b]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[styles.avatar, { shadowColor: theme.a }]}
+                >
                   <Heading style={styles.avatarLetter}>
                     {(profile?.display_name?.trim()?.[0] ?? session?.email?.[0] ?? "Z").toUpperCase()}
                   </Heading>
@@ -305,7 +318,7 @@ export default function ProfileScreen() {
                 }}
                 placeholder={t("profile.namePlaceholder")}
                 placeholderTextColor={ZYNC.ghost}
-                selectionColor={ZYNC.orange}
+                selectionColor={theme.a}
                 autoCapitalize="words"
                 autoCorrect={false}
                 accessibilityLabel={t("profile.displayName")}
@@ -390,9 +403,12 @@ export default function ProfileScreen() {
               ))}
             </View>
 
-            <SectionHeading label={t("profile.metrics")} style={{ marginTop: 26 }} />
+            <SectionHeading label={t("profile.metricsOptional")} style={{ marginTop: 26 }} />
+            <Body style={{ marginTop: -4, marginBottom: 10, paddingHorizontal: 4, fontSize: 12, lineHeight: 17, color: ZYNC.ghost }}>
+              {t("profile.metricsHint")}
+            </Body>
             <Segmented
-              accessibilityLabel={t("profile.metrics")}
+              accessibilityLabel={t("profile.metricsOptional")}
               style={{ marginBottom: 12 }}
               options={[
                 { value: "kg", label: "KG" },
@@ -408,7 +424,7 @@ export default function ProfileScreen() {
             />
             <View className="gap-4">
               <MetricField
-                label={t("profile.age")}
+                label={`${t("profile.age")} (${t("profile.optional")})`}
                 unit={t("profile.years")}
                 value={age}
                 onChange={(value) => {
@@ -421,7 +437,7 @@ export default function ProfileScreen() {
                 placeholder="30"
               />
               <MetricField
-                label={t("profile.weight")}
+                label={`${t("profile.weight")} (${t("profile.optional")})`}
                 unit={unit}
                 value={displayWeight}
                 onChange={(value) => {
@@ -442,7 +458,7 @@ export default function ProfileScreen() {
                 placeholder={unit === "lbs" ? "165" : "75"}
               />
               <MetricField
-                label={t("profile.height")}
+                label={`${t("profile.height")} (${t("profile.optional")})`}
                 unit="cm"
                 value={height}
                 onChange={(value) => {
@@ -476,9 +492,41 @@ export default function ProfileScreen() {
               leadingIcon={saved && !dirty ? "check" : undefined}
               style={{ marginTop: 22 }}
               onPress={() => void save()}
-              disabled={!dirty || !metricsValid}
+              disabled={!canSave}
               loading={saving || protocolStatus === "loading"}
             />
+
+            <SectionHeading label={t("routines.section")} style={{ marginTop: 34 }} />
+            <GlowCard contentStyle={styles.listCard}>
+              <IconRow
+                icon="view-grid-outline"
+                title={t("routines.pickSplit")}
+                subtitle={t("routines.pickSplitHint")}
+                chevron
+                onPress={() => router.push("/routines/split-picker")}
+              />
+              <IconRow
+                divider
+                icon={isPremium ? "dumbbell" : "lock-outline"}
+                title={t("routines.createRoutine")}
+                subtitle={t("routines.createRoutineHint")}
+                chevron
+                onPress={() => {
+                  if (isPremium) {
+                    router.push("/routines");
+                    return;
+                  }
+                  openCustomRoutinePaywall({ source: "profile_create" });
+                }}
+              />
+              <IconRow
+                divider
+                icon="format-list-bulleted"
+                title={t("routines.listTitle")}
+                chevron
+                onPress={() => router.push("/routines")}
+              />
+            </GlowCard>
 
             <SectionHeading label={t("paywall.sectionTitle")} style={{ marginTop: 34 }} />
             <GlowCard accent="orange">
@@ -511,6 +559,19 @@ export default function ProfileScreen() {
                 />
               )}
               <IconRow
+                icon="tag-outline"
+                tint={ZYNC.ghost}
+                title={t("creator.prompt")}
+                subtitle={
+                  appliedCreatorCode
+                    ? t("creator.applied", { code: appliedCreatorCode })
+                    : t("creator.entryHint")
+                }
+                chevron
+                onPress={() => setCreatorOpen(true)}
+              />
+              <IconRow
+                divider
                 icon="restore"
                 tint={ZYNC.ghost}
                 title={t("paywall.restore")}
@@ -613,6 +674,7 @@ export default function ProfileScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <CreatorCodeSheet open={creatorOpen} onClose={() => setCreatorOpen(false)} />
     </Screen>
   );
 }
@@ -638,10 +700,11 @@ function HeroStat({
   label: string;
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
 }) {
+  const theme = useSplitTheme();
   return (
     <View style={{ flex: 1, minWidth: 0, alignItems: "center" }} accessible accessibilityLabel={`${label}: ${value}`}>
       <View className="flex-row items-center gap-1">
-        <MaterialCommunityIcons name={icon} size={14} color={ZYNC.orange} />
+        <MaterialCommunityIcons name={icon} size={14} color={theme.hi} />
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.heroStatValue}>
           {value}
         </Text>
@@ -672,8 +735,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderRadius: UI.radius.hero,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(28,30,38,0.92)",
     padding: 18,
   },
   heroName: { fontSize: 24, lineHeight: 29, letterSpacing: -0.5 },
@@ -683,7 +746,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderRadius: UI.radius.row,
-    backgroundColor: UI.sunken,
+    backgroundColor: "rgba(6,7,12,0.45)",
     paddingVertical: 12,
     paddingHorizontal: 6,
   },
@@ -715,8 +778,8 @@ const styles = StyleSheet.create({
   field: {
     borderRadius: UI.radius.row,
     borderWidth: 1,
-    borderColor: UI.cardBorder,
-    backgroundColor: ZYNC.surface,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(28,30,38,0.92)",
     paddingHorizontal: 20,
     paddingVertical: 16,
   },

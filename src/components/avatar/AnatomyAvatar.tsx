@@ -1,133 +1,149 @@
-import { useId, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
-import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import type { AnatomyFacing } from "@/components/avatar/anatomySvg";
-import { traceForSex } from "@/components/avatar/traces";
-import { FATIGUE } from "@/lib/fatigue";
-import { svgMusclePaint } from "@/lib/heat";
-import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
-import type { BiologicalSex } from "@/types/database";
-import type { MuscleStateMap } from "@/services/database";
+import { USE_KIT_BODY_MAP } from "@/components/avatar/kit/assets";
+import { useKitBodyMap } from "@/components/avatar/kit/bodyMapRuntime";
+import { KitImageStack } from "@/components/avatar/kit/KitImageStack";
+import { ImageStackBody } from "@/components/avatar/minimal/ImageStackBody";
+import {
+  useMinimalBodyMap,
+  type AnatomyAvatarProps,
+} from "@/components/avatar/minimal/bodyMapRuntime";
+import { t } from "@/i18n";
 
-type AnatomyAvatarProps = {
-  states?: Partial<MuscleStateMap>;
-  facing?: AnatomyFacing;
-  targeted?: MuscleGroup[];
-  onSelectMuscle?: (muscle: MuscleGroup) => void;
-  compact?: boolean;
-  sex?: BiologicalSex | null;
-};
-
-function resolveFill(fill: string, prefix: string): string {
-  if (fill.startsWith("url(#") && fill.endsWith(")")) {
-    return `url(#${prefix}${fill.slice(5, -1)})`;
-  }
-  return fill;
-}
+export type { AnatomyAvatarProps } from "@/components/avatar/minimal/bodyMapRuntime";
 
 /**
- * High-fidelity anatomical body map. Front and back are cropped from the
- * sex-specific SVG traces. Shading keeps the original brand-blue fills;
- * major muscle bodies take steel when targeted, orange/red when recovering or cooked.
+ * Web / default body map.
+ * Kit (ChatGPT ceramic + exclusive masks) is the 1.2 default; set
+ * USE_KIT_BODY_MAP=false to roll back to minimal v3.
  */
-export function AnatomyAvatar({
+export function AnatomyAvatar(props: AnatomyAvatarProps) {
+  return USE_KIT_BODY_MAP ? <KitAnatomyAvatar {...props} /> : <MinimalAnatomyAvatar {...props} />;
+}
+
+function KitAnatomyAvatar({
   states = {},
   facing = "front",
   targeted = [],
+  selected = null,
   onSelectMuscle,
   compact = false,
   sex = "male",
+  active = true,
 }: AnatomyAvatarProps) {
-  const rawId = useId();
-  const gid = useMemo(() => rawId.replace(/[^a-zA-Z0-9]/g, "") || "a", [rawId]);
-  const trace = traceForSex(sex);
-  const pinned = useMemo(() => new Set(targeted), [targeted]);
-  const paths = facing === "front" ? trace.front : trace.back;
-  const viewBox = facing === "front" ? trace.viewBoxFront : trace.viewBoxBack;
+  void compact;
+  const { layout, setLayout, artBox, onTap, zones, baseSource, contentOffset } = useKitBodyMap({
+    states,
+    facing,
+    targeted,
+    selected,
+    onSelectMuscle,
+    sex,
+    active,
+    preferPngBase: true,
+  });
 
   return (
     <View
-      accessibilityRole="image"
-      accessibilityLabel={`${sex} ${facing} anatomical body map`}
-      style={compact ? styles.compact : styles.stage}
+      style={styles.root}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setLayout((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+      }}
+      accessibilityLabel={t("avatar.bodyMap")}
+      testID="anatomy-avatar-kit"
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={viewBox}
-        preserveAspectRatio="xMidYMid meet"
-      >
-        <Defs>
-          {trace.gradients.map((gradient) => (
-            <LinearGradient
-              key={gradient.id}
-              id={`${gid}${gradient.id}`}
-              x1={gradient.x1}
-              y1={gradient.y1}
-              x2={gradient.x2}
-              y2={gradient.y2}
-              gradientUnits="userSpaceOnUse"
+      {artBox && layout.width > 0 ? (
+        <Pressable
+          disabled={!onSelectMuscle}
+          onPress={(event) => onTap(event.nativeEvent.locationX, event.nativeEvent.locationY)}
+          style={StyleSheet.absoluteFill}
+          hitSlop={8}
+          accessibilityRole={onSelectMuscle ? "button" : undefined}
+          accessibilityLabel={onSelectMuscle ? t("avatar.pickMuscle") : undefined}
+        >
+          <View style={[styles.art, { left: artBox.x, top: artBox.y, width: artBox.width, height: artBox.height }]}>
+            <View
+              style={{
+                width: artBox.width,
+                height: artBox.height,
+                transform: [
+                  { translateX: contentOffset.dx * artBox.scale },
+                  { translateY: contentOffset.dy * artBox.scale },
+                ],
+              }}
             >
-              {gradient.stops.map((stop, index) => (
-                <Stop
-                  key={`${gradient.id}-${index}`}
-                  offset={stop.offset}
-                  stopColor={stop.color}
-                  stopOpacity={stop.opacity}
-                />
-              ))}
-            </LinearGradient>
-          ))}
-        </Defs>
-        <G>
-          {paths.map((part, index) => {
-            const muscle = part.muscle;
-            const fatigue = muscle ? (states[muscle]?.fatigue_level ?? 0) : 0;
-            const heated =
-              muscle !== undefined &&
-              (pinned.has(muscle) || fatigue > FATIGUE.FRESH_MAX);
-            if (part.kind === "shade" && heated) {
-              return null;
-            }
-            const paint =
-              heated && part.kind === "body"
-                ? svgMusclePaint(fatigue, muscle ? pinned.has(muscle) : false)
-                : null;
-            const tappable = Boolean(onSelectMuscle && muscle && part.kind === "body");
-
-            return (
-              <Path
-                key={`${facing}-${index}`}
-                d={part.d}
-                fill={paint?.fill ?? resolveFill(part.fill, gid)}
-                fillOpacity={paint?.fillOpacity ?? 1}
-                accessibilityLabel={muscle ? muscleLabel(muscle) : undefined}
-                pointerEvents={tappable ? "auto" : "none"}
-                onPress={
-                  tappable && muscle && onSelectMuscle
-                    ? () => onSelectMuscle(muscle)
-                    : undefined
-                }
+              <KitImageStack
+                base={baseSource}
+                zones={zones}
+                width={artBox.width}
+                height={artBox.height}
+                active={active}
               />
-            );
-          })}
-        </G>
-      </Svg>
+            </View>
+          </View>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function MinimalAnatomyAvatar({
+  states = {},
+  facing = "front",
+  targeted = [],
+  selected = null,
+  onSelectMuscle,
+  compact = false,
+  sex = "male",
+  active = true,
+}: AnatomyAvatarProps) {
+  void compact;
+  const { layout, setLayout, artBox, onTap, zones, baseSource } = useMinimalBodyMap({
+    states,
+    facing,
+    targeted,
+    selected,
+    onSelectMuscle,
+    sex,
+    active,
+    preferPngBase: true,
+  });
+
+  return (
+    <View
+      style={styles.root}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setLayout((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+      }}
+      accessibilityLabel={t("avatar.bodyMap")}
+      testID="anatomy-avatar-minimal"
+    >
+      {artBox && layout.width > 0 ? (
+        <Pressable
+          disabled={!onSelectMuscle}
+          onPress={(event) => onTap(event.nativeEvent.locationX, event.nativeEvent.locationY)}
+          style={StyleSheet.absoluteFill}
+          accessibilityRole={onSelectMuscle ? "button" : undefined}
+          accessibilityLabel={onSelectMuscle ? t("avatar.pickMuscle") : undefined}
+        >
+          <View style={[styles.art, { left: artBox.x, top: artBox.y, width: artBox.width, height: artBox.height }]}>
+            <ImageStackBody
+              base={baseSource}
+              zones={zones}
+              width={artBox.width}
+              height={artBox.height}
+              active={active}
+            />
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stage: {
-    flex: 1,
-    width: "100%",
-    minHeight: 400,
-  },
-  compact: {
-    height: 210,
-    width: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  root: { flex: 1, width: "100%", height: "100%" },
+  art: { position: "absolute", overflow: "hidden" },
 });

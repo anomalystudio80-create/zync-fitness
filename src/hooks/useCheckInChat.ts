@@ -21,9 +21,12 @@ import {
   readCoachThread,
   rowsToChatMessages,
   rowsToTrainerTurns,
+  writeCoachThread,
 } from "@/lib/coachThread";
-import { today } from "@/lib/dates";
+import { addDays, today } from "@/lib/dates";
 import { createId } from "@/lib/id";
+import { intelligenceFromFuelLogs } from "@/lib/macroIntelligence";
+import { intelligenceFromLogs } from "@/lib/muscleIntelligence";
 import { hasCheckedInOn } from "@/lib/streaks";
 import { loadFuelPrompt } from "@/lib/fuel/summary";
 import { readSleepCheck } from "@/lib/sleepCheck";
@@ -46,6 +49,10 @@ import {
   clearChatHistory,
   createWorkout,
   fetchChatHistory,
+  fetchFuelEntriesInRange,
+  fetchFuelTarget,
+  fetchCompletedWorkoutSets,
+  fetchMuscleIntelligenceEvents,
   fetchRecentWorkouts,
   saveMessage,
   type FatigueSnapshot,
@@ -57,18 +64,31 @@ import {
 } from "@/services/sessionLog";
 import type { WorkoutDraft } from "@/services/backendTypes";
 import type { ChatController, ChatMessage } from "@/types/chat";
-import type { CoachMessage, UserProfile, WorkoutWithExercises } from "@/types/database";
+import type {
+  CoachMessage,
+  UserProfile,
+  WorkoutWithExercises,
+} from "@/types/database";
 import type { ProtocolDay } from "@/services/aiCoach";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
+import {
+  activeRoutineDay,
+  matchingRoutineDay,
+  routineDayMuscleGroups,
+  type CustomRoutine,
+} from "@/lib/routines";
 import { t } from "@/i18n";
 import { router } from "expo-router";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
+import { useSubscription } from "@/lib/subscription";
 
 export type CheckInHandlers = {
   /** Pending training session — Today shows the finish card. */
   onSessionStarted?: (workout: WorkoutWithExercises) => void;
   /** Workout or rest day actually counted. Today syncs streak + heatmap. */
   onSessionLogged?: (result: LoggedSession) => void;
+  /** Board fetch failed — retry refreshBoard instead of sitting on typing. */
+  onBoardRetry?: () => Promise<void>;
 };
 
 /**
@@ -84,9 +104,11 @@ export function useCheckInChat(
   boardReady = false,
   todayWorkout: WorkoutWithExercises | null = null,
   selectedProtocolDay = 1,
+  activeCustomRoutine: CustomRoutine | null = null,
 ): ChatController {
   const { protocol } = useUserProfile();
   const coachStyle = useCoachStyle();
+  const { markCoachQuotaExhausted } = useSubscription();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [isThinking, setIsThinking] = useState(true);
@@ -99,6 +121,10 @@ export function useCheckInChat(
   const lastFailed = useRef<{ text: string | null } | null>(null);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
+  const quickRepliesRef = useRef<string[]>([]);
+  quickRepliesRef.current = quickReplies;
 
   useEffect(() => {
     let cancelled = false;
@@ -111,9 +137,20 @@ export function useCheckInChat(
       return;
     }
     setThreadReady(false);
-    void loadPersistedHistory(profile.id).then((rows) => {
+    void (async () => {
+      const stored = await readCoachThread(profile.id);
+      const rows = await loadPersistedHistory(profile.id);
       if (cancelled) return;
-      if (rows.length > 0) {
+      if (stored && stored.messages.length > 0) {
+        const rolled = stored.date !== today();
+        setMessages(rolled ? [...stored.messages, newDayNotice()] : stored.messages);
+        history.current = (
+          rolled ? [...stored.history, newDayTurn()] : stored.history
+        ).slice(-COACH_HISTORY_MAX);
+        if (stored.quickReplies.length > 0) setQuickReplies(stored.quickReplies);
+        opened.current = true;
+        setIsThinking(false);
+      } else if (rows.length > 0) {
         const rolled = chatHistoryRolledOver(rows);
         setMessages(
           rolled
@@ -129,11 +166,20 @@ export function useCheckInChat(
         setIsThinking(false);
       }
       setThreadReady(true);
-    });
+    })();
     return () => {
       cancelled = true;
     };
   }, [profile?.id, threadKey]);
+
+  useEffect(() => {
+    if (!profile || !threadReady || messages.length === 0) return;
+    void writeCoachThread(profile.id, {
+      messages,
+      history: history.current,
+      quickReplies,
+    }).catch(() => undefined);
+  }, [messages, profile, quickReplies, threadReady]);
 
   const run = useCallback(
     async (userText: string | null) => {
@@ -145,10 +191,16 @@ export function useCheckInChat(
 
       try {
         const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
-        const [fuel, night] = await Promise.all([
-          loadFuelPrompt(profile),
-          readSleepCheck(profile.id),
-        ]);
+        const fuelFrom = addDays(today(), -20);
+        const [fuel, night, setRows, fuelEntries, fuelTarget, persistedEvents] =
+          await Promise.all([
+            loadFuelPrompt(profile),
+            readSleepCheck(profile.id),
+            fetchCompletedWorkoutSets(recent),
+            fetchFuelEntriesInRange(profile.id, fuelFrom, today()),
+            fetchFuelTarget(profile.id),
+            fetchMuscleIntelligenceEvents(profile.id).catch(() => []),
+          ]);
         const outgoing: TrainerTurn[] = [...history.current];
         if (spoken) {
           outgoing.push({
@@ -166,6 +218,28 @@ export function useCheckInChat(
           night,
           selectedProtocolDay,
           coachStyle.tone,
+          customPlanDay(activeCustomRoutine, todayWorkout, selectedProtocolDay, recent),
+          intelligenceFromLogs({
+            userId: profile.id,
+            workouts: recent,
+            sets: setRows,
+            persistedEvents,
+            states: snapshot.states,
+            objective: profile.objective,
+            experience: profile.experience,
+          }),
+          intelligenceFromFuelLogs({
+            userId: profile.id,
+            entries: fuelEntries,
+            target: fuelTarget,
+            objective: profile.objective,
+            profile: {
+              biological_sex: profile.biological_sex,
+              age: profile.age,
+              height_cm: profile.height_cm,
+              weight_kg: profile.weight_kg,
+            },
+          }),
         );
         const request: TrainerRequest = {
           context,
@@ -180,12 +254,18 @@ export function useCheckInChat(
           { sessionMinutes: context.session_minutes },
         );
         lastFailed.current = null;
-        commitTurn(spoken, response, setMessages, setQuickReplies, history);
-        void persistTurn(profile.id, "assistant", response.message);
+        const assistant = commitTurn(spoken, response, setMessages, setQuickReplies, history);
+        void persistTurn(profile.id, "assistant", response.message, {
+          messages: [...messagesRef.current, assistant],
+          history: history.current,
+          quickReplies: response.quick_replies,
+          proposal: assistant.proposal,
+        });
       } catch (error) {
         lastFailed.current = { text: spoken };
         if (error instanceof TrainerError && error.kind === "premium-required") {
           // Server says the free Coach is used up: open the framed paywall, not a raw error.
+          void markCoachQuotaExhausted();
           setMessages((current) => [...current, notice(t("chat.coachLimit"))]);
           trackPaywallEvent("coach_limit_hit", { source: "server" });
           router.push({ pathname: "/paywall", params: { moment: "coach-limit" } });
@@ -216,11 +296,32 @@ export function useCheckInChat(
         setIsThinking(false);
       }
     },
-    [coachStyle.tone, profile, protocol, selectedProtocolDay, snapshot, targetMuscles],
+    [
+      activeCustomRoutine,
+      coachStyle.tone,
+      markCoachQuotaExhausted,
+      profile,
+      protocol,
+      selectedProtocolDay,
+      snapshot,
+      targetMuscles,
+      todayWorkout,
+    ],
   );
 
   useEffect(() => {
-    if (!threadReady || !boardReady || !snapshot || !profile || opened.current) return;
+    if (!threadReady || !boardReady || !profile || opened.current) return;
+    if (!snapshot) {
+      // refreshBoard recovered from a failed fetch — stop "typing..." and offer retry.
+      setIsThinking(false);
+      lastFailed.current = { text: null };
+      setMessages((current) =>
+        current.some((message) => message.kind === "error")
+          ? current
+          : [...current, errorNotice(t("chat.unreachableFriendly"))],
+      );
+      return;
+    }
     opened.current = true;
     if (sessionPending) {
       setIsThinking(false);
@@ -230,12 +331,21 @@ export function useCheckInChat(
         t("chat.qr.rest"),
       ]);
       setMessages([
-        queuedOpener(snapshot, targetMuscles, todayWorkout, protocol, selectedProtocolDay),
+        queuedOpener(
+          snapshot,
+          targetMuscles,
+          todayWorkout,
+          protocol,
+          selectedProtocolDay,
+          activeCustomRoutine,
+        ),
       ]);
       return;
     }
+    setMessages((current) => current.filter((message) => message.kind !== "error"));
     void run(null);
   }, [
+    activeCustomRoutine,
     boardReady,
     profile,
     protocol,
@@ -285,8 +395,15 @@ export function useCheckInChat(
     const trimmed = text.trim();
     if (!trimmed || isThinking || isLogging) return;
 
-    setMessages((current) => [...current, visibleUser(trimmed)]);
-    if (profile) void persistTurn(profile.id, "user", trimmed);
+    const userMsg = visibleUser(trimmed);
+    setMessages((current) => [...current, userMsg]);
+    if (profile) {
+      void persistTurn(profile.id, "user", trimmed, {
+        messages: [...messagesRef.current, userMsg],
+        history: history.current,
+        quickReplies: quickRepliesRef.current,
+      });
+    }
 
     if (sessionPending && isConfirmGo(trimmed)) {
       setMessages((current) => [
@@ -437,6 +554,10 @@ export function useCheckInChat(
     quickReplies,
     send,
     retryLast: () => {
+      if (!snapshot) {
+        void handlersRef.current.onBoardRetry?.();
+        return;
+      }
       const failed = lastFailed.current;
       if (!failed) return;
       lastFailed.current = null;
@@ -459,15 +580,17 @@ function commitTurn(
   setMessages: Dispatch<SetStateAction<ChatMessage[]>>,
   setQuickReplies: Dispatch<SetStateAction<string[]>>,
   history: MutableRefObject<TrainerTurn[]>,
-) {
+): ChatMessage {
   const assistantText = response.message;
   const next: TrainerTurn[] = [];
   if (userText) next.push({ role: "user", content: userText });
   next.push({ role: "assistant", content: assistantText });
   history.current = [...history.current, ...next].slice(-COACH_HISTORY_MAX);
 
+  const assistant = visibleAssistant(response);
   setQuickReplies(response.quick_replies);
-  setMessages((current) => [...current, visibleAssistant(response)]);
+  setMessages((current) => [...current, assistant]);
+  return assistant;
 }
 
 function markAllProposals(
@@ -504,6 +627,7 @@ function queuedOpener(
   workout: WorkoutWithExercises | null,
   protocol: { split: ProtocolDay[] } | null,
   selectedDay: number,
+  customRoutine: CustomRoutine | null = null,
 ): ChatMessage {
   const hot = snapshot.heated
     .slice(0, 2)
@@ -514,8 +638,20 @@ function queuedOpener(
   const heat = hot.length
     ? t("chat.stillRed", { names: joinAnd(hot), count: hot.length })
     : t("chat.recovered");
-  const day = protocol?.split.find((entry) => entry.day === selectedDay) ?? null;
-  const title = day ? `${t("common.day", { n: day.day })} ${day.title}` : null;
+  const customDay =
+    customRoutine && workout
+      ? matchingRoutineDay(workout, customRoutine)
+      : customRoutine
+        ? customRoutine.days.find((entry) => entry.day === selectedDay) ?? null
+        : null;
+  const day = customDay
+    ? null
+    : (protocol?.split.find((entry) => entry.day === selectedDay) ?? null);
+  const title = customDay
+    ? `${t("common.day", { n: customDay.day })} ${customDay.name}`
+    : day
+      ? `${t("common.day", { n: day.day })} ${day.title}`
+      : null;
   const lifts = (workout?.exercises ?? [])
     .map((exercise) => exercise.exercise_name)
     .filter(Boolean)
@@ -538,6 +674,27 @@ function queuedOpener(
   return notice(
     `${heat}${plan}${pins} ${t("chat.finishOnToday")}`,
   );
+}
+
+function customPlanDay(
+  routine: CustomRoutine | null,
+  workout: WorkoutWithExercises | null,
+  selectedDay: number,
+  recent: WorkoutWithExercises[],
+) {
+  if (!routine) return null;
+  const day =
+    (workout ? matchingRoutineDay(workout, routine) : null) ??
+    routine.days.find((entry) => entry.day === selectedDay) ??
+    activeRoutineDay(routine, recent);
+  return {
+    day: day.day,
+    title: day.name,
+    focusMuscles: routineDayMuscleGroups(day),
+    otherTitles: routine.days
+      .filter((entry) => entry.day !== day.day)
+      .map((entry) => entry.name),
+  };
 }
 
 function joinAnd(names: string[]): string {
@@ -627,7 +784,7 @@ async function loadPersistedHistory(userId: string): Promise<CoachMessage[]> {
   try {
     const migrated = await fetchChatHistory(userId, COACH_MESSAGES_MAX);
     if (migrated.length > 0) {
-      await clearCoachThread(userId);
+      // Keep the local thread — it holds proposal cards SQL content cannot restore.
       return migrated;
     }
   } catch {
@@ -647,10 +804,35 @@ async function persistTurn(
   userId: string,
   role: CoachMessage["role"],
   content: string,
+  thread?: {
+    messages: ChatMessage[];
+    history: TrainerTurn[];
+    quickReplies: string[];
+    proposal?: ChatMessage["proposal"];
+  },
 ): Promise<void> {
   try {
     await saveMessage(userId, role, content);
   } catch {
     // The bubble is already on screen; persistence retries on the next turn.
+  }
+  if (!thread) return;
+  try {
+    const messages = thread.proposal
+      ? thread.messages.map((message) =>
+          message.role === "assistant" &&
+          message.text === content &&
+          !message.proposal
+            ? { ...message, proposal: thread.proposal, proposalState: "open" as const }
+            : message,
+        )
+      : thread.messages;
+    await writeCoachThread(userId, {
+      messages,
+      history: thread.history,
+      quickReplies: thread.quickReplies,
+    });
+  } catch {
+    // Proposal metadata lives in the local thread; retry on the next turn.
   }
 }

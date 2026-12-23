@@ -11,8 +11,8 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import {
   fitnessLevelToExperience,
+  hydrateBioState,
   primaryGoalToObjective,
-  resolveBioProfile,
 } from "@/lib/bioProfile";
 import { normalizeEquipment } from "@/lib/profilePrefs";
 import {
@@ -42,6 +42,8 @@ type UserProfileContextValue = {
   protocolStatus: ProtocolStatus;
   protocolError: string | null;
   isComplete: boolean;
+  /** False until the first hydrate for this session finishes — gate must wait. */
+  hydrated: boolean;
   saveBioProfile: (
     next: BioProfile,
     extras?: Partial<ProfileDraft>,
@@ -60,30 +62,33 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
   const [protocol, setProtocol] = useState<TrainingProtocol | null>(null);
   const [protocolStatus, setProtocolStatus] = useState<ProtocolStatus>("idle");
   const [protocolError, setProtocolError] = useState<string | null>(null);
+  const [hydratedFor, setHydratedFor] = useState<string | null>(null);
 
   const hydrate = useCallback(async () => {
-    if (!session || !profile) {
+    if (!session) {
       setBio(null);
       setProtocol(null);
       setProtocolStatus("idle");
+      setHydratedFor(null);
       return;
     }
-    const prefs = await readLocalPrefs(session.userId);
-    const next = resolveBioProfile(
-      profile.biological_sex,
-      profile.objective,
-      profile.experience,
-      prefs.biologicalSex,
-      prefs.primaryGoal,
-      prefs.fitnessLevel,
-    );
-    setBio(next);
-    if (next && !prefs.trainingProtocol) {
-      const fallback = fallbackTrainingProtocol(next, profile.equipment);
-      await writeLocalPrefs(session.userId, { trainingProtocol: fallback });
-      setProtocol(fallback);
-    } else {
-      setProtocol(prefs.trainingProtocol);
+    try {
+      const prefs = await readLocalPrefs(session.userId);
+      const next = hydrateBioState({
+        hasSession: true,
+        profile,
+        prefs,
+      });
+      setBio(next.bio);
+      if (next.bio && !prefs.trainingProtocol) {
+        const fallback = fallbackTrainingProtocol(next.bio, profile?.equipment);
+        await writeLocalPrefs(session.userId, { trainingProtocol: fallback });
+        setProtocol(fallback);
+      } else {
+        setProtocol(next.protocol);
+      }
+    } finally {
+      setHydratedFor(session.userId);
     }
   }, [profile, session]);
 
@@ -129,19 +134,19 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
       setProtocolStatus("loading");
       setProtocolError(null);
 
-      if (active) {
-        try {
+      try {
+        if (active) {
           await saveProfile(active.userId, draft);
-        } catch {
-          // Profile row may not exist yet — prefs below still land locally.
         }
+      } catch (error) {
+        setProtocolStatus("idle");
+        throw error instanceof Error ? error : new Error(t("bioGate.saveError"));
       }
 
       await writeLocalPrefs(userId, {
         biologicalSex: sex,
         primaryGoal: bio.primaryGoal,
         fitnessLevel: bio.fitnessLevel,
-        hasOnboarded: true,
       });
       setBio(bio);
       if (active) {
@@ -178,9 +183,10 @@ export function UserProfileProvider({ children }: { children: ReactNode }) {
       protocolStatus,
       protocolError,
       isComplete: isBioProfileComplete(bio),
+      hydrated: !session || hydratedFor === session.userId,
       saveBioProfile,
     }),
-    [bio, protocol, protocolError, protocolStatus, saveBioProfile],
+    [bio, hydratedFor, protocol, protocolError, protocolStatus, saveBioProfile, session],
   );
 
   return (

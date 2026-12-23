@@ -10,6 +10,16 @@ import {
   hydrateProfile,
   normalizeEquipment,
 } from "@/lib/profilePrefs";
+import type { LedgerEvent } from "@/lib/muscleIntelligence/types";
+import {
+  assertWorkoutLockFieldsImmutable,
+  assertWorkoutUnlocked,
+  confirmSetRpcItem,
+  draftToConfirmInput,
+  persistConfirmedSet,
+  workoutSetConflictKey,
+  type WorkoutLockState,
+} from "@/lib/muscleIntelligence/writeProtocol";
 import type {
   Backend,
   FuelEntryDraft,
@@ -26,6 +36,8 @@ import type {
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutWithExercises,
   CoachMessage,
   FuelEntry,
@@ -45,6 +57,8 @@ type MockDb = {
   muscle_states: MuscleState[];
   workouts: Workout[];
   workout_exercises: WorkoutExercise[];
+  workout_sets: WorkoutSet[];
+  muscle_intelligence_events: LedgerEvent[];
   messages: CoachMessage[];
   fuel_targets: FuelTarget[];
   fuel_entries: FuelEntry[];
@@ -245,6 +259,8 @@ function buildSeed(): MockDb {
     muscle_states: muscleStates,
     workouts,
     workout_exercises: exercises,
+    workout_sets: [],
+    muscle_intelligence_events: [],
     messages: [],
     fuel_targets: [],
     fuel_entries: [],
@@ -294,6 +310,8 @@ class MockBackend implements Backend {
       muscle_states: db.muscle_states ?? [],
       workouts: db.workouts ?? [],
       workout_exercises: db.workout_exercises ?? [],
+      workout_sets: (db.workout_sets ?? []).map(hydrateWorkoutSet),
+      muscle_intelligence_events: db.muscle_intelligence_events ?? [],
       messages: db.messages ?? [],
       fuel_targets: db.fuel_targets ?? [],
       fuel_entries: db.fuel_entries ?? [],
@@ -509,9 +527,16 @@ class MockBackend implements Backend {
     date: DateString,
   ): Promise<WorkoutWithExercises | null> {
     const db = await this.load();
-    const workout = db.workouts.find(
-      (candidate) => candidate.user_id === userId && candidate.date === date,
-    );
+    const matches = db.workouts
+      .filter((candidate) => candidate.user_id === userId && candidate.date === date)
+      .sort((a, b) => {
+        const byCreated = b.created_at.localeCompare(a.created_at);
+        if (byCreated !== 0) return byCreated;
+        if (a.status === "Pending" && b.status !== "Pending") return -1;
+        if (b.status === "Pending" && a.status !== "Pending") return 1;
+        return b.id.localeCompare(a.id);
+      });
+    const workout = matches[0];
     return workout ? this.hydrate(workout, db) : null;
   }
 
@@ -551,28 +576,38 @@ class MockBackend implements Backend {
     const db = await this.load();
     const date = draft.date ?? today();
 
-    // One workout per day keeps "today's plan" unambiguous, so a second
-    // creation for the same date replaces the first.
+    // RF-2 / AS-64: never cascade a hard delete onto a Completed workout
+    // or its workout_sets. Plan-replace only clears Pending/Skipped rows.
+    // A new proposal on a Completed day is persisted alongside it.
     const previous = db.workouts.filter(
-      (workout) => workout.user_id === userId && workout.date === date,
+      (workout) =>
+        workout.user_id === userId &&
+        workout.date === date &&
+        (workout.status === "Pending" || workout.status === "Skipped"),
     );
-    for (const stale of previous) {
+    const staleIds = new Set(previous.map((workout) => workout.id));
+    if (staleIds.size > 0) {
+      db.workout_sets = db.workout_sets.filter(
+        (set) => !staleIds.has(set.workout_id),
+      );
       db.workout_exercises = db.workout_exercises.filter(
-        (exercise) => exercise.workout_id !== stale.id,
+        (exercise) => !staleIds.has(exercise.workout_id),
       );
     }
     db.workouts = db.workouts.filter(
-      (workout) => !(workout.user_id === userId && workout.date === date),
+      (workout) => !staleIds.has(workout.id),
     );
 
+    const status = draft.status ?? "Pending";
     const workout: Workout = {
       id: createId(),
       user_id: userId,
       type: draft.type,
-      status: draft.status ?? "Pending",
+      status,
       date,
       user_feedback: draft.user_feedback ?? null,
       created_at: new Date().toISOString(),
+      locked_at: status === "Completed" ? new Date().toISOString() : null,
     };
     db.workouts.push(workout);
 
@@ -587,6 +622,7 @@ class MockBackend implements Backend {
         time_minutes: exercise.time_minutes ?? null,
         target_muscles: exercise.target_muscles,
         position: index,
+        ...(exercise.primaryMuscle ? { primaryMuscle: exercise.primaryMuscle } : {}),
       });
     });
 
@@ -602,7 +638,17 @@ class MockBackend implements Backend {
     const workout = db.workouts.find((candidate) => candidate.id === workoutId);
     if (!workout) throw new Error(`Workout ${workoutId} not found`);
 
+    const lock: WorkoutLockState = {
+      id: workout.id,
+      user_id: workout.user_id,
+      status: workout.status,
+      locked_at: workout.locked_at,
+    };
+    assertWorkoutLockFieldsImmutable(lock, patch);
     Object.assign(workout, patch);
+    if (patch.status === "Completed") {
+      workout.locked_at = workout.locked_at ?? new Date().toISOString();
+    }
     await this.persist();
     return { ...workout };
   }
@@ -622,6 +668,145 @@ class MockBackend implements Backend {
     Object.assign(exercise, patch);
     await this.persist();
     return { ...exercise };
+  }
+
+  async insertWorkoutSets(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void> {
+    if (rows.length === 0) return;
+    const db = await this.load();
+    const now = new Date().toISOString();
+    const workout = db.workouts.find((candidate) => candidate.id === workoutId);
+    const lock: WorkoutLockState | undefined = workout
+      ? {
+          id: workout.id,
+          user_id: workout.user_id,
+          status: workout.status,
+          locked_at: workout.locked_at,
+        }
+      : undefined;
+    assertWorkoutUnlocked(lock);
+
+    const names = new Map(
+      db.workout_exercises
+        .filter((exercise) => exercise.workout_id === workoutId)
+        .map((exercise) => [exercise.id, exercise.exercise_name]),
+    );
+
+    let ledger = {
+      events: [...(db.muscle_intelligence_events ?? [])],
+    };
+
+    for (const row of rows) {
+      const duplicate = db.workout_sets.some(
+        (set) => workoutSetConflictKey(set) === workoutSetConflictKey(row),
+      );
+      if (duplicate) {
+        // ON CONFLICT (workout_exercise_id, set_index, COALESCE(side, ''))
+        // DO NOTHING — left/right at the same set_index do not collide.
+        if (row.confirmation_state === "confirmed") {
+          const item = confirmSetRpcItem(
+            draftToConfirmInput(
+              row,
+              { id: workoutId, date: workout?.date ?? now.slice(0, 10) },
+              names.get(row.workout_exercise_id) ?? "",
+            ),
+          );
+          ledger = persistConfirmedSet({
+            ledger,
+            userId,
+            item,
+            recordedAt: now,
+          }).ledger;
+        }
+        continue;
+      }
+
+      if (row.confirmation_state === "confirmed") {
+        const item = confirmSetRpcItem(
+          draftToConfirmInput(
+            row,
+            { id: workoutId, date: workout?.date ?? now.slice(0, 10) },
+            names.get(row.workout_exercise_id) ?? "",
+          ),
+        );
+        const persisted = persistConfirmedSet({
+          ledger,
+          userId,
+          item,
+          recordedAt: now,
+        });
+        ledger = persisted.ledger;
+        db.workout_sets.push({
+          id: item.id,
+          user_id: userId,
+          workout_id: workoutId,
+          workout_exercise_id: row.workout_exercise_id,
+          set_index: row.set_index,
+          reps: row.reps ?? null,
+          weight_kg: row.weight_kg ?? null,
+          rir: row.rir ?? null,
+          side: row.side ?? null,
+          set_type: row.set_type ?? null,
+          source: row.source ?? "player",
+          confirmation_state: "confirmed",
+          confirmed_at: row.confirmed_at ?? now,
+          confirmed_by: "player",
+          value_origin: row.value_origin ?? null,
+          load_convention: row.load_convention ?? null,
+          assistance_kg: row.assistance_kg ?? null,
+          created_at: now,
+          updated_at: now,
+        });
+        continue;
+      }
+
+      db.workout_sets.push({
+        id: createId(),
+        user_id: userId,
+        workout_id: workoutId,
+        workout_exercise_id: row.workout_exercise_id,
+        set_index: row.set_index,
+        reps: row.reps ?? null,
+        weight_kg: row.weight_kg ?? null,
+        rir: row.rir ?? null,
+        side: row.side ?? null,
+        set_type: row.set_type ?? null,
+        source: row.source ?? null,
+        confirmation_state: row.confirmation_state ?? null,
+        confirmed_at: row.confirmed_at ?? null,
+        confirmed_by: row.confirmed_by ?? null,
+        value_origin: row.value_origin ?? null,
+        load_convention: row.load_convention ?? null,
+        assistance_kg: row.assistance_kg ?? null,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+    db.muscle_intelligence_events = ledger.events;
+    await this.persist();
+  }
+
+  async getWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
+    const db = await this.load();
+    return db.workout_sets
+      .filter((set) => set.workout_id === workoutId)
+      .sort((a, b) => {
+        if (a.workout_exercise_id === b.workout_exercise_id) {
+          return a.set_index - b.set_index;
+        }
+        return a.workout_exercise_id.localeCompare(b.workout_exercise_id);
+      })
+      .map((set) => ({ ...set }));
+  }
+
+  async getMuscleIntelligenceEvents(userId: string): Promise<LedgerEvent[]> {
+    const db = await this.load();
+    return (db.muscle_intelligence_events ?? [])
+      .filter((event) => event.user_id === userId)
+      .map((event) => ({ ...event }));
   }
 
   // --- streaks --------------------------------------------------------------
@@ -763,8 +948,17 @@ class MockBackend implements Backend {
   }
 
   async addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry> {
+    const rows = await this.addFuelEntries(userId, [draft]);
+    const row = rows[0];
+    if (!row) throw new Error("Failed to log food");
+    return row;
+  }
+
+  async addFuelEntries(userId: string, drafts: FuelEntryDraft[]): Promise<FuelEntry[]> {
+    if (drafts.length === 0) return [];
     const db = await this.load();
-    const entry: FuelEntry = {
+    const stamp = new Date().toISOString();
+    const entries: FuelEntry[] = drafts.map((draft) => ({
       id: createId(),
       user_id: userId,
       date: draft.date,
@@ -776,11 +970,11 @@ class MockBackend implements Backend {
       fat_g: Math.max(0, Math.round(draft.fat_g)),
       grams: draft.grams ?? null,
       source: draft.source ?? "text",
-      created_at: new Date().toISOString(),
-    };
-    db.fuel_entries.push(entry);
+      created_at: stamp,
+    }));
+    db.fuel_entries.push(...entries);
     await this.persist();
-    return { ...entry };
+    return entries.map((entry) => ({ ...entry }));
   }
 
   async deleteFuelEntry(entryId: string): Promise<void> {
@@ -832,6 +1026,22 @@ class MockBackend implements Backend {
     this.db = buildSeed();
     await this.persist();
   }
+}
+
+function hydrateWorkoutSet(row: WorkoutSet): WorkoutSet {
+  return {
+    ...row,
+    set_type: row.set_type ?? null,
+    source: row.source ?? null,
+    confirmation_state: row.confirmation_state ?? null,
+    confirmed_at: row.confirmed_at ?? null,
+    confirmed_by: row.confirmed_by ?? null,
+    value_origin: row.value_origin ?? null,
+    load_convention: row.load_convention ?? null,
+    assistance_kg: row.assistance_kg ?? null,
+    side: row.side ?? null,
+    rir: row.rir ?? null,
+  };
 }
 
 export const mockBackend = new MockBackend();

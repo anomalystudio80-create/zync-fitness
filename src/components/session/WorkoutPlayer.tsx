@@ -10,14 +10,21 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BeatLastSessionPill } from "@/components/session/BeatLastSessionPill";
+import { SetCaptureBar } from "@/components/session/SetCaptureBar";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Text, TextInput } from "@/components/ui/ScaledText";
+import { ScreenBackground } from "@/components/ui/ScreenBackground";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
+import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
+import { shouldEnterRestAfterSet } from "@/lib/workoutPrefs";
 import {
   clampExerciseValue,
   EXERCISE_LIMITS,
@@ -27,13 +34,16 @@ import {
 } from "@/lib/exerciseLog";
 import { TYPE } from "@/lib/fonts";
 import {
+  collectConfirmedSets,
   emptySets,
-  foldConfirmedSets,
+  finishLogsForExercises,
   ghostForExercise,
   plannedSetCount,
   type GhostLoad,
   type SetDraft,
 } from "@/lib/ghostSets";
+import { sessionFinishErrorMessage } from "@/lib/persistWorkoutLogs";
+import { isUnilateralExercise } from "@/lib/muscleIntelligence/identity";
 import { composeFeedback, FEEL_CHIPS, FEEL_LABEL_KEY, type FeelChip } from "@/lib/negotiate";
 import { UI, ZYNC } from "@/lib/theme";
 import { kgToLbs, lbsToKg, roundUnit, type WeightUnit } from "@/lib/units";
@@ -48,16 +58,20 @@ import {
   pauseCountdown,
   resumeCountdown,
   REST_SECONDS,
+  restSecondsForExercise,
   segmentFill,
   setProgress,
+  shouldDismissActiveRest,
   startCountdown,
   targetReps,
   timedMinutesLogged,
   type Countdown,
 } from "@/lib/workoutRunner";
-import { fetchRecentWorkouts } from "@/services/database";
+import { cuesForExercises } from "@/hooks/useMuscleInsights";
+import type { BeatLastSessionCue } from "@/lib/muscleIntelligence/insights";
+import { fetchCompletedWorkoutSets, fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
-import type { WorkoutExercise, WorkoutWithExercises } from "@/types/database";
+import type { WorkoutExercise, WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
 
 type Phase = "work" | "rest" | "finish";
@@ -68,28 +82,50 @@ type Props = {
   visible: boolean;
   logging: boolean;
   onMinimize: () => void;
-  onFinish: (logs: ExerciseLog[], feedback: string | null) => void | Promise<void>;
+  onFinish: (
+    logs: ExerciseLog[],
+    feedback: string | null,
+    setRows?: WorkoutSetDraft[],
+  ) => void | Promise<void>;
+  /** Preview/screenshot helper — pin starting phase. */
+  previewPhase?: Phase;
+  /** Preview/screenshot helper — seed logged reps so the ring shows a gradient. */
+  previewReps?: number;
 };
 
 /**
  * Full-screen workout player (mockup frames 02/03). Stays mounted while the
  * session is open so closing (X) only minimises it; nothing logged is lost.
- * Storage is unchanged: per-set SetDrafts fold into one exercise row on finish,
- * exactly like the previous inline logger.
+ * On finish, per-set drafts fold into the exercise summary row (sets / last
+ * reps / last weight) and each confirmed set is also persisted separately.
  */
-export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, onFinish }: Props) {
+export function WorkoutPlayer({
+  workout,
+  title,
+  visible,
+  logging,
+  onMinimize,
+  onFinish,
+  previewPhase,
+  previewReps,
+}: Props) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const theme = useSplitTheme();
+  const { restTimerEnabled, setRestTimerEnabled } = useWorkoutPrefs();
   const exercises = workout.exercises;
   const [sets, setSets] = useState<Record<string, SetDraft[]>>(() => toSetMap(workout));
   const [timedLogs, setTimedLogs] = useState<Record<string, ExerciseLog>>(() => toTimedMap(workout));
   const [timedDone, setTimedDone] = useState<Record<string, boolean>>({});
   const [ghosts, setGhosts] = useState<Record<string, GhostLoad>>({});
+  const [beatCues, setBeatCues] = useState<Record<string, BeatLastSessionCue>>({});
   const [unit, setUnit] = useState<WeightUnit>("kg");
   const [index, setIndex] = useState(0);
-  const [reps, setReps] = useState(0);
-  const [phase, setPhase] = useState<Phase>("work");
-  const [clock, setClock] = useState<Countdown | null>(null);
+  const [reps, setReps] = useState(previewReps ?? 0);
+  const [phase, setPhase] = useState<Phase>(previewPhase ?? "work");
+  const [clock, setClock] = useState<Countdown | null>(() =>
+    previewPhase === "rest" ? startCountdown(REST_SECONDS, Date.now()) : null,
+  );
   const [paused, setPaused] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
@@ -103,9 +139,9 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
     setTimedLogs(toTimedMap(workout));
     setTimedDone({});
     setIndex(0);
-    setReps(0);
-    setPhase("work");
-    setClock(null);
+    setReps(previewReps ?? 0);
+    setPhase(previewPhase ?? "work");
+    setClock(previewPhase === "rest" ? startCountdown(REST_SECONDS, Date.now()) : null);
     setPaused(false);
     setFeel(null);
     setNote("");
@@ -121,11 +157,22 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
         fetchRecentWorkouts(workout.user_id, 20),
         readLocalPrefs(workout.user_id),
       ]);
+      const sets = await fetchCompletedWorkoutSets(history);
       if (!live) return;
       setUnit(prefs.weightUnit);
       const next: Record<string, GhostLoad> = {};
       for (const exercise of workout.exercises) next[exercise.id] = ghostForExercise(exercise, history, workout.id);
       setGhosts(next);
+      setBeatCues(
+        cuesForExercises(
+          workout.exercises,
+          history,
+          sets,
+          prefs.weightUnit,
+          workout.id,
+          workout.user_id,
+        ),
+      );
     })();
     return () => {
       live = false;
@@ -150,12 +197,14 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
 
   const logs = useMemo(
     () =>
-      exercises.map((exercise) =>
-        isTimedExercise(exercise)
-          ? (timedLogs[exercise.id] ?? toLog(exercise))
-          : foldConfirmedSets(exercise, sets[exercise.id] ?? emptySets(plannedSetCount(exercise)), ghosts[exercise.id] ?? { reps: exercise.reps, weightKg: exercise.weight_used }),
-      ),
-    [exercises, ghosts, sets, timedLogs],
+      finishLogsForExercises({
+        exercises,
+        setsByExercise: sets,
+        ghosts,
+        timedLogs,
+        timedDone,
+      }),
+    [exercises, ghosts, sets, timedDone, timedLogs],
   );
 
   const now = Date.now();
@@ -193,15 +242,23 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
       return;
     }
     setIndex(next);
-    startRest();
+    if (shouldEnterRestAfterSet(restTimerEnabled)) {
+      startRest(restSecondsForExercise(exercises[from]));
+    } else {
+      setReps(0);
+      setAdjusting(false);
+      setPaused(false);
+      setPhase("work");
+      setClock(null);
+    }
   };
 
-  const startRest = () => {
+  const startRest = (seconds?: number) => {
     setReps(0);
     setAdjusting(false);
     setPaused(false);
     setPhase("rest");
-    setClock(startCountdown(REST_SECONDS, Date.now()));
+    setClock(startCountdown(restSecondsForExercise({ restSeconds: seconds }, REST_SECONDS), Date.now()));
   };
 
   const endRest = () => {
@@ -226,7 +283,15 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
     const nextRows = rows.map((row, i) => (i === open ? confirmWithReps(row, ghostOf(current), reps) : row));
     setSets((all) => ({ ...all, [current.id]: nextRows }));
     if (firstOpenSet(nextRows) !== -1) {
-      startRest();
+      if (shouldEnterRestAfterSet(restTimerEnabled)) startRest(restSecondsForExercise(current));
+      else {
+        // Stay on work phase — next open set is ready immediately.
+        setReps(0);
+        setAdjusting(false);
+        setPaused(false);
+        setPhase("work");
+        setClock(null);
+      }
       return;
     }
     const flags = completeFlags.slice();
@@ -247,6 +312,11 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
     flags[index] = true;
     advanceAfter(index, flags);
   };
+
+  useEffect(() => {
+    if (!shouldDismissActiveRest(restTimerEnabled, phase === "rest")) return;
+    endRest();
+  }, [phase, restTimerEnabled]);
 
   const togglePause = () => {
     if (!clock) {
@@ -289,9 +359,13 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
   const finish = async () => {
     setError(null);
     try {
-      await onFinish(logs.map(sanitizeLog), composeFeedback(feel, note));
+      await onFinish(
+        logs.map(sanitizeLog),
+        composeFeedback(feel, note),
+        collectConfirmedSets(exercises, sets),
+      );
     } catch (finishError) {
-      setError(finishError instanceof Error ? finishError.message : t("session.logError"));
+      setError(finishError ? sessionFinishErrorMessage(finishError) : t("session.logError"));
     }
   };
 
@@ -370,7 +444,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
           return (
             <View key={exercise.id} style={styles.segment}>
               {fill > 0 ? (
-                <LinearGradient colors={[ZYNC.orange, UI.amber]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.segmentFill, { width: `${Math.round(fill * 100)}%` }]} />
+                <LinearGradient colors={[theme.a, theme.b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.segmentFill, { width: `${Math.round(fill * 100)}%` }]} />
               ) : null}
             </View>
           );
@@ -390,12 +464,20 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
         />
       ) : current ? (
         <>
-          <Text style={styles.kicker}>
+          <Text style={[styles.kicker, { color: theme.hi }]}>
             {phase === "rest" ? t("player.restKicker") : t("player.exerciseOf", { current: index + 1, total: exercises.length })}
           </Text>
-          <Text style={[styles.name, expanded && styles.nameCompact]} numberOfLines={2}>
-            {current.exercise_name}
-          </Text>
+          <View style={[styles.nameBlock, expanded && styles.nameBlockCompact]}>
+            <Text
+              style={[styles.name, expanded && styles.nameCompact, styles.nameInBlock]}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+            >
+              {current.exercise_name}
+            </Text>
+            <BeatLastSessionPill cue={beatCues[current.id]} />
+          </View>
 
           <View style={styles.stage}>
             <Pressable
@@ -416,7 +498,13 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
               onPress={() => setReps((n) => bumpRep(n))}
               onLongPress={() => setReps((n) => Math.max(0, n - 1))}
             >
-              <ProgressRing size={expanded ? 56 : 184} stroke={expanded ? 7 : 16} progress={ringValue} durationMs={reduceMotion ? 0 : 260}>
+              <ProgressRing
+                size={expanded ? 56 : 184}
+                stroke={expanded ? 7 : 16}
+                progress={ringValue}
+                durationMs={reduceMotion ? 0 : 260}
+                colors={[theme.a, theme.b]}
+              >
                 {expanded ? null : phase === "rest" ? (
                   <RingCenter label={t("player.rest")} big={formatClock(left)} sub={nextSetLabel(rows, openSet)} small />
                 ) : isTimed ? (
@@ -436,7 +524,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
               <>
                 <Text style={styles.ringHint}>{t("player.tapHint")}</Text>
                 <Pressable accessibilityRole="button" accessibilityHint={t("player.adjustHint")} onPress={() => setAdjusting((v) => !v)}>
-                  <Text style={styles.quiet}>
+                  <Text style={styles.ringMeta}>
                     {t("player.setLine", { current: Math.max(1, openSet + 1), total: rows.length, load: fmtLoad(weightKg) })}
                   </Text>
                 </Pressable>
@@ -451,21 +539,32 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
                     </Pressable>
                   </View>
                 ) : null}
+                {openSet >= 0 && rows[openSet] ? (
+                  <SetCaptureBar
+                    set={rows[openSet]!}
+                    unilateral={isUnilateralExercise(current.exercise_name)}
+                    onChange={(patch) =>
+                      setSets((all) => ({
+                        ...all,
+                        [current.id]: rows.map((row, i) => (i === openSet ? { ...row, ...patch } : row)),
+                      }))
+                    }
+                  />
+                ) : null}
               </>
             ) : null}
             {!expanded && phase === "rest" ? (
-              <Text style={styles.quiet}>{t("player.restHint")}</Text>
+              <Text style={styles.ringHint}>{t("player.restHint")}</Text>
             ) : null}
 
-            <Pressable
-              accessibilityRole="button"
+            <GradientButton
+              label={primaryLabel}
+              variant="neutral"
+              accent={theme.hi}
+              leadingIcon="check"
               onPress={phase === "rest" ? endRest : setDone}
-              style={({ pressed }) => [styles.doneShadow, expanded && styles.doneShadowCompact, pressed && { transform: [{ scale: 0.98 }] }]}
-            >
-              <LinearGradient colors={["#FF7A1A", ZYNC.orange, ZYNC.ember]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.doneBtn, expanded && styles.doneBtnCompact]}>
-                <Text style={[styles.doneText, expanded && { fontSize: 14 }]}>{primaryLabel}</Text>
-              </LinearGradient>
-            </Pressable>
+              style={[styles.doneShadow, expanded && styles.doneShadowCompact]}
+            />
           </View>
 
           <View style={[styles.actions, expanded && styles.actionsCompact]}>
@@ -478,7 +577,24 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
               <MaterialCommunityIcons name="skip-next-outline" size={16} color={ZYNC.ink} />
             </Pressable>
           </View>
-          {paused && !expanded ? <Text style={styles.pausedNote}>{t("player.pausedNote")}</Text> : null}
+          {paused && !expanded ? (
+            <View style={styles.pauseMenu} testID="player-pause-menu">
+              <Text style={styles.pausedNote}>{t("player.pausedNote")}</Text>
+              <View style={styles.pausePref}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.pausePrefTitle}>{t("player.restTimer")}</Text>
+                  <Text style={styles.pausePrefHint}>{t("player.restTimerHint")}</Text>
+                </View>
+                <Switch
+                  accessibilityLabel={t("player.restTimer")}
+                  value={restTimerEnabled}
+                  onValueChange={(next) => void setRestTimerEnabled(next)}
+                  trackColor={{ false: ZYNC.line, true: hexAlphaTrack(theme.a) }}
+                  thumbColor={restTimerEnabled ? theme.a : ZYNC.ghost}
+                />
+              </View>
+            </View>
+          ) : null}
         </>
       ) : null}
     </View>
@@ -513,14 +629,29 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
                   goTo(i);
                   toggleExpanded(false);
                 }}
-                style={[styles.ex, done && !active && styles.exDone, active && styles.exNow]}
+                style={[
+                  styles.ex,
+                  done && !active && styles.exDone,
+                  active && {
+                    opacity: 1,
+                    backgroundColor: `${theme.a}1F`,
+                    borderWidth: 1,
+                    borderColor: `${theme.a}47`,
+                  },
+                ]}
               >
                 <View style={styles.exHead}>
-                  <View style={[styles.exIco, done && styles.exIcoDone, active && styles.exIcoNow]}>
+                  <View
+                    style={[
+                      styles.exIco,
+                      done && { backgroundColor: theme.a, borderColor: theme.a },
+                      active && { backgroundColor: `${theme.a}2E`, borderColor: theme.a },
+                    ]}
+                  >
                     {done ? (
-                      <MaterialCommunityIcons name="check" size={14} color={ZYNC.ink} />
+                      <MaterialCommunityIcons name="check" size={14} color={theme.on} />
                     ) : active ? (
-                      <View style={styles.exNowDot} />
+                      <View style={[styles.exNowDot, { backgroundColor: theme.a }]} />
                     ) : (
                       <View style={styles.exIdleDot} />
                     )}
@@ -529,7 +660,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
                     <Text numberOfLines={1} style={styles.exName}>
                       {exercise.exercise_name}
                     </Text>
-                    <Text style={[styles.exLine, active && { color: UI.peach }]}>
+                    <Text style={[styles.exLine, active && { color: theme.hi }]}>
                       {active ? `${t("player.inProgress")} · ${planLine(exercise)}` : planLine(exercise)}
                     </Text>
                   </View>
@@ -541,10 +672,22 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
                       const goalReps = targetReps(ghostOf(exercise).reps, exercise.reps);
                       return (
                         <View key={s} style={styles.setLine}>
-                          <Text style={[styles.setText, row.confirmed && styles.setOk, live && styles.setLive]}>
+                          <Text
+                            style={[
+                              styles.setText,
+                              row.confirmed && styles.setOk,
+                              live && [styles.setLive, { color: theme.hi }],
+                            ]}
+                          >
                             {t("player.setN", { n: s + 1 })}
                           </Text>
-                          <Text style={[styles.setText, row.confirmed && styles.setOk, live && styles.setLive]}>
+                          <Text
+                            style={[
+                              styles.setText,
+                              row.confirmed && styles.setOk,
+                              live && [styles.setLive, { color: theme.hi }],
+                            ]}
+                          >
                             {row.confirmed
                               ? t("player.repsCount", { count: row.reps ?? 0 })
                               : live
@@ -561,14 +704,19 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
           })}
           {phase !== "finish" ? (
             <Pressable accessibilityRole="button" onPress={() => goTo(null)} style={styles.finishEarly}>
-              <MaterialCommunityIcons name="flag-checkered" size={16} color={ZYNC.orange} />
-              <Text style={styles.finishEarlyText}>{t("player.finishNow")}</Text>
+              <MaterialCommunityIcons name="flag-checkered" size={16} color={theme.hi} />
+              <Text style={[styles.finishEarlyText, { color: theme.hi }]}>{t("player.finishNow")}</Text>
             </Pressable>
           ) : null}
         </ScrollView>
       ) : nextExercise && phase !== "finish" ? (
-        <View style={styles.nextCard}>
-          <Text style={styles.nextTag}>{t("player.next")}</Text>
+        <View
+          style={[
+            styles.nextCard,
+            { backgroundColor: `${theme.a}1A`, borderColor: `${theme.a}73` },
+          ]}
+        >
+          <Text style={[styles.nextTag, { color: theme.hi }]}>{t("player.next")}</Text>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={styles.nextName}>
               {nextExercise.exercise_name}
@@ -577,8 +725,13 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
           </View>
         </View>
       ) : (
-        <View style={styles.nextCard}>
-          <Text style={styles.nextTag}>{t("player.next")}</Text>
+        <View
+          style={[
+            styles.nextCard,
+            { backgroundColor: `${theme.a}1A`, borderColor: `${theme.a}73` },
+          ]}
+        >
+          <Text style={[styles.nextTag, { color: theme.hi }]}>{t("player.next")}</Text>
           <Text style={styles.nextName}>{t("player.lastOne")}</Text>
         </View>
       )}
@@ -594,11 +747,7 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
       onRequestClose={onMinimize}
     >
       <View style={[styles.root, { paddingTop: insets.top + 6 }]}>
-        <LinearGradient
-          colors={["rgba(255,92,0,0.10)", "rgba(255,92,0,0)"]}
-          style={[StyleSheet.absoluteFill, { height: 420 }]}
-          pointerEvents="none"
-        />
+        <ScreenBackground color={theme.a} secondary={theme.b} variant="focus" style={StyleSheet.absoluteFill} />
         {phase === "finish" && !expanded ? (
           <ScrollView
             style={{ flex: 1 }}
@@ -617,7 +766,17 @@ export function WorkoutPlayer({ workout, title, visible, logging, onMinimize, on
   );
 }
 
-function RingCenter({ label, big, sub, small }: { label: string; big: string; sub: string; small?: boolean }) {
+function RingCenter({
+  label,
+  big,
+  sub,
+  small,
+}: {
+  label: string;
+  big: string;
+  sub: string;
+  small?: boolean;
+}) {
   return (
     <View style={{ alignItems: "center" }}>
       <Text style={styles.ringLabel} maxFontSizeMultiplier={1.1}>
@@ -658,6 +817,7 @@ function FinishPanel({
   onFinish: () => void;
   compact: boolean;
 }) {
+  const theme = useSplitTheme();
   if (compact) {
     return (
       <GradientButton label={t("player.finish")} leadingIcon="flag-checkered" size="md" loading={logging} onPress={onFinish} style={{ marginTop: 8 }} />
@@ -665,7 +825,7 @@ function FinishPanel({
   }
   return (
     <View style={{ paddingTop: 8 }}>
-      <Text style={styles.kicker}>{t("player.allDoneKicker")}</Text>
+      <Text style={[styles.kicker, { color: theme.hi }]}>{t("player.allDoneKicker")}</Text>
       <Text style={styles.name}>{t("player.allDone")}</Text>
       <Text style={[styles.quiet, { textAlign: "left", marginTop: 0 }]}>{t("session.feel")}</Text>
       <View style={styles.feelRow}>
@@ -677,9 +837,14 @@ function FinishPanel({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onFeel(chip)}
-              style={[styles.feelChip, selected && styles.feelChipOn]}
+              style={[
+                styles.feelChip,
+                selected && { borderColor: theme.a, backgroundColor: `${theme.a}1F` },
+              ]}
             >
-              <Text style={[styles.feelText, selected && styles.feelTextOn]}>{t(FEEL_LABEL_KEY[chip])}</Text>
+              <Text style={[styles.feelText, selected && { ...TYPE.satoshiBold, color: theme.hi }]}>
+                {t(FEEL_LABEL_KEY[chip])}
+              </Text>
             </Pressable>
           );
         })}
@@ -689,7 +854,7 @@ function FinishPanel({
         onChangeText={onNote}
         placeholder={t("session.optionalNote")}
         placeholderTextColor={ZYNC.ghost}
-        selectionColor={ZYNC.orange}
+        selectionColor={theme.a}
         accessibilityLabel={t("session.feltA11y")}
         returnKeyType="done"
         blurOnSubmit
@@ -697,7 +862,7 @@ function FinishPanel({
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <GradientButton label={t("player.finish")} leadingIcon="flag-checkered" loading={logging} onPress={onFinish} style={{ marginTop: 18 }} />
-      {logging ? <ActivityIndicator color={ZYNC.orange} style={{ marginTop: 10 }} /> : null}
+      {logging ? <ActivityIndicator color={theme.hi} style={{ marginTop: 10 }} /> : null}
     </View>
   );
 }
@@ -737,7 +902,7 @@ function sanitizeLog(log: ExerciseLog): ExerciseLog {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ZYNC.obsidian },
-  top: { flex: 1, paddingHorizontal: 20 },
+  top: { flex: 1, paddingHorizontal: 22 },
   topCompact: { flex: 0 },
   nav: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   iconBtn: {
@@ -750,22 +915,44 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: UI.cardBorder,
   },
-  navTitle: { ...TYPE.satoshiBold, flex: 1, textAlign: "center", fontSize: 15, color: ZYNC.ink },
+  navTitle: { ...TYPE.satoshiBold, flex: 1, textAlign: "center", fontSize: 15, color: ZYNC.ink, paddingHorizontal: 8 },
   segments: { flexDirection: "row", gap: 6, marginTop: 8, marginBottom: 14 },
   segment: { flex: 1, height: 5, borderRadius: 3, backgroundColor: ZYNC.line, overflow: "hidden" },
   segmentFill: { height: 5, borderRadius: 3 },
   kicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: ZYNC.orange },
-  name: { ...TYPE.clash, marginTop: 4, marginBottom: 14, fontSize: 30, lineHeight: 33, letterSpacing: -0.9, color: ZYNC.ink },
+  nameBlock: { marginTop: 4, marginBottom: 14, marginRight: 2, paddingRight: 4 },
+  nameBlockCompact: { marginBottom: 8 },
+  name: {
+    ...TYPE.clash,
+    marginTop: 4,
+    marginBottom: 14,
+    marginRight: 2,
+    paddingRight: 4,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.7,
+    color: ZYNC.ink,
+  },
+  nameInBlock: { marginTop: 0, marginBottom: 0, marginRight: 0, paddingRight: 0 },
   nameCompact: { fontSize: 20, lineHeight: 23, marginBottom: 8 },
   stage: { alignItems: "center" },
-  ringLabel: { ...TYPE.satoshiBold, fontSize: 10, letterSpacing: 1.6, textTransform: "uppercase", color: ZYNC.orange, marginBottom: 2 },
+  // Ring copy stays near-white (70–85%) so REPS / de N / DESCANSO read on the dark center.
+  ringLabel: {
+    ...TYPE.satoshiBold,
+    fontSize: 12,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: "rgba(255,255,255,0.85)",
+    marginBottom: 4,
+  },
   ringBig: { ...TYPE.clash, fontSize: 64, lineHeight: 64, letterSpacing: -3, color: ZYNC.ink },
   // Clock digits (rest / timed sets): the tight -3 tracking made "1" and ":" collide in Clash
   // Display at this size. Normal tracking + tabular figures keep "1:27" from overlapping.
   ringClock: { fontSize: 38, lineHeight: 44, letterSpacing: 0.5, fontVariant: ["tabular-nums"] },
-  ringSub: { ...TYPE.satoshiBold, marginTop: 2, fontSize: 15, color: ZYNC.ghost },
-  ringHint: { ...TYPE.satoshi, marginTop: 12, fontSize: 12, color: ZYNC.ghost, textAlign: "center" },
-  quiet: { ...TYPE.satoshi, marginTop: 8, fontSize: 14, color: ZYNC.ghost, textAlign: "center" },
+  ringSub: { ...TYPE.satoshiBold, marginTop: 4, fontSize: 17, color: "rgba(255,255,255,0.82)" },
+  ringHint: { ...TYPE.satoshi, marginTop: 12, fontSize: 13, color: "rgba(255,255,255,0.75)", textAlign: "center" },
+  ringMeta: { ...TYPE.satoshi, marginTop: 8, fontSize: 15, color: "rgba(255,255,255,0.82)", textAlign: "center" },
+  quiet: { ...TYPE.satoshi, marginTop: 8, fontSize: 14, color: "rgba(255,255,255,0.75)", textAlign: "center" },
   adjustRow: { marginTop: 8, flexDirection: "row", alignItems: "center", gap: 14 },
   adjustBtn: {
     width: 36,
@@ -780,18 +967,27 @@ const styles = StyleSheet.create({
   adjustVal: { ...TYPE.satoshiBold, minWidth: 70, textAlign: "center", fontSize: 15, color: ZYNC.ink },
   doneShadow: {
     marginTop: 20,
-    borderRadius: 999,
-    shadowColor: ZYNC.orange,
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 8 },
+    alignSelf: "stretch",
+    maxWidth: 320,
+    width: "100%",
   },
-  doneShadowCompact: { marginTop: 10, shadowRadius: 6, shadowOffset: { width: 0, height: 4 } },
-  doneBtn: { height: 52, minWidth: 220, paddingHorizontal: 28, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  doneBtnCompact: { height: 36, minWidth: 0, paddingHorizontal: 16 },
-  doneText: { ...TYPE.clash, fontSize: 18, letterSpacing: 0.4, color: ZYNC.ink },
+  doneShadowCompact: { marginTop: 10 },
   actions: { marginTop: "auto", flexDirection: "row", justifyContent: "center", gap: 12, paddingTop: 8, paddingBottom: 18 },
   actionsCompact: { marginTop: 8, paddingBottom: 10 },
+  pauseMenu: { marginTop: -4, marginBottom: 10, paddingHorizontal: 12, gap: 10 },
+  pausePref: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: UI.radius.row,
+    borderWidth: 1,
+    borderColor: UI.cardBorder,
+    backgroundColor: ZYNC.surface,
+  },
+  pausePrefTitle: { ...TYPE.satoshiBold, fontSize: 13, color: ZYNC.ink },
+  pausePrefHint: { ...TYPE.satoshi, marginTop: 2, fontSize: 11, lineHeight: 14, color: ZYNC.ghost },
   ghostBtn: {
     height: 44,
     minWidth: 120,
@@ -807,7 +1003,7 @@ const styles = StyleSheet.create({
   },
   ghostBtnCompact: { height: 36, minWidth: 0, paddingHorizontal: 14 },
   ghostText: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
-  pausedNote: { ...TYPE.satoshi, textAlign: "center", fontSize: 12, color: ZYNC.ghost, marginTop: -8, marginBottom: 8 },
+  pausedNote: { ...TYPE.satoshi, textAlign: "center", fontSize: 12, color: ZYNC.ghost },
   panel: {
     backgroundColor: UI.panel,
     borderTopLeftRadius: 22,
@@ -815,7 +1011,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
     paddingTop: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     shadowColor: "#000",
     shadowOpacity: 0.28,
     shadowRadius: 16,
@@ -829,19 +1025,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: UI.radius.row,
-    backgroundColor: UI.orangeTint,
     borderWidth: 1.5,
-    borderColor: UI.orangeLine,
   },
-  nextTag: { ...TYPE.satoshiBold, width: 72, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", color: ZYNC.orange },
-  nextName: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
-  nextLine: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost },
-  ex: { borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8, opacity: 0.7 },
+  nextTag: { ...TYPE.satoshiBold, width: 72, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase" },
+  nextName: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink, paddingRight: 2 },
+  nextLine: { ...TYPE.satoshi, marginTop: 2, fontSize: 12, color: ZYNC.ghost, paddingRight: 2 },
+  ex: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, opacity: 0.7 },
   exDone: { opacity: 1, backgroundColor: ZYNC.surface },
-  exNow: { opacity: 1, backgroundColor: "rgba(255,92,0,0.12)", borderWidth: 1, borderColor: "rgba(255,92,0,0.28)" },
   exHead: { flexDirection: "row", alignItems: "center", gap: 10 },
   exIco: {
     width: 26,
@@ -853,19 +1046,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: ZYNC.line,
   },
-  exIcoDone: { backgroundColor: ZYNC.orange, borderColor: ZYNC.orange },
-  exIcoNow: { backgroundColor: "rgba(255,92,0,0.18)", borderColor: ZYNC.orange },
-  exNowDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: ZYNC.orange },
+  exNowDot: { width: 10, height: 10, borderRadius: 5 },
   exIdleDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: UI.muted },
-  exName: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink },
-  exLine: { ...TYPE.satoshi, marginTop: 1, fontSize: 11, color: ZYNC.ghost },
+  exName: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.ink, paddingRight: 2 },
+  exLine: { ...TYPE.satoshi, marginTop: 1, fontSize: 11, color: ZYNC.ghost, paddingRight: 2 },
   setsDetail: { marginTop: 6, marginLeft: 36, gap: 1 },
-  setLine: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2, paddingRight: 10 },
-  setText: { ...TYPE.satoshi, fontSize: 12, color: ZYNC.ghost },
+  setLine: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2, paddingRight: 4 },
+  setText: { ...TYPE.satoshi, fontSize: 12, color: ZYNC.ghost, fontVariant: ["tabular-nums"] },
   setOk: { color: UI.softInk },
-  setLive: { ...TYPE.satoshiBold, color: UI.peach },
+  setLive: { ...TYPE.satoshiBold },
   finishEarly: { marginTop: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12 },
-  finishEarlyText: { ...TYPE.satoshiBold, fontSize: 14, color: ZYNC.orange },
+  finishEarlyText: { ...TYPE.satoshiBold, fontSize: 14 },
   feelRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   feelChip: {
     flex: 1,
@@ -876,9 +1067,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI.glassFill,
     paddingVertical: 10,
   },
-  feelChipOn: { borderColor: ZYNC.orange, backgroundColor: UI.orangeTint },
   feelText: { ...TYPE.satoshi, fontSize: 12, color: ZYNC.ghost },
-  feelTextOn: { ...TYPE.satoshiBold, color: ZYNC.orange },
   note: {
     ...TYPE.satoshi,
     marginTop: 12,
@@ -894,3 +1083,13 @@ const styles = StyleSheet.create({
   },
   error: { ...TYPE.satoshi, marginTop: 10, fontSize: 12, color: ZYNC.ember },
 });
+
+function hexAlphaTrack(hex: string): string {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const n = Number.parseInt(full, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r},${g},${b},0.55)`;
+}

@@ -16,7 +16,12 @@ import {
 } from "../src/lib/fuel/mealScan.ts";
 import { classifyScanError, photoEstimateToFoods } from "../src/lib/fuel/photoFoods.ts";
 import { applyCalorieCorrection, mealReadyToSave } from "../src/lib/fuel/parseMealText.ts";
-import { entrySourceForFood } from "../src/lib/fuel/totals.ts";
+import {
+  hasPhotoOriginTag,
+  PHOTO_ORIGIN_TAG,
+  stripPhotoOrigin,
+} from "../src/lib/fuel/photoOrigin.ts";
+import { entrySourceForFood, persistableFuelName } from "../src/lib/fuel/totals.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
@@ -93,15 +98,25 @@ test("model output parsing: clamps, recomputes totals, rejects non-food", () => 
   assert.equal(many?.items.length, MAX_ESTIMATE_ITEMS);
 });
 
-test("photo estimate rows are approximate, editable, and save as manual", () => {
+test("photo estimate rows persist as source photo with an untagged name", () => {
   const foods = photoEstimateToFoods(parseMealEstimate({ items: [{ name: "Arepa", portion: "1 unidad", kcal: 220, protein_g: 5, carbs_g: 30, fat_g: 8 }] })!);
   assert.equal(foods[0]!.certainty, "photo");
   assert.equal(foods[0]!.note, "1 unidad");
   assert.equal(mealReadyToSave(foods), true);
-  assert.equal(entrySourceForFood(foods[0]!, "text"), "manual");
+  assert.equal(entrySourceForFood(foods[0]!, "text"), "photo");
+  const savedName = persistableFuelName(foods[0]!);
+  assert.equal(savedName, foods[0]!.name);
+  assert.equal(hasPhotoOriginTag(savedName), false);
+  assert.equal(hasPhotoOriginTag(`${PHOTO_ORIGIN_TAG}Arepa`), true);
+  assert.equal(hasPhotoOriginTag("Arepa zync.photo"), false);
+  assert.equal(stripPhotoOrigin(`${PHOTO_ORIGIN_TAG}Arepa`), foods[0]!.name);
+  assert.match(read("src/lib/fuel/summary.ts"), /stripPhotoOrigin\(entry\.name\)/);
   const edited = applyCalorieCorrection(foods[0]!, 300);
   assert.equal(edited.calories, 300);
   assert.equal(edited.protein_g, 5);
+  assert.equal(edited.certainty, "corrected");
+  assert.equal(edited.photoOrigin, true);
+  assert.equal(entrySourceForFood(edited, "text"), "photo");
   assert.equal(applyCalorieCorrection(foods[0]!, null), foods[0]);
 });
 

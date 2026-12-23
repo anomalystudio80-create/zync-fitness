@@ -10,7 +10,8 @@ export function workout(
     status: patch.status ?? "Pending",
     date: patch.date ?? "2026-11-09",
     user_feedback: patch.user_feedback ?? null,
-    created_at: "2026-11-09T12:00:00.000Z",
+    created_at: patch.created_at ?? "2026-11-09T12:00:00.000Z",
+    locked_at: patch.locked_at,
     exercises: patch.exercises ?? [],
   };
 }
@@ -28,5 +29,7 @@ export function lift(
     time_minutes: patch.time_minutes ?? null,
     target_muscles: patch.target_muscles ?? ["chest"],
     position: patch.position ?? 0,
+    restSeconds: patch.restSeconds,
+    primaryMuscle: patch.primaryMuscle,
   };
 }

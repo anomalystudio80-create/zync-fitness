@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import {
   createContext,
   useCallback,
@@ -20,9 +21,22 @@ import Purchases, {
 
 import { useAuth } from "@/hooks/useAuth";
 import { recordMomentShown } from "@/lib/paywallMomentsStore";
+import {
+  attachReferralDeepLinks,
+  loadStoredReferralCode,
+  presentOfferCodeRedemption as presentOfferSheet,
+  saveReferralCode,
+  syncCreatorCodeAttribute,
+} from "@/lib/referrals";
 import { CLOSING_OFFERING_ID, pickClosingPackage } from "@/lib/subscription/closingOffer";
 import { scheduleTrialReminder } from "@/lib/trialReminder";
 import { t } from "@/i18n";
+import {
+  lastKnownPremiumKey,
+  parseLastKnownPremium,
+  resolveIsPremium,
+  serializeLastKnownPremium,
+} from "@/lib/subscription/premiumState";
 import {
   canRedeemOfferCodes,
   REDEMPTION_REFRESH_DELAYS_MS,
@@ -70,6 +84,8 @@ type SubscriptionContextValue = {
   isEnabled: boolean;
   isPremium: boolean;
   isLoading: boolean;
+  /** True when the last RevenueCat fetch failed; last-known Premium is kept. */
+  fetchFailed: boolean;
   offering: PurchasesOffering | null;
   /** Packages from the current offering, monthly + yearly first. */
   packages: PurchasesPackage[];
@@ -93,10 +109,21 @@ type SubscriptionContextValue = {
    * entitlements refresh in the background and `isPremium` flips when it lands.
    */
   redeemOfferCode: () => Promise<void>;
+  /**
+   * Same sheet as `redeemOfferCode`, guarded for Expo Go / mock / non-iOS.
+   * Throws `OFFER_REDEMPTION_UNAVAILABLE` when the native sheet cannot open.
+   */
+  presentOfferCodeRedemption: () => Promise<void>;
+  /** Last captured or typed creator code, persisted on device. */
+  appliedCreatorCode: string | null;
+  /** Validate, persist, and sync `creator_code` to RevenueCat. Null if invalid. */
+  applyCreatorCode: (raw: string) => Promise<string | null>;
   /** Re-reads entitlements from RevenueCat; true when Premium is active. */
   refreshCustomerInfo: () => Promise<boolean>;
   /** Counts one free Coach message; returns false when the free quota is used up. */
   consumeCoachMessage: () => Promise<boolean>;
+  /** Sync local remaining to 0 after a server 402 so banners cannot disagree. */
+  markCoachQuotaExhausted: () => Promise<void>;
   markIntroPaywallPending: () => Promise<void>;
   /** Returns true once (and clears the flag) if the post-onboarding paywall should show. */
   takeIntroPaywall: () => Promise<boolean>;
@@ -124,7 +151,14 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [coachCount, setCoachCount] = useState(0);
   const [eligibility, setEligibility] = useState<Record<string, IntroStatus>>({});
   const [closingOffering, setClosingOffering] = useState<PurchasesOffering | null>(null);
+  const [lastKnownPremium, setLastKnownPremium] = useState<boolean | null>(null);
+  const [fetchFailed, setFetchFailed] = useState(false);
+  const [appliedCreatorCode, setAppliedCreatorCode] = useState<string | null>(null);
   const lastUser = useRef<string | null>(null);
+  const infoRef = useRef<CustomerInfo | null>(null);
+  const lastKnownRef = useRef<boolean | null>(null);
+  infoRef.current = info;
+  lastKnownRef.current = lastKnownPremium;
 
   // Configure once, then follow customer-info updates.
   useEffect(() => {
@@ -148,12 +182,34 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEnabled]);
 
+  // Restore last-known Premium so cold start does not look like a free user.
+  useEffect(() => {
+    if (!userId) {
+      setLastKnownPremium(null);
+      return;
+    }
+    void AsyncStorage.getItem(lastKnownPremiumKey(userId))
+      .then((raw) => setLastKnownPremium(parseLastKnownPremium(raw)))
+      .catch(() => undefined);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || info == null) return;
+    const premium = hasPremium(info);
+    setLastKnownPremium(premium);
+    void AsyncStorage.setItem(
+      lastKnownPremiumKey(userId),
+      serializeLastKnownPremium(premium),
+    ).catch(() => undefined);
+  }, [info, userId]);
+
   // Tie purchases to the Supabase user id; log out on sign-out.
   useEffect(() => {
     if (!isEnabled || !configured) return;
     let active = true;
     const sync = async () => {
       setIsLoading(true);
+      setFetchFailed(false);
       try {
         if (userId && lastUser.current !== userId) {
           const { customerInfo } = await Purchases.logIn(userId);
@@ -176,6 +232,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
         if (active) setEligibility(statuses);
       } catch {
         // Offline or store unavailable — stay on last known state.
+        if (active) setFetchFailed(true);
       } finally {
         if (active) setIsLoading(false);
       }
@@ -197,7 +254,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
   }, [userId]);
 
-  const isPremium = fallbackPremium || hasPremium(info);
+  const isPremium = resolveIsPremium({
+    fallbackPremium,
+    fetchedPremium: info == null ? null : hasPremium(info),
+    lastKnownPremium,
+    fetchFailed,
+  });
 
   const refreshOfferings = useCallback(async () => {
     if (!isEnabled || !configured) return;
@@ -249,24 +311,94 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       await Purchases.invalidateCustomerInfoCache();
       const customerInfo = await Purchases.getCustomerInfo();
       setInfo(customerInfo);
+      setFetchFailed(false);
       return hasPremium(customerInfo);
     } catch {
-      return false;
+      setFetchFailed(true);
+      return resolveIsPremium({
+        fallbackPremium,
+        fetchedPremium: infoRef.current == null ? null : hasPremium(infoRef.current),
+        lastKnownPremium: lastKnownRef.current,
+        fetchFailed: true,
+      });
     }
   }, [fallbackPremium, isEnabled]);
 
   const redeemTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const redeemPendingUntil = useRef<number | null>(null);
 
-  const redeemOfferCode = useCallback(async () => {
-    if (Platform.OS !== "ios" || !isEnabled || !configured) return;
-    await Purchases.presentCodeRedemptionSheet();
+  const armRedemptionRefresh = useCallback(() => {
     redeemPendingUntil.current = Date.now() + REDEMPTION_WINDOW_MS;
     redeemTimers.current.forEach(clearTimeout);
     redeemTimers.current = REDEMPTION_REFRESH_DELAYS_MS.map((ms) =>
       setTimeout(() => void refreshCustomerInfo(), ms),
     );
-  }, [isEnabled, refreshCustomerInfo]);
+  }, [refreshCustomerInfo]);
+
+  const presentOfferCodeRedemption = useCallback(async () => {
+    await presentOfferSheet({
+      platform: Platform.OS,
+      isExpoGo: isExpoGoRuntime(),
+      isMock,
+      present: async () => {
+        if (!isEnabled || !configured) {
+          throw new Error("OFFER_REDEMPTION_UNAVAILABLE");
+        }
+        await Purchases.presentCodeRedemptionSheet();
+      },
+    });
+    armRedemptionRefresh();
+  }, [armRedemptionRefresh, isEnabled, isMock]);
+
+  const redeemOfferCode = useCallback(async () => {
+    await presentOfferCodeRedemption();
+  }, [presentOfferCodeRedemption]);
+
+  const applyCreatorCode = useCallback(
+    async (raw: string) => {
+      const code = await saveReferralCode(raw);
+      if (!code) return null;
+      setAppliedCreatorCode(code);
+      if (isEnabled && configured) {
+        try {
+          await syncCreatorCodeAttribute(code, Purchases);
+        } catch {
+          // Attribute sync is best-effort; the code is still stored locally.
+        }
+      }
+      return code;
+    },
+    [isEnabled],
+  );
+
+  // Cold-start + in-flight deep links (`zync://ref/<CODE>`). Never navigates.
+  useEffect(() => {
+    return attachReferralDeepLinks(Linking, (code) => {
+      setAppliedCreatorCode(code);
+      if (isEnabled && configured) {
+        void syncCreatorCodeAttribute(code, Purchases).catch(() => undefined);
+      }
+    });
+  }, [isEnabled]);
+
+  // Restore a code captured before signup, and push it to RevenueCat on login.
+  useEffect(() => {
+    let active = true;
+    void loadStoredReferralCode().then(async (code) => {
+      if (!active || !code) return;
+      setAppliedCreatorCode(code);
+      if (isEnabled && configured) {
+        try {
+          await syncCreatorCodeAttribute(code, Purchases);
+        } catch {
+          // Offline or SDK not ready — retry on the next hydrate.
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isEnabled, userId]);
 
   // Back from the sheet (or from a redemption link in Safari): pick up the new entitlement.
   useEffect(() => {
@@ -311,6 +443,16 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     return true;
   }, [coachCount, isPremium, userId]);
 
+  const markCoachQuotaExhausted = useCallback(async () => {
+    if (isPremium) return;
+    setCoachCount(FREE_COACH_MESSAGES);
+    if (userId) {
+      await AsyncStorage.setItem(coachCountKey(userId), String(FREE_COACH_MESSAGES)).catch(
+        () => undefined,
+      );
+    }
+  }, [isPremium, userId]);
+
   const markIntroPaywallPending = useCallback(async () => {
     await AsyncStorage.setItem(INTRO_PENDING_KEY, "1").catch(() => undefined);
   }, []);
@@ -343,6 +485,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       isEnabled,
       isPremium,
       isLoading,
+      fetchFailed,
       offering,
       packages,
       freeCoachRemaining: isPremium ? Infinity : Math.max(0, FREE_COACH_MESSAGES - coachCount),
@@ -354,8 +497,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       manageSubscription,
       canRedeemCode: canRedeemOfferCodes({ platform: Platform.OS, isEnabled, isPremium }),
       redeemOfferCode,
+      presentOfferCodeRedemption,
+      appliedCreatorCode,
+      applyCreatorCode,
       refreshCustomerInfo,
       consumeCoachMessage,
+      markCoachQuotaExhausted,
       markIntroPaywallPending,
       takeIntroPaywall,
     };
@@ -363,7 +510,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     closingOffering,
     coachCount,
     consumeCoachMessage,
+    markCoachQuotaExhausted,
     introOffer,
+    fetchFailed,
     isEnabled,
     isLoading,
     isPremium,
@@ -372,6 +521,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     offering,
     purchase,
     redeemOfferCode,
+    presentOfferCodeRedemption,
+    appliedCreatorCode,
+    applyCreatorCode,
     refreshCustomerInfo,
     refreshOfferings,
     restore,
@@ -385,4 +537,13 @@ export function useSubscription(): SubscriptionContextValue {
   const context = useContext(SubscriptionContext);
   if (!context) throw new Error("useSubscription must be used inside <SubscriptionProvider>");
   return context;
+}
+
+function isExpoGoRuntime(): boolean {
+  try {
+    const extra = Constants as { appOwnership?: string | null; executionEnvironment?: string | null };
+    return extra.appOwnership === "expo" || extra.executionEnvironment === "storeClient";
+  } catch {
+    return false;
+  }
 }

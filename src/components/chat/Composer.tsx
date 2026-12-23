@@ -4,8 +4,11 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/ScaledText";
 
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { TYPE } from "@/lib/fonts";
-import { REWARD, UI, ZYNC } from "@/lib/theme";
+import { hexAlpha } from "@/lib/routines/splitVisual";
+import { splitAccentGradient } from "@/lib/splitTheme";
+import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
 export function Composer({
@@ -15,6 +18,7 @@ export function Composer({
   onSend: (text: string) => void;
   disabled?: boolean;
 }) {
+  const theme = useSplitTheme();
   const [draft, setDraft] = useState("");
   const canSend = draft.trim().length > 0 && !disabled;
 
@@ -34,7 +38,7 @@ export function Composer({
           editable={!disabled}
           placeholder={t("chat.placeholder")}
           placeholderTextColor={ZYNC.ghost}
-          selectionColor={ZYNC.orange}
+          selectionColor={theme.a}
           returnKeyType="send"
           accessibilityLabel={t("chat.messageTrainer")}
           style={styles.input}
@@ -46,10 +50,20 @@ export function Composer({
         accessibilityLabel={t("chat.send")}
         onPress={submit}
         disabled={!canSend}
-        style={({ pressed }) => [styles.send, !canSend && styles.sendOff, pressed && canSend && { transform: [{ scale: 0.94 }] }]}
+        style={({ pressed }) => [
+          styles.send,
+          canSend && { shadowColor: theme.a },
+          !canSend && styles.sendOff,
+          pressed && canSend && { transform: [{ scale: 0.94 }] },
+        ]}
       >
         {canSend ? (
-          <LinearGradient colors={REWARD.pick} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient
+            colors={[...splitAccentGradient(theme)]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
         ) : null}
         <MaterialCommunityIcons name="arrow-up" size={20} color={canSend ? ZYNC.ink : UI.muted} />
       </Pressable>
@@ -66,6 +80,7 @@ export function QuickReplies({
   onSelect: (text: string) => void;
   disabled?: boolean;
 }) {
+  const theme = useSplitTheme();
   if (replies.length === 0) return null;
 
   return (
@@ -76,9 +91,17 @@ export function QuickReplies({
           accessibilityRole="button"
           onPress={() => onSelect(reply)}
           disabled={disabled}
-          style={({ pressed }) => [styles.chip, disabled && { opacity: 0.5 }, pressed && { opacity: 0.7 }]}
+          style={({ pressed }) => [
+            styles.chip,
+            {
+              borderColor: hexAlpha(theme.a, 0.45),
+              backgroundColor: hexAlpha(theme.a, 0.1),
+            },
+            disabled && { opacity: 0.5 },
+            pressed && { opacity: 0.7 },
+          ]}
         >
-          <Text style={styles.chipLabel}>{reply}</Text>
+          <Text style={[styles.chipLabel, { color: theme.hi }]}>{reply}</Text>
         </Pressable>
       ))}
     </View>
@@ -112,7 +135,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 24,
     overflow: "hidden",
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.4,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -121,14 +143,11 @@ const styles = StyleSheet.create({
   chip: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: UI.orangeLine,
-    backgroundColor: UI.orangeTint,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
   chipLabel: {
     ...TYPE.satoshiBold,
     fontSize: 12,
-    color: UI.peach,
   },
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/ScaledText";
 import Animated, {
   Easing,
@@ -9,24 +9,34 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
+import { useWorkoutPrefs } from "@/hooks/useWorkoutPrefs";
 import { TYPE } from "@/lib/fonts";
+import { REST_SECONDS, restSecondsForExercise, shouldDismissActiveRest } from "@/lib/workoutRunner";
 import { ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
-const REST_DEFAULT = 90;
+import stopwatchMascot from "../../../assets/mascot-poses/stopwatch.webp";
+
 const PULSE_MS = 900;
 
 type RestTimerProps = {
   onDismiss: () => void;
+  /** Configured rest for the lift that just finished. Unset → 90s. */
+  seconds?: number | null;
 };
 
 /**
- * Docked rest clock. Parent remounts this (via `key`) to restart at 90s after
- * each logged set. Finish Session sets the parent nonce to 0 so this unmounts
- * and the interval is cleared — it never stays alive across tabs.
+ * Docked rest clock. Parent remounts this (via `key`) to restart after each
+ * logged set, using that lift's restSeconds (90s only when unset). Turning
+ * the rest-timer toggle off dismisses an in-progress countdown. Finish
+ * Session sets the parent nonce to 0 so this unmounts and the interval is
+ * cleared — it never stays alive across tabs.
  */
-export function RestTimer({ onDismiss }: RestTimerProps) {
-  const [left, setLeft] = useState(REST_DEFAULT);
+export function RestTimer({ onDismiss, seconds }: RestTimerProps) {
+  const theme = useSplitTheme();
+  const { restTimerEnabled } = useWorkoutPrefs();
+  const [left, setLeft] = useState(() => restSecondsForExercise({ restSeconds: seconds }, REST_SECONDS));
   const [closing, setClosing] = useState(false);
   const dismissed = useRef(false);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -53,6 +63,13 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
       stopTick();
     };
   }, []);
+
+  useEffect(() => {
+    if (!shouldDismissActiveRest(restTimerEnabled, true) || dismissed.current) return;
+    dismissed.current = true;
+    stopTick();
+    onDismiss();
+  }, [onDismiss, restTimerEnabled]);
 
   useEffect(() => {
     if (left > 0 || closing || dismissed.current) return;
@@ -88,8 +105,17 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
   };
 
   return (
-    <View pointerEvents="box-none" style={styles.dock}>
-      <View style={styles.bar}>
+    <View pointerEvents="box-none" style={styles.dock} testID="rest-timer">
+      <Image source={stopwatchMascot} style={styles.mascot} resizeMode="contain" />
+      <View
+        style={[
+          styles.bar,
+          {
+            borderColor: `${theme.a}4D`,
+            shadowColor: theme.a,
+          },
+        ]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("rest.minus30")}
@@ -99,9 +125,19 @@ export function RestTimer({ onDismiss }: RestTimerProps) {
           <Text style={styles.nudgeLabel}>−30s</Text>
         </Pressable>
 
-        <Animated.View style={[styles.ring, ringStyle]}>
+        <Animated.View
+          style={[
+            styles.ring,
+            ringStyle,
+            {
+              borderColor: theme.a,
+              backgroundColor: `${theme.a}14`,
+              shadowColor: theme.a,
+            },
+          ]}
+        >
           <Text style={styles.clock}>{formatClock(left)}</Text>
-          <Text style={styles.caption}>{left === 0 ? t("rest.go") : t("rest.rest")}</Text>
+          <Text style={[styles.caption, { color: theme.hi }]}>{left === 0 ? t("rest.go") : t("rest.rest")}</Text>
         </Animated.View>
 
         <Pressable
@@ -143,6 +179,12 @@ const styles = StyleSheet.create({
     zIndex: 40,
     elevation: 20,
   },
+  mascot: {
+    width: 72,
+    height: 72,
+    marginBottom: -10,
+    zIndex: 1,
+  },
   bar: {
     flexDirection: "row",
     alignItems: "center",
@@ -151,9 +193,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: "rgba(255,92,0,0.30)",
     backgroundColor: "rgba(22,23,31,0.96)",
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.25,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
@@ -165,9 +205,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 44,
     borderWidth: 3,
-    borderColor: ZYNC.orange,
-    backgroundColor: "rgba(255,92,0,0.08)",
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.45,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 0 },
@@ -185,7 +222,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     letterSpacing: 1.4,
     textTransform: "uppercase",
-    color: ZYNC.ghost,
   },
   nudge: {
     minWidth: 56,

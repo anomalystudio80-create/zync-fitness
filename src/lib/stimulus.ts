@@ -1,18 +1,33 @@
 import { clampFatigue, clampGrowth } from "@/lib/fatigue";
+import { resolveIdentity } from "@/lib/muscleIntelligence/identity";
+import { PRIMARY_CREDIT, SECONDARY_CREDIT } from "@/lib/muscleIntelligence/credit";
+import { isSetType } from "@/lib/muscleIntelligence/evidence";
 import type { MuscleGroup } from "@/lib/muscles";
 import type { MuscleStatePatch } from "@/services/backendTypes";
 import type { MuscleState, WorkoutExercise, WorkoutType } from "@/types/database";
+
+export type StimulusSetRow = {
+  workout_exercise_id: string;
+  reps?: number | null;
+  weight_kg?: number | null;
+  set_type?: string | null;
+};
 
 /**
  * Turns a finished session into muscle-state patches. Callers must pass
  * *decayed* readings so we add load on top of today's recovered baseline,
  * then persist with a fresh `last_updated`.
+ *
+ * Acute fatigue still runs when `workout_sets` is empty (summary fallback)
+ * so the Body Map does not go blank. Completed-volume accounting lives in
+ * Muscle Intelligence and does not use this path.
  */
 export function stimulusPatches(
   decayed: MuscleState[],
   workout: { type: WorkoutType; exercises: WorkoutExercise[] },
+  setRows: readonly StimulusSetRow[] = [],
 ): MuscleStatePatch[] {
-  const load = accumulateLoad(workout);
+  const load = accumulateLoad(workout, setRows);
   if (load.size === 0) return [];
 
   const byMuscle = new Map(
@@ -33,26 +48,85 @@ export function stimulusPatches(
 
 type Load = { fatigue: number; growth: number };
 
-function accumulateLoad(workout: {
-  type: WorkoutType;
-  exercises: WorkoutExercise[];
-}): Map<MuscleGroup, Load> {
+function accumulateLoad(
+  workout: {
+    type: WorkoutType;
+    exercises: WorkoutExercise[];
+  },
+  setRows: readonly StimulusSetRow[],
+): Map<MuscleGroup, Load> {
   const byMuscle = new Map<MuscleGroup, Load>();
   const recovery = workout.type === "Active Recovery";
+  const setsByExercise = new Map<string, StimulusSetRow[]>();
+  for (const row of setRows) {
+    const list = setsByExercise.get(row.workout_exercise_id) ?? [];
+    list.push(row);
+    setsByExercise.set(row.workout_exercise_id, list);
+  }
 
   for (const exercise of workout.exercises) {
-    const fatigue = recovery ? recoveryFatigue(exercise) : workoutFatigue(exercise);
-    const growth = recovery ? 0.004 : workoutGrowth(exercise);
+    const counted = countableSets(setsByExercise.get(exercise.id) ?? []);
+    const view = counted.length > 0 ? withSetVolume(exercise, counted) : exercise;
+    if (counted.length === 0 && !hasSummaryVolume(view)) continue;
+    const fatigue = recovery ? recoveryFatigue(view) : workoutFatigue(view);
+    const growth = recovery ? 0.004 : workoutGrowth(view);
+    const identity = resolveIdentity({
+      name: exercise.exercise_name,
+      storedMuscles: exercise.target_muscles,
+      primaryMuscle: exercise.primaryMuscle,
+      weightKg: view.weight_used,
+    });
+    if (!identity.primary) continue;
 
-    for (const muscle of exercise.target_muscles) {
-      const current = byMuscle.get(muscle) ?? { fatigue: 0, growth: 0 };
-      current.fatigue = Math.min(48, current.fatigue + fatigue);
-      current.growth = Math.min(0.05, current.growth + growth);
-      byMuscle.set(muscle, current);
+    addLoad(byMuscle, identity.primary, fatigue * PRIMARY_CREDIT, growth * PRIMARY_CREDIT);
+    for (const muscle of identity.secondary) {
+      if (muscle === identity.primary) continue;
+      addLoad(byMuscle, muscle, fatigue * SECONDARY_CREDIT, growth * SECONDARY_CREDIT);
     }
   }
 
   return byMuscle;
+}
+
+function hasSummaryVolume(exercise: WorkoutExercise): boolean {
+  return (exercise.sets ?? 0) > 0 || (exercise.time_minutes ?? 0) > 0;
+}
+
+function countableSets(rows: readonly StimulusSetRow[]): StimulusSetRow[] {
+  // Acute fatigue may use confirmed working sets when Phase 3 `set_type`
+  // is present. Rows without it fall back to the exercise summary (PD-5).
+  const typed = rows.filter((row) => isSetType(row.set_type) && row.set_type === "working");
+  return typed;
+}
+
+function withSetVolume(
+  exercise: WorkoutExercise,
+  sets: readonly StimulusSetRow[],
+): WorkoutExercise {
+  const weights = sets
+    .map((set) => set.weight_kg)
+    .filter((kg): kg is number => kg != null && kg > 0);
+  const mean =
+    weights.length > 0
+      ? weights.reduce((sum, kg) => sum + kg, 0) / weights.length
+      : exercise.weight_used;
+  return {
+    ...exercise,
+    sets: sets.length,
+    weight_used: mean ?? exercise.weight_used,
+  };
+}
+
+function addLoad(
+  byMuscle: Map<MuscleGroup, Load>,
+  muscle: MuscleGroup,
+  fatigue: number,
+  growth: number,
+): void {
+  const current = byMuscle.get(muscle) ?? { fatigue: 0, growth: 0 };
+  current.fatigue = Math.min(48, current.fatigue + fatigue);
+  current.growth = Math.min(0.05, current.growth + growth);
+  byMuscle.set(muscle, current);
 }
 
 function workoutFatigue(exercise: WorkoutExercise): number {

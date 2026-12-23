@@ -34,7 +34,9 @@ import { isPaywallMoment, shouldShowClosingOffer, type PaywallMoment } from "@/l
 import { loadMomentState, recordMomentShown } from "@/lib/paywallMomentsStore";
 import { getReminderCapability } from "@/lib/trialReminder";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
+import { PlanPrice } from "@/components/paywall/PlanPrice";
 import { defaultPackageId, intlMoney, priceAnchor, type PriceAnchor } from "@/lib/paywallPricing";
+import { CreatorCodeLink, CreatorCodeSheet } from "@/components/referrals/CreatorCodeSheet";
 import { useSubscription } from "@/lib/subscription";
 import {
   trialTimeline,
@@ -83,6 +85,12 @@ const HERO_KEYS: Record<PaywallMoment | "default", { kicker: string; title: stri
     accent: "paywall.coachLimitAccent",
     subhead: "paywall.coachLimitSubhead",
   },
+  custom_routine: {
+    kicker: "paywall.customRoutineKicker",
+    title: "paywall.customRoutineTitle",
+    accent: "paywall.customRoutineAccent",
+    subhead: "paywall.customRoutineSubhead",
+  },
 };
 
 export function PaywallScreen() {
@@ -97,9 +105,8 @@ export function PaywallScreen() {
     restore,
     refreshOfferings,
     introOffer,
-    canRedeemCode,
-    redeemOfferCode,
     closingOffer,
+    appliedCreatorCode,
   } = useSubscription();
   const { session, profile } = useAuth();
   const userId = session?.userId ?? null;
@@ -111,6 +118,7 @@ export function PaywallScreen() {
   const hero = HERO_KEYS[moment ?? "default"];
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
+  const [creatorOpen, setCreatorOpen] = useState(false);
 
   useEffect(() => {
     void refreshOfferings();
@@ -193,17 +201,6 @@ export function PaywallScreen() {
       Alert.alert(t("paywall.errorTitle"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(null);
-    }
-  };
-
-  const onRedeem = async () => {
-    try {
-      await redeemOfferCode();
-      redeemStarted.current = true;
-      trackPaywallEvent("offer_code_sheet_opened", { source });
-    } catch {
-      // The sheet can fail if the App Store terms haven't been accepted on this device.
-      Alert.alert(t("paywall.redeemErrorTitle"), t("paywall.redeemErrorBody"));
     }
   };
 
@@ -331,18 +328,13 @@ export function PaywallScreen() {
           <Body style={[styles.fine, { marginTop: 16 }]}>{t("paywall.noCharge")}</Body>
         ) : null}
 
-        {canRedeemCode ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={t("paywall.redeemHint")}
-            onPress={() => void onRedeem()}
-            disabled={busy !== null}
-            hitSlop={8}
-            style={({ pressed }) => [styles.redeem, (pressed || busy !== null) && { opacity: 0.6 }]}
-          >
-            <Text style={styles.redeemText}>{t("paywall.redeemCode")}</Text>
-          </Pressable>
-        ) : null}
+        <CreatorCodeLink
+          appliedCode={appliedCreatorCode}
+          onPress={() => {
+            redeemStarted.current = true;
+            setCreatorOpen(true);
+          }}
+        />
 
         <View style={styles.links}>
           <FooterLink label={t("legal.privacy")} onPress={() => void Linking.openURL(PRIVACY_URL)} />
@@ -364,6 +356,8 @@ export function PaywallScreen() {
       >
         <MaterialCommunityIcons name="close" size={20} color={ZYNC.ink} />
       </Pressable>
+
+      <CreatorCodeSheet open={creatorOpen} onClose={() => setCreatorOpen(false)} />
     </View>
   );
 }
@@ -605,8 +599,8 @@ function PackageCard({
       <View style={[styles.radio, selected && styles.radioOn]}>
         {selected ? <MaterialCommunityIcons name="check" size={14} color={ZYNC.ink} /> : null}
       </View>
-      <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={styles.cardMeta}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <Text style={styles.cardTitle}>{title}</Text>
           {yearly ? (
             <View style={styles.badge}>
@@ -615,13 +609,19 @@ function PackageCard({
           ) : null}
         </View>
         {introLine ? <Body style={[styles.cardSub, { color: ZYNC.orange }]}>{introLine}</Body> : null}
-        {perMonthLine ? <Body style={[styles.cardSub, styles.perMonthLine]}>{perMonthLine}</Body> : null}
+        {perMonthLine ? (
+          <Body style={[styles.cardSub, styles.perMonthLine]} numberOfLines={2}>
+            {perMonthLine}
+          </Body>
+        ) : null}
         {anchorLine ? <Body style={[styles.cardSub, styles.anchorLine]}>{anchorLine}</Body> : null}
       </View>
-      <Text style={styles.price}>
-        {product.priceString}
-        <Text style={styles.per}>{per}</Text>
-      </Text>
+      <PlanPrice
+        price={product.priceString}
+        per={per}
+        priceStyle={styles.price}
+        perStyle={styles.per}
+      />
     </Pressable>
   );
 }
@@ -713,8 +713,8 @@ const styles = StyleSheet.create({
   },
   card: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
+    alignItems: "flex-start",
+    gap: 12,
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: ZYNC.line,
@@ -731,8 +731,10 @@ const styles = StyleSheet.create({
     borderColor: ZYNC.ghost,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: 2,
   },
   radioOn: { borderColor: ZYNC.orange, backgroundColor: ZYNC.orange },
+  cardMeta: { flex: 1, minWidth: 0, paddingRight: 4 },
   cardTitle: { ...TYPE.satoshiBold, fontSize: 17, color: ZYNC.ink },
   cardSub: { fontSize: 12.5, color: ZYNC.ghost, marginTop: 4 },
   price: { ...TYPE.satoshiBold, fontSize: 17, color: ZYNC.ink },

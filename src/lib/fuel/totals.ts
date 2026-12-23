@@ -52,11 +52,26 @@ export function sumFuelDay(entries: FuelEntry[]): FuelDayTotals {
   };
 }
 
-export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): FuelSource {
+/**
+ * Live `fuel_entries_source_check` allows `photo`. New AI meal estimates
+ * persist as `source: "photo"` with an untagged name. Legacy
+ * `\u2060zync.photo\u2060` rows are still detected on read.
+ */
+export const LIVE_FUEL_SOURCES = ["text", "template", "manual", "photo"] as const;
+export type LiveFuelSource = (typeof LIVE_FUEL_SOURCES)[number];
+
+export function persistableFuelSource(source: FuelSource): LiveFuelSource {
+  return source;
+}
+
+export function persistableFuelName(food: ParsedFood): string {
+  return food.name;
+}
+
+export function entrySourceForFood(food: ParsedFood, fallback: FuelSource): LiveFuelSource {
+  if (food.photoOrigin || food.certainty === "photo") return persistableFuelSource("photo");
   if (food.certainty === "corrected" && !macrosKnown(food)) return "manual";
-  // Photo estimates are confirmed (and often edited) by the athlete before saving.
-  if (food.certainty === "photo") return "manual";
-  return fallback;
+  return persistableFuelSource(fallback);
 }
 
 export function persistableMacros(food: ParsedFood): {

@@ -19,8 +19,14 @@
  */
 
 /** Automatic moments that open the paywall on their own. */
-/** "coach-limit" is user-triggered (free Coach messages used up); it never auto-opens. */
-export type PaywallMoment = "first-workout" | "week-one" | "plan-ready" | "photo-scan" | "coach-limit";
+/** "coach-limit" / "custom_routine" are user-triggered; they never auto-open. */
+export type PaywallMoment =
+  | "first-workout"
+  | "week-one"
+  | "plan-ready"
+  | "photo-scan"
+  | "coach-limit"
+  | "custom_routine";
 
 export type MomentState = {
   firstWorkoutAt: string | null;
@@ -172,6 +178,7 @@ export function isPaywallMoment(value: unknown): value is PaywallMoment {
     value === "week-one" ||
     value === "plan-ready" ||
     value === "photo-scan" ||
-    value === "coach-limit"
+    value === "coach-limit" ||
+    value === "custom_routine"
   );
 }

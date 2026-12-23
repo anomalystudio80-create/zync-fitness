@@ -16,12 +16,27 @@ import type {
 } from "@/services/backendTypes";
 import { appleRevocationCode } from "@/services/appleRevoke";
 import { getSupabase } from "@/services/supabase";
+import {
+  APPEND_EVENT_RPC_NAME,
+  CONFIRM_RPC_NAME,
+  assertWorkoutUnlocked,
+  confirmSetsRpcPayload,
+  draftToConfirmInput,
+  isMissingRpcError,
+  isUniqueSetConflictError,
+  ledgerEventFromRow,
+  writeErrorFromRpc,
+  type MuscleIntelligenceEventRow,
+} from "@/lib/muscleIntelligence/writeProtocol";
+import type { LedgerEvent } from "@/lib/muscleIntelligence/types";
 import type {
   DateString,
   MuscleState,
   UserProfile,
   Workout,
   WorkoutExercise,
+  WorkoutSet,
+  WorkoutSetDraft,
   WorkoutWithExercises,
   CoachMessage,
   FuelEntry,
@@ -296,12 +311,17 @@ class SupabaseBackend implements Backend {
     const supabase = getSupabase();
     const date = draft.date ?? today();
 
-    // Replace any existing plan for the day; cascade removes its exercises.
+    // RF-2 / AS-64: never cascade a hard delete onto a Completed workout
+    // or its workout_sets. Plan-replace only clears Pending/Skipped rows.
+    // Finish never takes this path — it updates exercise rows in place.
+    // A new proposal on a Completed day is persisted alongside the
+    // Completed row — never dropped, never used to wipe history.
     const { error: deleteError } = await supabase
       .from("workouts")
       .delete()
       .eq("user_id", userId)
-      .eq("date", date);
+      .eq("date", date)
+      .in("status", ["Pending", "Skipped"]);
     if (deleteError) {
       throw new Error(`Failed to clear existing plan: ${deleteError.message}`);
     }
@@ -357,6 +377,10 @@ class SupabaseBackend implements Backend {
       .select("*")
       .single();
 
+    if (error) {
+      const mapped = writeErrorFromRpc(error);
+      if (mapped) throw mapped;
+    }
     return unwrap(data, error, "Failed to update workout");
   }
 
@@ -374,6 +398,148 @@ class SupabaseBackend implements Backend {
       .single();
 
     return unwrap(data, error, "Failed to update exercise");
+  }
+
+  async insertWorkoutSets(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void> {
+    if (rows.length === 0) return;
+
+    const supabase = getSupabase();
+    const { data: workout, error: workoutError } = await supabase
+      .from("workouts")
+      .select("*")
+      .eq("id", workoutId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (workoutError) {
+      throw new Error(`Failed to load workout: ${workoutError.message}`);
+    }
+    assertWorkoutUnlocked(workout);
+
+    const confirmed = rows.filter((row) => row.confirmation_state === "confirmed");
+    const rest = rows.filter((row) => row.confirmation_state !== "confirmed");
+
+    if (rest.length > 0) {
+      await this.insertWorkoutSetRows(userId, workoutId, rest);
+    }
+    if (confirmed.length === 0) return;
+
+    const exercises = await this.fetchExercises([workoutId]);
+    const names = new Map(exercises.map((exercise) => [exercise.id, exercise.exercise_name]));
+    const payload = confirmSetsRpcPayload(
+      confirmed.map((row) =>
+        draftToConfirmInput(
+          row,
+          { id: workoutId, date: workout?.date ?? new Date().toISOString().slice(0, 10) },
+          names.get(row.workout_exercise_id) ?? "",
+        ),
+      ),
+    );
+
+    const { error } = await supabase.rpc(CONFIRM_RPC_NAME, {
+      p_payload: payload,
+    });
+    if (!error) return;
+
+    const mapped = writeErrorFromRpc(error);
+    if (mapped) throw mapped;
+    if (isMissingRpcError(error)) {
+      await this.insertWorkoutSetRows(userId, workoutId, confirmed);
+      return;
+    }
+    throw new Error(`Failed to save sets: ${error.message}`);
+  }
+
+  private async insertWorkoutSetRows(
+    userId: string,
+    workoutId: string,
+    rows: WorkoutSetDraft[],
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    const { error } = await getSupabase()
+      .from("workout_sets")
+      .insert(
+        rows.map((row) => ({
+          user_id: userId,
+          workout_id: workoutId,
+          workout_exercise_id: row.workout_exercise_id,
+          set_index: row.set_index,
+          reps: row.reps ?? null,
+          weight_kg: row.weight_kg ?? null,
+          rir: row.rir ?? null,
+          side: row.side ?? null,
+          set_type: row.set_type ?? null,
+          source: row.source ?? null,
+          confirmation_state: row.confirmation_state ?? null,
+          confirmed_at: row.confirmed_at ?? null,
+          confirmed_by: row.confirmed_by ?? null,
+          value_origin: row.value_origin ?? null,
+          load_convention: row.load_convention ?? null,
+          assistance_kg: row.assistance_kg ?? null,
+          updated_at: now,
+        })),
+      );
+
+    if (!error) return;
+    // Idempotent retry: unique (workout_exercise_id, set_index, COALESCE(side, '')).
+    if (isUniqueSetConflictError(error)) return;
+    throw new Error(`Failed to save sets: ${error.message}`);
+  }
+
+  async getWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
+    const { data, error } = await getSupabase()
+      .from("workout_sets")
+      .select("*")
+      .eq("workout_id", workoutId)
+      .order("set_index", { ascending: true });
+
+    return unwrap(data, error, "Failed to load sets");
+  }
+
+  async getMuscleIntelligenceEvents(userId: string): Promise<LedgerEvent[]> {
+    const { data, error } = await getSupabase()
+      .from("muscle_intelligence_events")
+      .select("*")
+      .eq("user_id", userId)
+      .order("recorded_at", { ascending: true })
+      .order("seq", { ascending: true });
+
+    if (error) throw new Error(`Failed to load muscle events: ${error.message}`);
+    const rows = (data ?? []) as MuscleIntelligenceEventRow[];
+    return rows
+      .map((row) => ledgerEventFromRow(row))
+      .filter((event): event is LedgerEvent => event != null);
+  }
+
+  async voidWorkoutSet(
+    workoutId: string,
+    voidedEventId: string,
+    reason: string,
+    idempotencyKey: string,
+  ): Promise<void> {
+    const { error } = await getSupabase().rpc("void_workout_set", {
+      p_voided_event_id: voidedEventId,
+      p_reason: reason,
+      p_idempotency_key: idempotencyKey,
+      p_workout_id: workoutId,
+    });
+    if (!error) return;
+    const mapped = writeErrorFromRpc(error);
+    if (mapped) throw mapped;
+    throw new Error(`Failed to void set: ${error.message}`);
+  }
+
+  async appendMuscleIntelligenceEvent(event: Record<string, unknown>): Promise<void> {
+    const { error } = await getSupabase().rpc(APPEND_EVENT_RPC_NAME, {
+      p_event: event,
+    });
+    if (!error) return;
+    const mapped = writeErrorFromRpc(error);
+    if (mapped) throw mapped;
+    throw new Error(`Failed to append event: ${error.message}`);
   }
 
   // --- streaks --------------------------------------------------------------
@@ -517,22 +683,31 @@ class SupabaseBackend implements Backend {
   }
 
   async addFuelEntry(userId: string, draft: FuelEntryDraft): Promise<FuelEntry> {
+    const rows = await this.addFuelEntries(userId, [draft]);
+    const row = rows[0];
+    if (!row) throw new Error("Failed to log food");
+    return row;
+  }
+
+  async addFuelEntries(userId: string, drafts: FuelEntryDraft[]): Promise<FuelEntry[]> {
+    if (drafts.length === 0) return [];
     const { data, error } = await getSupabase()
       .from("fuel_entries")
-      .insert({
-        user_id: userId,
-        date: draft.date,
-        slot: draft.slot,
-        name: draft.name.trim(),
-        calories: Math.max(0, Math.round(draft.calories)),
-        protein_g: Math.max(0, Math.round(draft.protein_g)),
-        carbs_g: Math.max(0, Math.round(draft.carbs_g)),
-        fat_g: Math.max(0, Math.round(draft.fat_g)),
-        grams: draft.grams ?? null,
-        source: draft.source ?? "text",
-      })
-      .select("*")
-      .single();
+      .insert(
+        drafts.map((draft) => ({
+          user_id: userId,
+          date: draft.date,
+          slot: draft.slot,
+          name: draft.name.trim(),
+          calories: Math.max(0, Math.round(draft.calories)),
+          protein_g: Math.max(0, Math.round(draft.protein_g)),
+          carbs_g: Math.max(0, Math.round(draft.carbs_g)),
+          fat_g: Math.max(0, Math.round(draft.fat_g)),
+          grams: draft.grams ?? null,
+          source: draft.source ?? "text",
+        })),
+      )
+      .select("*");
 
     return unwrap(data, error, "Failed to log food");
   }

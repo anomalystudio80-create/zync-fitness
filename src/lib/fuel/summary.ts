@@ -1,3 +1,4 @@
+import { stripPhotoOrigin } from "@/lib/fuel/photoOrigin";
 import { computeFuelTarget } from "@/lib/fuel/targets";
 import { sumFuelDay } from "@/lib/fuel/totals";
 import { today } from "@/lib/dates";
@@ -42,7 +43,7 @@ export async function loadFuelPrompt(profile: UserProfile): Promise<FuelPrompt |
       preWorkoutLogged: entries.some((entry) => entry.slot === "pre_workout"),
       meals: entries.slice(0, 12).map((entry) => ({
         slot: entry.slot,
-        name: entry.name,
+        name: stripPhotoOrigin(entry.name),
         protein_g: entry.protein_g,
       })),
     };

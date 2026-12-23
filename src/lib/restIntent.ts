@@ -46,8 +46,9 @@ const ES_REST: RegExp[] = [
   /\bd[ií]as? de descanso\b/i,
   /\bd[ií]as? libres?\b/i,
   /\bd[ií]as? de recuperaci[oó]n\b/i,
-  /\bdescans(o|ar|ando|ar[eé]|emos|ito)\b/i,
-  /\b(necesito|quiero|prefiero|me toca|toca) (un |una )?(pausa|recuperar(me)?|parar|break)\b/i,
+  /\b(necesito|quiero|prefiero|voy a|me voy a|vamos a) (un |una |el |la )?(d[ií]a de )?descans/i,
+  /\b(me tomo|tomarme|tomar) (el |un |una )?(d[ií]a de )?descans/i,
+  /\b(necesito|quiero|prefiero|me toca) (un |una )?(pausa|recuperar(me)?|parar|break)\b/i,
   /\bno (quiero|puedo|tengo ganas de|voy a) (entrenar|ir al gym|ir al gimnasio|hacer ejercicio|ejercitarme)\b/i,
   /\b(saltar(me)?|me salto|salto) (el |la )?(entreno|entrenamiento|sesi[oó]n|gym|gimnasio|hoy)\b/i,
 ];
@@ -66,10 +67,13 @@ const NOT_A_REQUEST: RegExp[] = [
   /\b(mejor|en realidad|en vez de descansar) (s[ií] )?(quiero |vamos a |)(entrenar|entreno)\b/i,
   /(?<!no )\b(quiero|vamos a) entrenar\b/i,
   /\bno (necesito|quiero) descans/i,
+  /\bno es (un |una )?(d[ií]a de )?descans/i,
   /\bdescanso entre series\b/i,
   /\bcu[aá]nto (tiempo )?descans/i,
   /\b(comer|comida|prote[ií]na|carbohidratos?|calor[ií]as)\b/i,
   /\bqu[eé] es un d[ií]a de descanso\b/i,
+  /\bhoy toca (empuje|tir[oó]n|piernas|push|pull|legs|upper|lower|full body)\b/i,
+  /\bmi split\b/i,
 ];
 
 /** Explicit rest request in English or Spanish. */
@@ -111,7 +115,7 @@ const COPY = {
   },
   es: {
     message:
-      "Hoy toca descanso. La recuperación también es entrenamiento, y registrar un día de descanso mantiene tu racha. Si quieres moverte, que sea suave: una caminata tranquila y algo de movilidad, sin cargas.",
+      "Descanso, entonces. La recuperación también es entrenamiento, y registrar un día de descanso mantiene tu racha. Si quieres moverte, que sea suave: una caminata tranquila y algo de movilidad, sin cargas.",
     replies: ["Me tomo el descanso", "Mejor sí quiero entrenar"],
     walk: "Caminata suave",
     mobility: "Movilidad de cadera",

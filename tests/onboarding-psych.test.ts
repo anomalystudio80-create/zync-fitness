@@ -107,6 +107,12 @@ test("price anchoring comes only from live store prices", () => {
   // Yearly not cheaper than 12 × monthly: no savings claim.
   assert.equal(priceAnchor([pkg("ANNUAL", 130, "$130"), pkg("MONTHLY", 10, "$10")]).savePct, 0);
   assert.deepEqual(priceAnchor([]), { yearlyPerMonth: null, monthlyPrice: null, savePct: 0 });
+  // Live US list: $99.99/yr vs 12 × $12.99 → floor 35%.
+  const us = priceAnchor([
+    pkg("MONTHLY", 12.99, "$12.99"),
+    pkg("ANNUAL", 99.99, "$99.99"),
+  ]);
+  assert.equal(us.savePct, 35);
 });
 
 test("yearly is the default selection", () => {

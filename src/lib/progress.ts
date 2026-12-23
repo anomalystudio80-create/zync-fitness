@@ -1,3 +1,4 @@
+import { resolveIdentity } from "@/lib/muscleIntelligence/identity";
 import { muscleLabel, type MuscleGroup } from "@/lib/muscles";
 import type { WorkoutWithExercises } from "@/types/database";
 
@@ -20,7 +21,16 @@ export function volumeByMuscle(
     for (const exercise of workout.exercises) {
       const sets = exercise.sets ?? 1;
       const loadKg = exerciseTonnage(exercise);
-      for (const muscle of exercise.target_muscles) {
+      const identity = resolveIdentity({
+        name: exercise.exercise_name,
+        storedMuscles: exercise.target_muscles,
+        primaryMuscle: exercise.primaryMuscle,
+        weightKg: exercise.weight_used,
+      });
+      const tagged = identity.primary
+        ? [identity.primary, ...identity.secondary]
+        : exercise.target_muscles;
+      for (const muscle of tagged) {
         const current = tally.get(muscle) ?? { sets: 0, loadKg: 0 };
         current.sets += sets;
         current.loadKg += loadKg;

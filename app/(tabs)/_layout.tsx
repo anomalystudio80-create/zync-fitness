@@ -5,6 +5,7 @@ import { type ColorValue, Platform, StyleSheet, View } from "react-native";
 
 import { BioProfileGate } from "@/components/BioProfileGate";
 import { TodayBoardProvider } from "@/hooks/TodayBoardProvider";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useSubscription } from "@/lib/subscription";
 import { FONTS } from "@/lib/fonts";
 import { UI, ZYNC } from "@/lib/theme";
@@ -12,6 +13,7 @@ import { t, useI18n } from "@/i18n";
 
 export default function TabLayout() {
   useI18n();
+  const theme = useSplitTheme();
   const { takeIntroPaywall, isLoading } = useSubscription();
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export default function TabLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: ZYNC.orange,
+          tabBarActiveTintColor: theme.hi,
           tabBarInactiveTintColor: UI.muted,
           // iOS: the keyboard already covers the tab bar. Hiding it too resizes every
           // screen mid-animation and makes KeyboardAvoidingView jump (Coach, Profile).
@@ -111,9 +113,11 @@ export default function TabLayout() {
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 function TabIcon({ name, color, focused }: { name: IconName; color: ColorValue; focused: boolean }) {
+  const theme = useSplitTheme();
   return (
-    <View style={[styles.iconWrap, focused && styles.iconWrapOn]}>
+    <View style={[styles.iconWrap, focused && { shadowColor: theme.hi, shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }]}>
       <MaterialCommunityIcons name={name} color={color} size={22} />
+      {focused ? <View style={[styles.pip, { backgroundColor: theme.hi, shadowColor: theme.hi }]} /> : null}
     </View>
   );
 }
@@ -126,11 +130,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 999,
   },
-  // Mockup tab bar: active is just orange (soft glow on the glyph), no pill.
-  iconWrapOn: {
-    shadowColor: ZYNC.orange,
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
+  pip: {
+    position: "absolute",
+    top: -2,
+    width: 22,
+    height: 3,
+    borderRadius: 2,
+    shadowOpacity: 0.7,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 0 },
   },
 });

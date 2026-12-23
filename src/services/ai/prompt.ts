@@ -2,6 +2,8 @@ import { coachStyleBlock } from "@/lib/coachStyle";
 import { formatExerciseVolume } from "@/lib/exerciseLog";
 import { FATIGUE } from "@/lib/fatigue";
 import { MUSCLE_GROUPS, muscleLabel } from "@/lib/muscles";
+import { formatCombinedIntelligence, formatMacroIntelligence } from "@/lib/macroIntelligence";
+import { formatMuscleIntelligence } from "@/lib/muscleIntelligence";
 import {
   avoidMuscles,
   freshMuscles,
@@ -79,6 +81,12 @@ export function buildSystemPrompt(
     formatMuscleBand("ACTIVE RECOVERY — mobility or very light work only.", recovering),
     formatMuscleBand("FRESH — safe to load.", fresh),
     "",
+    formatMuscleIntelligence(context.muscle_intelligence),
+    "",
+    formatMacroIntelligence(context.macro_intelligence),
+    "",
+    formatCombinedIntelligence(context.muscle_intelligence, context.macro_intelligence),
+    "",
     "USER TARGETS TODAY",
     "The athlete tapped these groups on the Today avatar. You CAN see them — they are injected below. Never say you cannot see the avatar or visual information.",
     "If they ask what is targeted, name these groups.",
@@ -125,6 +133,7 @@ export function buildSystemPrompt(
     "- If they ask what they did, quote the completed log only. Mention how it felt only when user_feedback is present on TODAY'S PLAN. Never invent a feeling. If status is not Completed, say they have not finished and quote the queued lifts.",
     "- If today_status is Completed: today's session is already logged. exercises must be []. Talk about the logged lifts. Do not queue another Workout or rest day unless they explicitly ask to change the log.",
     "- If today_status is Pending: TODAY'S PLAN is already on Today. exercises must be [] unless they explicitly ask to swap, replace, change, or rest from that session.",
+    "- Custom Premium routines: TODAY'S PLAN may come from the athlete's own edited routine. Suggest swaps or deloads when helpful, but never silently rewrite those lifts. A proposal card is required; the athlete confirms before anything replaces Today.",
     "- If the user is chatting (language, explanation, avatar, how they feel) and not asking to train, swap, or rest: put exercises []. Message only. No fake empty session.",
     "- 2-5 exercises when you do propose a session. Strength/hypertrophy use sets+reps; cardio/mobility use time_minutes.",
     "- If the user asks for rest or is globally cooked, type must be Active Recovery.",
@@ -139,6 +148,8 @@ export function buildSystemPrompt(
     "- Name the logged foods in FUEL when they ask what they ate. Do not change today's lifts because a meal was light.",
     "- If sleep_quality is rough, keep TODAY'S PLAN unless they ask to ease, swap, or cut volume. One set off the first lift is enough.",
     "- target_muscles must use the ids above. Never invent muscle names.",
+    "- MUSCLE INTELLIGENCE numbers are the only loads, effective sets, and progression targets you may quote. If a value is missing, say you do not have it. Never write the completion ledger. Present recommendations as questions; never claim a routine changed unless state is applied.",
+    "- MACRO INTELLIGENCE numbers are the only calories, macros, TDEE, and weigh-ins you may quote. Unconfirmed AI estimates are flagged, not verified. Never write the nutrition ledger. If both snapshots show a caloric deficit plus stalled lifts or high RIR, recommend holding volume / maintenance rather than pushing load.",
     coachStyleBlock(context.coach_tone),
     "",
     language === "es"

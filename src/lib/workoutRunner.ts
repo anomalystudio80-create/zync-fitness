@@ -9,6 +9,45 @@ import { confirmSet, type GhostLoad, type SetDraft } from "@/lib/ghostSets";
 
 export const REST_SECONDS = 90;
 
+/**
+ * Per-exercise rest. Use the configured value when it is a finite ≥0 number;
+ * otherwise the 90s default. Blank / missing never forces 90 onto a 0s rest.
+ */
+export function restSecondsForExercise(
+  exercise: { restSeconds?: number | null } | null | undefined,
+  fallback = REST_SECONDS,
+): number {
+  const value = exercise?.restSeconds;
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+    return Math.round(value);
+  }
+  return fallback;
+}
+
+/** Lookup rest from a routine day by index (preferred) or matching lift name. */
+export function restSecondsFromRoutineDay(
+  exerciseName: string,
+  day: { exercises: { name: string; restSeconds?: number | null }[] } | null | undefined,
+  index?: number,
+): number {
+  if (!day) return REST_SECONDS;
+  const named = exerciseName.trim().toLowerCase();
+  const atIndex = typeof index === "number" ? day.exercises[index] : undefined;
+  if (atIndex && atIndex.name.trim().toLowerCase() === named) {
+    return restSecondsForExercise(atIndex);
+  }
+  const match = day.exercises.find((row) => row.name.trim().toLowerCase() === named);
+  return restSecondsForExercise(match);
+}
+
+/** Toggle off while a rest countdown is showing → dismiss it. */
+export function shouldDismissActiveRest(
+  restTimerEnabled: boolean,
+  restActive: boolean,
+): boolean {
+  return !restTimerEnabled && restActive;
+}
+
 /** First set not yet confirmed, or -1 when every set is done. */
 export function firstOpenSet(rows: readonly SetDraft[]): number {
   return rows.findIndex((row) => !row.confirmed);

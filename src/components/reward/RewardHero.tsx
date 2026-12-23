@@ -1,7 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Image,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ImageSourcePropType,
+} from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -14,15 +20,29 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 
-import { REWARD, ZYNC } from "@/lib/theme";
+import { useSplitTheme } from "@/hooks/SplitThemeProvider";
+import { ZYNC } from "@/lib/theme";
+
+import celebrateMascot from "../../../assets/mascot-poses/celebrate.webp";
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 /**
- * Paywall-style hero for reward screens: orbit rings, orange/blue satellites,
- * pulsing glow and the gradient emblem. Pops in once; Reduce Motion = static.
+ * Celebration hero: orbit rings in the active split accent, pulsing glow, and
+ * either the celebrate mascot or a gradient emblem.
  */
-export function RewardHero({ icon, height = 214, emblemY = 118 }: { icon: IconName; height?: number; emblemY?: number }) {
+export function RewardHero({
+  icon,
+  height = 214,
+  emblemY = 118,
+  mascot = celebrateMascot,
+}: {
+  icon: IconName;
+  height?: number;
+  emblemY?: number;
+  mascot?: ImageSourcePropType | null;
+}) {
+  const theme = useSplitTheme();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const pulse = useSharedValue(0);
@@ -61,7 +81,7 @@ export function RewardHero({ icon, height = 214, emblemY = 118 }: { icon: IconNa
           cx={cx}
           cy={cy}
           r={84}
-          stroke={ZYNC.orange}
+          stroke={theme.hi}
           strokeOpacity={0.75}
           strokeWidth={2}
           strokeLinecap="round"
@@ -73,7 +93,7 @@ export function RewardHero({ icon, height = 214, emblemY = 118 }: { icon: IconNa
           cx={cx}
           cy={cy}
           r={114}
-          stroke={REWARD.blue}
+          stroke={theme.b}
           strokeOpacity={0.45}
           strokeWidth={1.5}
           strokeLinecap="round"
@@ -81,25 +101,35 @@ export function RewardHero({ icon, height = 214, emblemY = 118 }: { icon: IconNa
           fill="none"
           transform={`rotate(20 ${cx} ${cy})`}
         />
-        <Circle cx={cx + 84 * Math.cos(-0.7)} cy={cy + 84 * Math.sin(-0.7)} r={4} fill={ZYNC.orange} />
-        <Circle cx={cx + 114 * Math.cos(2.5)} cy={cy + 114 * Math.sin(2.5)} r={3} fill={REWARD.blue} />
+        <Circle cx={cx + 84 * Math.cos(-0.7)} cy={cy + 84 * Math.sin(-0.7)} r={4} fill={theme.a} />
+        <Circle cx={cx + 114 * Math.cos(2.5)} cy={cy + 114 * Math.sin(2.5)} r={3} fill={theme.b} />
       </Svg>
       <Animated.View style={[styles.glow, { left: cx - 80, top: cy - 80 }, glowStyle]}>
         <Svg width={160} height={160}>
           <Defs>
             <RadialGradient id="rewardGlow" cx="80" cy="80" r="80" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={ZYNC.orange} stopOpacity="0.85" />
-              <Stop offset="0.5" stopColor={ZYNC.ember} stopOpacity="0.25" />
-              <Stop offset="1" stopColor={ZYNC.ember} stopOpacity="0" />
+              <Stop offset="0" stopColor={theme.a} stopOpacity="0.85" />
+              <Stop offset="0.5" stopColor={theme.b} stopOpacity="0.25" />
+              <Stop offset="1" stopColor={theme.deep} stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Circle cx={80} cy={80} r={80} fill="url(#rewardGlow)" />
         </Svg>
       </Animated.View>
-      <Animated.View style={[styles.emblemWrap, { left: cx - 38, top: cy - 38 }, emblemStyle]}>
-        <LinearGradient colors={REWARD.emblem} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.emblem}>
-          <MaterialCommunityIcons name={icon} size={38} color={ZYNC.ink} />
-        </LinearGradient>
+      <Animated.View
+        style={[
+          mascot ? styles.mascotWrap : styles.emblemWrap,
+          { left: cx - (mascot ? 72 : 38), top: cy - (mascot ? 96 : 38), shadowColor: theme.a },
+          emblemStyle,
+        ]}
+      >
+        {mascot ? (
+          <Image source={mascot} style={styles.mascot} resizeMode="contain" />
+        ) : (
+          <LinearGradient colors={[theme.a, theme.b]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.emblem}>
+            <MaterialCommunityIcons name={icon} size={38} color={theme.on} />
+          </LinearGradient>
+        )}
       </Animated.View>
     </View>
   );
@@ -112,11 +142,19 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 24,
-    shadowColor: ZYNC.orange,
     shadowOpacity: 0.7,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 8 },
   },
+  mascotWrap: {
+    position: "absolute",
+    width: 144,
+    height: 168,
+    shadowOpacity: 0.45,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+  },
+  mascot: { width: "100%", height: "100%" },
   emblem: {
     flex: 1,
     borderRadius: 24,
