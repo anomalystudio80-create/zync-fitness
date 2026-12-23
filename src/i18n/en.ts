@@ -329,6 +329,33 @@ const en = {
     today: "Today",
     yesterday: "Yesterday",
   },
+  insights: {
+    title: "Muscle Intelligence",
+    ready: "Ready",
+    recovering: "Recovering",
+    noneReady: "No recovery data yet — nothing is marked fatigued.",
+    noneRecovering: "Nothing recovering",
+    noWeekVolume: "No working sets this week",
+    underKicker: "Needs stimulus",
+    volumeLine: "{{sets}} / {{low}}–{{high}} sets · {{status}}",
+    volume: {
+      under: "Needs stimulus",
+      optimal: "In the optimal zone",
+      high: "At the limit",
+    },
+    recovery: {
+      recovered: "Recovered",
+      recovering: "Recovering",
+      fatigued: "Fatigued",
+    },
+    recoveryReady: "{{state}} · {{score}}%",
+    recoveryWait: "{{state}} · ready in {{eta}}",
+    readySoon: "<1h",
+    readyInHours: "~{{count}}h",
+    beatReps: "Beat last session: {{load}} × {{reps}}",
+    beatLoad: "Go up to {{load}} × {{reps}}",
+    beatRepsOnly: "Beat last session: {{reps}} reps",
+  },
   objectives: {
     Fat_Loss: {
       label: "Lean Down",

@@ -126,6 +126,33 @@ export {
 export { formatMuscleIntelligence } from "@/lib/muscleIntelligence/coach";
 
 export {
+  INSIGHT_MUSCLES,
+  WEEKLY_VOLUME_BANDS,
+  beatLastSession,
+  buildMuscleInsights,
+  classifyWeeklyVolume,
+  formatInsightNames,
+  formatRecoveryLine,
+  formatVolumeLine,
+  insightFor,
+  insightsForGroup,
+  insightsFromLogs,
+  progressionCueFromWorkingSets,
+  recoveryFromStimulus,
+  recoveryWindowHours,
+  weeklyBandFor,
+} from "@/lib/muscleIntelligence/insights";
+export type {
+  BeatLastSessionCue,
+  InsightMuscle,
+  MuscleInsight,
+  MuscleInsightsSnapshot,
+  RecoveryInsightState,
+  VolumeBandStatus,
+  WeeklyVolumeBand,
+} from "@/lib/muscleIntelligence/insights";
+
+export {
   localDateInZone,
   weekBounds,
   inLocalWeek,

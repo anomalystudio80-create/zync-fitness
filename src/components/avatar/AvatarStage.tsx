@@ -45,6 +45,10 @@ import { TYPE } from "@/lib/fonts";
 import { haptics } from "@/lib/haptics";
 import { BODY_GLASS, heatOutline, heatSwatch } from "@/lib/heat";
 import { type MuscleGroup } from "@/lib/muscles";
+import {
+  insightsForGroup,
+  type MuscleInsightsSnapshot,
+} from "@/lib/muscleIntelligence/insights";
 import { hexAlpha } from "@/lib/routines/splitVisual";
 import { UI, ZYNC } from "@/lib/theme";
 import { saveBodyModelChoice, useBodyModelChoice } from "@/services/bodyModelStore";
@@ -60,6 +64,8 @@ type AvatarStageProps = {
   targetMuscles?: MuscleGroup[];
   /** Feeds "last trained" in the muscle detail. */
   recentWorkouts?: WorkoutWithExercises[];
+  /** Muscle Intelligence v2 weekly volume + recovery. */
+  muscleInsights?: MuscleInsightsSnapshot | null;
   onMarkSore?: (muscles: MuscleGroup[]) => void;
   onMarkRecovered?: (muscles: MuscleGroup[]) => void;
   onTargetToday?: (muscles: MuscleGroup[]) => void;
@@ -83,6 +89,7 @@ export function AvatarStage({
   height,
   targetMuscles = [],
   recentWorkouts = [],
+  muscleInsights = null,
   onMarkSore,
   onMarkRecovered,
   onTargetToday,
@@ -114,6 +121,10 @@ export function AvatarStage({
         ? muscleDetail({ muscles: selection, states, workouts: recentWorkouts, targeted: targetMuscles })
         : null,
     [recentWorkouts, selection, states, targetMuscles],
+  );
+  const selectedInsights = useMemo(
+    () => (selection ? insightsForGroup(muscleInsights, selection) : []),
+    [muscleInsights, selection],
   );
 
   const callout = useMemo(() => {
@@ -321,6 +332,7 @@ export function AvatarStage({
         {detail && tappable ? (
           <MuscleSheet
             detail={detail}
+            insights={selectedInsights}
             onClose={() => setSelection(null)}
             onMarkSore={onMarkSore}
             onMarkRecovered={onMarkRecovered}

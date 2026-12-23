@@ -333,6 +333,33 @@ const es: DeepString<Translation> = {
     today: "Hoy",
     yesterday: "Ayer",
   },
+  insights: {
+    title: "Inteligencia Muscular",
+    ready: "Listos",
+    recovering: "Recuperando",
+    noneReady: "Sin fatiga registrada — nada está marcado como fatigado.",
+    noneRecovering: "Nada en recuperación",
+    noWeekVolume: "Aún no hay series esta semana",
+    underKicker: "Falta estímulo",
+    volumeLine: "{{sets}} / {{low}}–{{high}} series · {{status}}",
+    volume: {
+      under: "Falta estímulo",
+      optimal: "En zona óptima",
+      high: "Al límite",
+    },
+    recovery: {
+      recovered: "Recuperado",
+      recovering: "En recuperación",
+      fatigued: "Fatigado",
+    },
+    recoveryReady: "{{state}} · {{score}}%",
+    recoveryWait: "{{state}} · listo en {{eta}}",
+    readySoon: "<1h",
+    readyInHours: "~{{count}}h",
+    beatReps: "Supera tu última sesión: {{load}} × {{reps}}",
+    beatLoad: "Sube a {{load}} × {{reps}}",
+    beatRepsOnly: "Supera tu última sesión: {{reps}} reps",
+  },
   objectives: {
     Fat_Loss: {
       label: "Definir",
