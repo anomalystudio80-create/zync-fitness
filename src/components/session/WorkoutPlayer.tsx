@@ -16,6 +16,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BeatLastSessionPill } from "@/components/session/BeatLastSessionPill";
 import { SetCaptureBar } from "@/components/session/SetCaptureBar";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { ProgressRing } from "@/components/ui/ProgressRing";
@@ -66,7 +67,9 @@ import {
   timedMinutesLogged,
   type Countdown,
 } from "@/lib/workoutRunner";
-import { fetchRecentWorkouts } from "@/services/database";
+import { cuesForExercises } from "@/hooks/useMuscleInsights";
+import type { BeatLastSessionCue } from "@/lib/muscleIntelligence/insights";
+import { fetchCompletedWorkoutSets, fetchRecentWorkouts } from "@/services/database";
 import { readLocalPrefs } from "@/services/localPrefs";
 import type { WorkoutExercise, WorkoutSetDraft, WorkoutWithExercises } from "@/types/database";
 import { t } from "@/i18n";
@@ -115,6 +118,7 @@ export function WorkoutPlayer({
   const [timedLogs, setTimedLogs] = useState<Record<string, ExerciseLog>>(() => toTimedMap(workout));
   const [timedDone, setTimedDone] = useState<Record<string, boolean>>({});
   const [ghosts, setGhosts] = useState<Record<string, GhostLoad>>({});
+  const [beatCues, setBeatCues] = useState<Record<string, BeatLastSessionCue>>({});
   const [unit, setUnit] = useState<WeightUnit>("kg");
   const [index, setIndex] = useState(0);
   const [reps, setReps] = useState(previewReps ?? 0);
@@ -153,11 +157,22 @@ export function WorkoutPlayer({
         fetchRecentWorkouts(workout.user_id, 20),
         readLocalPrefs(workout.user_id),
       ]);
+      const sets = await fetchCompletedWorkoutSets(history);
       if (!live) return;
       setUnit(prefs.weightUnit);
       const next: Record<string, GhostLoad> = {};
       for (const exercise of workout.exercises) next[exercise.id] = ghostForExercise(exercise, history, workout.id);
       setGhosts(next);
+      setBeatCues(
+        cuesForExercises(
+          workout.exercises,
+          history,
+          sets,
+          prefs.weightUnit,
+          workout.id,
+          workout.user_id,
+        ),
+      );
     })();
     return () => {
       live = false;
@@ -452,14 +467,17 @@ export function WorkoutPlayer({
           <Text style={[styles.kicker, { color: theme.hi }]}>
             {phase === "rest" ? t("player.restKicker") : t("player.exerciseOf", { current: index + 1, total: exercises.length })}
           </Text>
-          <Text
-            style={[styles.name, expanded && styles.nameCompact]}
-            numberOfLines={2}
-            adjustsFontSizeToFit
-            minimumFontScale={0.72}
-          >
-            {current.exercise_name}
-          </Text>
+          <View style={[styles.nameBlock, expanded && styles.nameBlockCompact]}>
+            <Text
+              style={[styles.name, expanded && styles.nameCompact, styles.nameInBlock]}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+            >
+              {current.exercise_name}
+            </Text>
+            <BeatLastSessionPill cue={beatCues[current.id]} />
+          </View>
 
           <View style={styles.stage}>
             <Pressable
@@ -902,6 +920,8 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 5, borderRadius: 3, backgroundColor: ZYNC.line, overflow: "hidden" },
   segmentFill: { height: 5, borderRadius: 3 },
   kicker: { ...TYPE.satoshiBold, fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: ZYNC.orange },
+  nameBlock: { marginTop: 4, marginBottom: 14, marginRight: 2, paddingRight: 4 },
+  nameBlockCompact: { marginBottom: 8 },
   name: {
     ...TYPE.clash,
     marginTop: 4,
@@ -913,6 +933,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.7,
     color: ZYNC.ink,
   },
+  nameInBlock: { marginTop: 0, marginBottom: 0, marginRight: 0, paddingRight: 0 },
   nameCompact: { fontSize: 20, lineHeight: 23, marginBottom: 8 },
   stage: { alignItems: "center" },
   // Ring copy stays near-white (70–85%) so REPS / de N / DESCANSO read on the dark center.

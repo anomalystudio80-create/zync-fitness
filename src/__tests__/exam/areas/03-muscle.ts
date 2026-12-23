@@ -3,23 +3,31 @@ import {
   CLASSIFICATION_REGISTRY_V1,
   CLASSIFICATION_VERSION,
   CUSTOM_PRIMARY_MUSCLES,
+  beatLastSession,
+  classifyWeeklyVolume,
   eventsFromWorkouts,
+  INSIGHT_MUSCLES,
+  insightsFromLogs,
   isCompletedVolumeSet,
   liveSets,
   lookupClassification,
   muscleCredits,
   nextTarget,
   PRIMARY_CREDIT,
+  progressionCueFromWorkingSets,
+  recoveryFromStimulus,
   resolveExerciseKey,
   resolveIdentity,
   RULE_SET_VERSION,
   SECONDARY_CREDIT,
   setLoggedEvent,
+  WEEKLY_VOLUME_BANDS,
 } from "@/lib/muscleIntelligence";
 import { EXERCISE_LIBRARY, libraryLiftName } from "@/lib/routines/exerciseLibrary";
 import { stimulusPatches } from "@/lib/stimulus";
 import type { MuscleState, WorkoutSet, WorkoutWithExercises } from "@/types/database";
 import { expect, type ExamArea } from "../harness.ts";
+import { expectSrcMatch, expectSrcNoMatch } from "../source.ts";
 import { lift, workout } from "../../../../tests/fixtures.ts";
 
 const USER = "exam-mi";
@@ -357,6 +365,163 @@ export const muscleArea: ExamArea = {
           primaryMuscle: "glutes",
         });
         expect(bench.primary === "chest", "catalog lift let a custom pin override CLASSIFICATION_REGISTRY_V1");
+      },
+    },
+    {
+      id: "3.9",
+      name: "Muscle Intelligence v2 weekly bands, recovery curve, and beat-last-session (no fabricated baseline)",
+      run() {
+        expect(CLASSIFICATION_VERSION === "muscle-class-1.0.0", `classification bumped to ${CLASSIFICATION_VERSION}`);
+        expect(INSIGHT_MUSCLES.length === 11, `canonical insight muscles are ${INSIGHT_MUSCLES.length}`);
+        expect(WEEKLY_VOLUME_BANDS.chest.low === 10 && WEEKLY_VOLUME_BANDS.chest.high === 18, "chest band drifted");
+        expect(classifyWeeklyVolume(0, WEEKLY_VOLUME_BANDS.chest) === "under", "0 sets was not under");
+        expect(classifyWeeklyVolume(12, WEEKLY_VOLUME_BANDS.chest) === "optimal", "12 chest sets was not optimal");
+        expect(classifyWeeklyVolume(20, WEEKLY_VOLUME_BANDS.chest) === "high", "20 chest sets was not high");
+
+        const empty = insightsFromLogs({
+          userId: USER,
+          workouts: [],
+          sets: [],
+          now: new Date("2026-12-22T18:00:00.000Z"),
+          timezone: "America/Bogota",
+        });
+        const chest = empty.muscles.find((row) => row.muscle_group === "chest");
+        expect(chest?.effective_sets_7d === 0, "empty history invented weekly sets");
+        expect(chest?.recovery_state === "recovered" && chest.recovery_score === 100, "empty history invented fatigue");
+        expect(empty.recovering.length === 0, "empty history marked muscles recovering");
+
+        const justTrained = recoveryFromStimulus({
+          hoursSince: 0,
+          lastSessionEffectiveSets: 4,
+          muscle: "chest",
+        });
+        expect(justTrained.state === "fatigued" && justTrained.score === 0, "just-trained was not fatigued");
+        expect(justTrained.hours_until_ready > 0, "just-trained had no hours until ready");
+
+        const custom = insightsFromLogs({
+          userId: USER,
+          workouts: [
+            workout({
+              id: "w-exam-custom",
+              user_id: USER,
+              status: "Completed",
+              date: ON,
+              created_at: STAMP,
+              exercises: [
+                lift({
+                  id: "ex-landmine-v2",
+                  workout_id: "w-exam-custom",
+                  exercise_name: "Landmine Twist Press",
+                  sets: 6,
+                  reps: 8,
+                  weight_used: 30,
+                  target_muscles: ["chest"],
+                  primaryMuscle: "chest",
+                }),
+              ],
+            }),
+          ],
+          sets: [1, 2, 3, 4, 5, 6].map((setIndex) =>
+            confirmedWorking({
+              workoutId: "w-exam-custom",
+              exerciseId: "ex-landmine-v2",
+              name: "Landmine Twist Press",
+              setIndex,
+              reps: 8,
+              kg: 30,
+            }),
+          ),
+          now: new Date("2026-12-22T18:00:00.000Z"),
+          timezone: "America/Bogota",
+        });
+        const customChest = custom.muscles.find((row) => row.muscle_group === "chest");
+        expect(
+          (customChest?.effective_sets_7d ?? 0) === 6,
+          `custom primary did not credit chest (${customChest?.effective_sets_7d ?? 0})`,
+        );
+
+        const bump = progressionCueFromWorkingSets({
+          sets: [
+            { reps: 10, weight_kg: 80, set_type: "working" },
+            { reps: 10, weight_kg: 80, set_type: "working" },
+          ],
+          plannedReps: 8,
+          unit: "kg",
+        });
+        expect(bump?.action === "increase_load" && bump.targetWeightKg === 82.5, "top-of-range did not bump 2.5 kg");
+        const plusOne = progressionCueFromWorkingSets({
+          sets: [{ reps: 8, weight_kg: 80, set_type: "working" }],
+          plannedReps: 8,
+          unit: "kg",
+        });
+        expect(plusOne?.action === "add_rep" && plusOne.targetReps === 9, "mid-range did not add 1 rep");
+        expect(
+          progressionCueFromWorkingSets({
+            sets: [{ reps: 10, weight_kg: 40, set_type: "warmup" }],
+            plannedReps: 8,
+          }) == null,
+          "warmup-only invented a beat-last-session cue",
+        );
+        expect(
+          beatLastSession({ exerciseName: "Barbell Bench Press", workouts: [], sets: [] }) == null,
+          "empty history fabricated a beat-last-session baseline",
+        );
+      },
+    },
+    {
+      id: "3.10",
+      name: "Home / Body Map and workout player wire Muscle Intelligence v2 insights",
+      run() {
+        expectSrcMatch(
+          "src/lib/muscleIntelligence/insights.ts",
+          /classifyWeeklyVolume|recoveryFromStimulus|beatLastSession/,
+          "insights engine is missing weekly volume, recovery, or beat-last-session",
+        );
+        expectSrcMatch(
+          "src/lib/muscleIntelligence/index.ts",
+          /buildMuscleInsights|beatLastSession/,
+          "MI index does not export v2 insights",
+        );
+        expectSrcMatch(
+          "app/(tabs)/index.tsx",
+          /MuscleInsightsStrip|useMuscleInsights|muscleInsights/,
+          "Today does not mount the Inteligencia Muscular strip",
+        );
+        expectSrcMatch(
+          "src/components/today/MuscleInsightsStrip.tsx",
+          /insights\.title|Falta estímulo|underKicker/,
+          "insight strip dropped Inteligencia Muscular copy",
+        );
+        expectSrcMatch(
+          "src/components/avatar/MuscleSheet.tsx",
+          /formatVolumeLine|formatRecoveryLine/,
+          "muscle sheet does not show 7-day sets vs band or recovery",
+        );
+        expectSrcMatch(
+          "src/components/session/PreWorkoutSheet.tsx",
+          /BeatLastSessionPill|beatCues/,
+          "pre-workout sheet does not show beat-last-session pills",
+        );
+        expectSrcMatch(
+          "src/components/session/WorkoutPlayer.tsx",
+          /BeatLastSessionPill|beatCues|cuesForExercises/,
+          "WorkoutPlayer does not show beat-last-session pills",
+        );
+        expectSrcMatch(
+          "src/i18n/es.ts",
+          /Inteligencia Muscular/,
+          "Spanish copy is missing Inteligencia Muscular",
+        );
+        expectSrcMatch(
+          "src/i18n/es.ts",
+          /Supera tu última sesión/,
+          "Spanish copy is missing Supera tu última sesión",
+        );
+        expectSrcNoMatch(
+          "src/lib/muscleIntelligence/versions.ts",
+          /muscle-class-1\.[1-9]/,
+          "muscle-class-1.0.0 was bumped",
+        );
       },
     },
   ],

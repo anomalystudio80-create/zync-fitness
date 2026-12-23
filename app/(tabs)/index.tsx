@@ -15,6 +15,7 @@ import { WorkoutPlayer } from "@/components/session/WorkoutPlayer";
 import { Confetti } from "@/components/reward/RewardBackdrop";
 import { ReadinessPill } from "@/components/today/ReadinessPill";
 import { HoyMergedHero, HoyStatsRow } from "@/components/today/HoyMergedHero";
+import { MuscleInsightsStrip } from "@/components/today/MuscleInsightsStrip";
 import {
   StreakBanner,
   TodayDoneCard,
@@ -37,6 +38,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePaywallMoments } from "@/hooks/usePaywallMoments";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
+import { useMuscleInsights } from "@/hooks/useMuscleInsights";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
 import { muscleLabel } from "@/lib/muscles";
 import { matchingProtocolDay, protocolDayMuscleGroups } from "@/lib/protocolSession";
@@ -130,6 +132,7 @@ export default function TodayScreen() {
   const [celebrating, setCelebrating] = useState(false);
   const insets = useSafeAreaInsets();
   const userId = session?.userId ?? null;
+  const { insights, cues } = useMuscleInsights(userId, recentWorkouts, pending);
 
   // Premium moments: after the first workout's recap, and once week one is done.
   usePaywallMoments({
@@ -628,11 +631,13 @@ export default function TodayScreen() {
                 caption={caption}
                 targetMuscles={mapTargets}
                 recentWorkouts={recentWorkouts}
+                muscleInsights={insights}
                 onMarkSore={markSore}
                 onMarkRecovered={markRecovered}
                 onTargetToday={targetToday}
                 onRevealDetail={revealMapDetail}
               />
+              <MuscleInsightsStrip snapshot={insights} />
               {targetMuscles.length > 0 ? (
                 <Body style={styles.targetHint}>
                   {t("board.targeting", {
@@ -671,6 +676,7 @@ export default function TodayScreen() {
         title={workoutName(pending)}
         minutes={pending ? estimateWorkoutDuration(pending.exercises).minutes : 0}
         seed={todayDate}
+        beatCues={cues}
         onClose={() => setPreWorkoutOpen(false)}
         onReady={startFromPreWorkout}
         onCoach={coachFromPreWorkout}

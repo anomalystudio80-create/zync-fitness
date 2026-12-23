@@ -24,6 +24,11 @@ import { TYPE } from "@/lib/fonts";
 import { haptics } from "@/lib/haptics";
 import { BODY_GLASS, heatPaint } from "@/lib/heat";
 import type { MuscleGroup } from "@/lib/muscles";
+import {
+  formatRecoveryLine,
+  formatVolumeLine,
+  type MuscleInsight,
+} from "@/lib/muscleIntelligence/insights";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
 
@@ -31,6 +36,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 type MuscleSheetProps = {
   detail: MuscleDetail;
+  insights?: MuscleInsight[];
   onClose: () => void;
   onMarkSore: (muscles: MuscleGroup[]) => void;
   onMarkRecovered: (muscles: MuscleGroup[]) => void;
@@ -45,6 +51,7 @@ type MuscleSheetProps = {
  */
 export function MuscleSheet({
   detail,
+  insights = [],
   onClose,
   onMarkSore,
   onMarkRecovered,
@@ -94,6 +101,20 @@ export function MuscleSheet({
         <View style={styles.statDivider} />
         <Stat label={t("muscleSheet.readyIn")} value={readyInLabel(detail)} accent={detail.hoursUntilReady > 0 ? accent : undefined} />
       </View>
+
+      {insights.length > 0 ? (
+        <View style={styles.insightBlock} testID="mi-muscle-insight">
+          {insights.map((insight) => (
+            <View key={insight.muscle_group} style={styles.insightRow}>
+              {insights.length > 1 ? (
+                <Text style={styles.insightMuscle}>{t(`labels.muscle.${insight.muscle_group}`)}</Text>
+              ) : null}
+              <Text style={styles.insightLine}>{formatVolumeLine(insight)}</Text>
+              <Text style={styles.insightLine}>{formatRecoveryLine(insight)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <Animated.View key={detail.tip} entering={FadeIn.duration(200)} style={styles.tipRow}>
         <MaterialCommunityIcons name="lightning-bolt" size={14} color={ZYNC.orange} />
@@ -277,6 +298,24 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
+  insightBlock: {
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(10,132,255,0.28)",
+    backgroundColor: "rgba(10,132,255,0.08)",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  insightRow: { gap: 2 },
+  insightMuscle: {
+    ...TYPE.satoshiBold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: ZYNC.steel,
+  },
+  insightLine: { ...TYPE.satoshiBold, fontSize: 13, lineHeight: 18, color: ZYNC.ink },
   stat: { flex: 1, minWidth: 0 },
   statDivider: { width: 1, alignSelf: "stretch", marginHorizontal: 12, backgroundColor: ZYNC.line },
   statLabel: {

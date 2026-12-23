@@ -5,6 +5,7 @@ import Svg, { Defs, Ellipse, FeGaussianBlur, Filter, RadialGradient, Stop } from
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BeatLastSessionPill } from "@/components/session/BeatLastSessionPill";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { Text } from "@/components/ui/ScaledText";
 import { ScreenBackground } from "@/components/ui/ScreenBackground";
@@ -14,6 +15,7 @@ import { CLASH_TRACKING, TYPE } from "@/lib/fonts";
 import { pepTalkIndex, previewRows, type PreviewRow } from "@/lib/preWorkout";
 import { UI, ZYNC } from "@/lib/theme";
 import { t } from "@/i18n";
+import type { BeatLastSessionCue } from "@/lib/muscleIntelligence/insights";
 import type { WorkoutWithExercises } from "@/types/database";
 
 type PreWorkoutSheetProps = {
@@ -28,6 +30,8 @@ type PreWorkoutSheetProps = {
   /** Starts the session exactly as the old Start button did. */
   onReady: () => void;
   onCoach: () => void;
+  /** Per-lift "beat last session" pills. Hidden when a lift has no history. */
+  beatCues?: Record<string, BeatLastSessionCue>;
 };
 
 /**
@@ -35,7 +39,7 @@ type PreWorkoutSheetProps = {
  * pep line, routine preview, "Estoy listo" (starts), "Habla con el coach".
  * Pure presentation — it never creates a session itself.
  */
-export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClose, onReady, onCoach }: PreWorkoutSheetProps) {
+export function PreWorkoutSheet({ visible, workout, title, minutes, seed, beatCues, onClose, onReady, onCoach }: PreWorkoutSheetProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const theme = useSplitTheme();
@@ -96,9 +100,12 @@ export function PreWorkoutSheet({ visible, workout, title, minutes, seed, onClos
                 rows.map((row, index) => (
                   <View key={row.id} style={[styles.row, index > 0 && styles.rowLine]}>
                     <Text style={[styles.rowIndex, { color: theme.hi }]}>{index + 1}</Text>
-                    <Text style={styles.rowName} numberOfLines={2}>
-                      {row.name}
-                    </Text>
+                    <View style={styles.rowCopy}>
+                      <Text style={styles.rowName} numberOfLines={2}>
+                        {row.name}
+                      </Text>
+                      <BeatLastSessionPill cue={beatCues?.[row.id]} />
+                    </View>
                     <Text style={styles.rowPlan}>{planLabel(row)}</Text>
                   </View>
                 ))
@@ -248,7 +255,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13 },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ZYNC.line },
   rowIndex: { ...TYPE.satoshiBold, width: 20, fontSize: 13, fontVariant: ["tabular-nums"] },
-  rowName: { ...TYPE.satoshiBold, flex: 1, fontSize: 15, color: ZYNC.ink },
+  rowCopy: { flex: 1, minWidth: 0 },
+  rowName: { ...TYPE.satoshiBold, fontSize: 15, color: ZYNC.ink },
   rowPlan: { ...TYPE.satoshi, fontSize: 14, color: ZYNC.ghost, fontVariant: ["tabular-nums"] },
   empty: { ...TYPE.satoshi, paddingVertical: 12, fontSize: 14, color: ZYNC.ghost },
   prefRow: {

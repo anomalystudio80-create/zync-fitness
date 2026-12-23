@@ -51,9 +51,9 @@ import {
   fetchChatHistory,
   fetchFuelEntriesInRange,
   fetchFuelTarget,
+  fetchCompletedWorkoutSets,
   fetchMuscleIntelligenceEvents,
   fetchRecentWorkouts,
-  fetchWorkoutSets,
   saveMessage,
   type FatigueSnapshot,
 } from "@/services/database";
@@ -67,7 +67,6 @@ import type { ChatController, ChatMessage } from "@/types/chat";
 import type {
   CoachMessage,
   UserProfile,
-  WorkoutSet,
   WorkoutWithExercises,
 } from "@/types/database";
 import type { ProtocolDay } from "@/services/aiCoach";
@@ -197,7 +196,7 @@ export function useCheckInChat(
           await Promise.all([
             loadFuelPrompt(profile),
             readSleepCheck(profile.id),
-            loadWorkoutSets(recent),
+            fetchCompletedWorkoutSets(recent),
             fetchFuelEntriesInRange(profile.id, fuelFrom, today()),
             fetchFuelTarget(profile.id),
             fetchMuscleIntelligenceEvents(profile.id).catch(() => []),
@@ -799,18 +798,6 @@ async function loadPersistedHistory(userId: string): Promise<CoachMessage[]> {
     content: message.text,
     created_at: message.createdAt,
   }));
-}
-
-async function loadWorkoutSets(
-  workouts: readonly WorkoutWithExercises[],
-): Promise<WorkoutSet[]> {
-  const completed = workouts.filter((workout) => workout.status === "Completed");
-  const batches = await Promise.all(
-    completed.map((workout) =>
-      fetchWorkoutSets(workout.id).catch(() => [] as WorkoutSet[]),
-    ),
-  );
-  return batches.flat();
 }
 
 async function persistTurn(

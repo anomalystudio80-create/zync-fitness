@@ -199,6 +199,18 @@ export function fetchWorkoutSets(workoutId: string): Promise<WorkoutSet[]> {
   return backend.getWorkoutSets(workoutId);
 }
 
+/** Confirmed `workout_sets` for completed sessions only. Empty on fetch errors. */
+export async function fetchCompletedWorkoutSets(
+  workouts: readonly WorkoutWithExercises[],
+): Promise<WorkoutSet[]> {
+  const completed = workouts.filter((workout) => workout.status === "Completed");
+  if (completed.length === 0) return [];
+  const batches = await Promise.all(
+    completed.map((workout) => fetchWorkoutSets(workout.id).catch(() => [] as WorkoutSet[])),
+  );
+  return batches.flat();
+}
+
 export function fetchMuscleIntelligenceEvents(
   userId: string,
 ): Promise<LedgerEvent[]> {
