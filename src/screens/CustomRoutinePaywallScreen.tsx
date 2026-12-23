@@ -39,6 +39,7 @@ import {
   splitVisual,
   type SplitKind,
 } from "@/lib/routines";
+import { CreatorCodeLink, CreatorCodeSheet } from "@/components/referrals/CreatorCodeSheet";
 import { useSubscription } from "@/lib/subscription";
 import { UI, ZYNC } from "@/lib/theme";
 
@@ -60,10 +61,12 @@ export function CustomRoutinePaywallScreen() {
     purchase,
     restore,
     introOffer,
+    appliedCreatorCode,
   } = useSubscription();
 
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
+  const [creatorOpen, setCreatorOpen] = useState(false);
   const [dockH, setDockH] = useState(200);
   const compact = height < 700;
   const visual = splitVisual(focusKind);
@@ -260,6 +263,10 @@ export function CustomRoutinePaywallScreen() {
                 <Text style={styles.footerLink}>{busy === "restore" ? "…" : t("paywall.restore")}</Text>
               </Pressable>
             </View>
+            <CreatorCodeLink
+              appliedCode={appliedCreatorCode}
+              onPress={() => setCreatorOpen(true)}
+            />
           </>
         )}
       </View>
@@ -273,6 +280,8 @@ export function CustomRoutinePaywallScreen() {
       >
         <MaterialCommunityIcons name="close" size={20} color={ZYNC.ink} />
       </Pressable>
+
+      <CreatorCodeSheet open={creatorOpen} onClose={() => setCreatorOpen(false)} />
     </View>
   );
 }

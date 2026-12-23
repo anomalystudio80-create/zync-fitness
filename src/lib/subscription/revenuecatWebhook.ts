@@ -43,6 +43,12 @@ export type ParsedRcEvent = {
    * so each creator gets their own offer. Normalized to upper case.
    */
   offerCode: string | null;
+  /**
+   * In-app creator code from RevenueCat subscriber attributes
+   * (`subscriber_attributes.creator_code.value`). Used as attribution fallback
+   * when the event has no App Store `offer_code`.
+   */
+  creatorCode: string | null;
   periodType: string | null;
   environment: string | null;
   /** USD; 0 for free trials, negative for refunds, null when unknown. */
@@ -149,6 +155,7 @@ export function parseRevenueCatEvent(body: unknown): ParsedRcEvent | null {
     transferredFrom: asIdList(event.transferred_from),
     transferredTo: asIdList(event.transferred_to),
     offerCode: normalizeOfferCode(event.offer_code),
+    creatorCode: creatorCodeFromAttributes(event),
     periodType: asToken(event.period_type, 32),
     environment: asToken(event.environment, 32),
     priceUsd: asAmount(event.price),
@@ -177,8 +184,8 @@ export type ReferralAttributionRow = {
   event_id: string;
   user_id: string;
   offer_code: string;
-  /** "event": RevenueCat sent offer_code; "subscription": inherited from an earlier event of the same subscription. */
-  code_source: "event" | "subscription";
+  /** "event": RevenueCat sent offer_code; "attribute": subscriber_attributes.creator_code; "subscription": inherited. */
+  code_source: "event" | "subscription" | "attribute";
   event_type: string;
   product_id: string | null;
   store: string | null;
@@ -203,6 +210,7 @@ export type ReferralAttributionRow = {
 export function needsInheritedOfferCode(event: ParsedRcEvent): boolean {
   return (
     !event.offerCode &&
+    !event.creatorCode &&
     event.originalTransactionId != null &&
     isBoundUserId(event.appUserId) &&
     REFERRAL_EVENT_TYPES.has(event.type)
@@ -216,13 +224,13 @@ export function planReferralAttribution(
 ): ReferralAttributionRow | null {
   if (!isBoundUserId(event.appUserId) || !REFERRAL_EVENT_TYPES.has(event.type)) return null;
   const inherited = normalizeOfferCode(inheritedCode);
-  const code = event.offerCode ?? inherited;
+  const code = event.offerCode ?? event.creatorCode ?? inherited;
   if (!code) return null;
   return {
     event_id: event.eventId,
     user_id: event.appUserId,
     offer_code: code,
-    code_source: event.offerCode ? "event" : "subscription",
+    code_source: event.offerCode ? "event" : event.creatorCode ? "attribute" : "subscription",
     event_type: event.type,
     product_id: event.productId,
     store: event.store,
@@ -246,6 +254,18 @@ export function normalizeOfferCode(value: unknown): string | null {
   const code = value.trim().replace(/\s+/g, " ").toUpperCase();
   if (code.length === 0 || code.length > 64) return null;
   return /^[A-Z0-9 _.%-]+$/.test(code) ? code : null;
+}
+
+/** `subscriber_attributes.creator_code` as RevenueCat sends it: `{ value, updated_at_ms }` or a raw string. */
+function creatorCodeFromAttributes(event: Record<string, unknown>): string | null {
+  const attrs = event.subscriber_attributes;
+  if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) return null;
+  const entry = (attrs as Record<string, unknown>).creator_code;
+  if (typeof entry === "string") return normalizeOfferCode(entry);
+  if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+    return normalizeOfferCode((entry as Record<string, unknown>).value);
+  }
+  return null;
 }
 
 /**
