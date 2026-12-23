@@ -675,7 +675,13 @@ export default function TodayScreen() {
         onReady={startFromPreWorkout}
         onCoach={coachFromPreWorkout}
       />
-      <WorkoutCompleteModal data={flexCard} info={completeInfo} onClose={dismissFlexCard} />
+      <WorkoutCompleteModal
+        data={flexCard}
+        info={completeInfo}
+        workout={todaySession}
+        history={recentWorkouts}
+        onClose={dismissFlexCard}
+      />
       <StreakSheet
         open={streakOpen}
         profile={profile}
