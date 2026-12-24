@@ -83,9 +83,13 @@ export function buildSystemPrompt(
     "",
     formatMuscleIntelligence(context.muscle_intelligence),
     "",
-    formatMacroIntelligence(context.macro_intelligence),
+    (context.calorie_visibility_mode ?? "standard") !== "standard"
+      ? "MACRO INTELLIGENCE omitted. Calorie figures are hidden. Do not invent kcal, TDEE, remaining energy, % of daily, or energy density. Do not write the nutrition ledger."
+      : formatMacroIntelligence(context.macro_intelligence),
     "",
-    formatCombinedIntelligence(context.muscle_intelligence, context.macro_intelligence),
+    (context.calorie_visibility_mode ?? "standard") !== "standard"
+      ? "Combined muscle–nutrition numbers omitted while calories are hidden. Association only. Do not calculate exercise calories from lifting volume."
+      : formatCombinedIntelligence(context.muscle_intelligence, context.macro_intelligence),
     "",
     "USER TARGETS TODAY",
     "The athlete tapped these groups on the Today avatar. You CAN see them — they are injected below. Never say you cannot see the avatar or visual information.",

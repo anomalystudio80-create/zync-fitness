@@ -468,6 +468,7 @@ export default function FuelScreen() {
       <LogMealSheet
         open={logSlot !== null}
         slot={logSlot ?? "snack"}
+        hideKcal={hideKcal}
         preset={preset}
         onClose={() => {
           setLogSlot(null);

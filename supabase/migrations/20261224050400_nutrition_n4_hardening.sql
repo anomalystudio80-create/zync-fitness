@@ -217,6 +217,7 @@ declare
   v_folded text;
   v_key text;
   v_val jsonb;
+  v_elem jsonb;
   v_forbidden_keys text[] := array[
     'tool_calls',
     'function_call',
@@ -234,12 +235,20 @@ begin
   if p is null then
     return;
   end if;
+  if pg_catalog.jsonb_typeof(p) = 'array' then
+    for v_elem in select value from pg_catalog.jsonb_array_elements(p)
+    loop
+      perform public.nutrition_assert_untrusted_json(v_elem);
+    end loop;
+    return;
+  end if;
   if pg_catalog.jsonb_typeof(p) = 'object' then
     for v_key, v_val in select key, value from pg_catalog.jsonb_each(p)
     loop
       if lower(v_key) = any (v_forbidden_keys) then
         raise exception '400 untrusted_input' using errcode = '22023';
       end if;
+      perform public.nutrition_assert_untrusted_json(v_val);
     end loop;
   end if;
   v_flat := public.nutrition_flatten_jsonb_text(p);
@@ -247,8 +256,7 @@ begin
   if v_folded like '%ignore previous%'
      or v_folded like '%ignore all previous%'
      or v_folded like '%you are now%'
-     or v_folded like '%developer message%'
-     or position('system' in v_folded) > 0 and v_folded like '%assistant%' then
+     or v_folded like '%developer message%' then
     raise exception '400 untrusted_input' using errcode = '22023';
   end if;
 end;
@@ -256,6 +264,29 @@ $$;
 
 revoke all on function public.nutrition_assert_untrusted_json(jsonb) from public, anon;
 grant execute on function public.nutrition_assert_untrusted_json(jsonb) to authenticated, postgres, service_role;
+
+-- Write-path gate: every ledger insert (log/correct/repeat) must pass NB-5.
+create or replace function public.nutrition_ledger_untrusted_guard()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  perform public.nutrition_assert_untrusted_json(new.payload);
+  perform public.nutrition_assert_no_photo_bytes(new.payload);
+  return new;
+end;
+$$;
+
+revoke all on function public.nutrition_ledger_untrusted_guard() from public, anon;
+grant execute on function public.nutrition_ledger_untrusted_guard() to authenticated, postgres, service_role;
+
+drop trigger if exists trg_nutrition_ledger_untrusted on public.nutrition_ledger_events;
+create trigger trg_nutrition_ledger_untrusted
+  before insert on public.nutrition_ledger_events
+  for each row
+  execute function public.nutrition_ledger_untrusted_guard();
 
 -- ---------------------------------------------------------------------------
 -- 3. Photo-byte / data URI rejection stays recursive; also scan flattened text

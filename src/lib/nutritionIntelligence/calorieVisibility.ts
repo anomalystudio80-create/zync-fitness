@@ -39,8 +39,18 @@ export function hidesMacros(mode: CalorieVisibilityMode): boolean {
   return mode === "qualitative";
 }
 
+const KEEP_KEYS = new Set([
+  "calorie_visibility_mode",
+  "nutrition_observations",
+  "permissions",
+  "fuel_meals",
+  "last_meal_at",
+  "pre_workout_logged",
+]);
+
 function shouldStripKey(key: string, mode: CalorieVisibilityMode): boolean {
   if (mode === "standard") return false;
+  if (KEEP_KEYS.has(key)) return false;
   if (key === "atwater") return true;
   if (CALORIE_KEY.test(key) || CALORIE_IN_KEY.test(key)) return true;
   if (mode === "qualitative" && (MACRO_KEY.test(key) || MACRO_IN_KEY.test(key))) return true;
