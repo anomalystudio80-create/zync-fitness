@@ -10,6 +10,13 @@ export {
   MIN_WEEKLY_SUFFICIENT_DAYS,
   PROTEIN_CAP_G,
   KCAL_MACRO_RECONCILE_TOLERANCE,
+  EVIDENCE_HEURISTIC_WEIGHTS,
+  ADAPTIVE_TDEE_ENABLED,
+  AUTONOMOUS_CALORIE_PRESCRIPTION_ENABLED,
+  MIN_WEEKLY_AFFIRMED_DAYS,
+  FINGERPRINT_KCAL_BUCKET,
+  FINGERPRINT_GRAM_BUCKET,
+  FINGERPRINT_RATIO_BUCKET,
 } from "@/lib/nutritionIntelligence/versions";
 
 export {
@@ -73,3 +80,47 @@ export {
   dayStatusKey,
   mealPayloadForRpc,
 } from "@/lib/nutritionIntelligence/rpc";
+
+export {
+  projectActiveMeals,
+  projectDayStatuses,
+  projectTargetHistory,
+  targetAsOfDate,
+  orderedNutritionEvents,
+  maxSeq,
+} from "@/lib/nutritionIntelligence/ledger";
+export type {
+  NutritionLedgerEventV1,
+  ActiveMealV1,
+  MacroTargetSetV1,
+} from "@/lib/nutritionIntelligence/ledger";
+
+export {
+  dailyNutritionForDate,
+  dailyRowsForRange,
+  classifyCompleteness,
+  sunSatWeekDates,
+} from "@/lib/nutritionIntelligence/daily";
+export type { DailyNutritionRow, DayCompleteness, NutrientSeries } from "@/lib/nutritionIntelligence/daily";
+
+export { weeklyNutritionSummary, dayAdherence } from "@/lib/nutritionIntelligence/weekly";
+export type { WeeklyNutritionSummary, WeeklyCoverageStatus } from "@/lib/nutritionIntelligence/weekly";
+
+export { computeNutritionInsights, hydrateAcknowledgement, insightHasSeventeenFields } from "@/lib/nutritionIntelligence/insights";
+export { evidenceFingerprint, fingerprintForInsight, canonicalJson, bucketMetric } from "@/lib/nutritionIntelligence/fingerprint";
+export { sha256Hex } from "@/lib/nutritionIntelligence/sha256";
+export {
+  stripCalorieFields,
+  stripInsightsForCoach,
+  filterCoachOutput,
+  coachPayloadForVisibility,
+  CALORIE_FIELD_NAMES,
+} from "@/lib/nutritionIntelligence/calorieVisibility";
+export {
+  computeCrossDomainInsights,
+  muscleReadModelFromSnapshot,
+  muscleReadModelFromInsights,
+} from "@/lib/nutritionIntelligence/muscleBridge";
+export type { MuscleReadModel } from "@/lib/nutritionIntelligence/muscleBridge";
+export { buildNutritionIntelligence } from "@/lib/nutritionIntelligence/snapshot";
+export type { NutritionIntelligenceSnapshotV11 } from "@/lib/nutritionIntelligence/snapshot";

@@ -72,6 +72,19 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.match(n1, /grant execute on function public\.log_meal_event\(jsonb\) to authenticated, service_role/i);
   assert.match(n1, /create or replace function public\.set_nutrition_safety_attestation/);
   assert.doesNotMatch(n1, /restrictive_targets_rd_approved\s*=\s*true/);
+  const n2 = readFileSync(
+    path.join(root, "supabase/migrations/20261223120200_nutrition_n2_intelligence_engine.sql"),
+    "utf8",
+  );
+  assert.match(n2, /NOT APPLIED LIVE/);
+  assert.match(n2, /nutrition_safety_write_tickets/);
+  assert.match(n2, /set search_path = ''/);
+  assert.match(n2, /alter function %s set search_path = ''''/);
+  // Comments may name the retired GUC; operational SQL must not read or set it.
+  assert.doesNotMatch(n2, /set_config\s*\(\s*'zync\.allow_safety_attestation_write'/i);
+  assert.doesNotMatch(n2, /current_setting\s*\(\s*'zync\.allow_safety_attestation_write'/i);
+  assert.doesNotMatch(n2, /restrictive_targets_rd_approved\s*=\s*true/);
+  assert.match(n2, /revoke all on table public\.nutrition_safety_write_tickets from public, anon, authenticated/);
   assert.match(n1, /invalid_target_source/);
   assert.match(n1, /before insert or update on public\.users/i);
   const rollback = readFileSync(
