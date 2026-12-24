@@ -78,6 +78,9 @@ export function lookupCatalog(input: {
         food_id: row.food_id,
         license_tag: row.license_tag,
         composition_source: row.composition_source,
+        source_id: row.source_id,
+        source_version: row.source_version,
+        source_ref_code: row.source_ref_code,
       })) {
         return [];
       }

@@ -74,7 +74,7 @@ function isAuthorizedLicense(tag: LicenseTag): boolean {
 export function deriveEvidenceClass(input: {
   claimed_source_type: N1SourceType;
   confirmation_state: ConfirmationStateV1;
-  measurement_precision: MeasurementPrecision;
+  measurement_precision: MeasurementPrecision | "ai_visual_estimate";
   food_id: string | null;
   catalog: CatalogMatch | null;
   catalog_version?: string | null;
@@ -144,13 +144,31 @@ export function deriveEvidenceClass(input: {
     if (input.measurement_precision === "weighed_gram_ml") {
       return { effective_source_type: source, evidence_class: "E1_reference_weighed", item_completeness: completeness };
     }
-    return { effective_source_type: source, evidence_class: "E2_reference_household", item_completeness: completeness };
+    if (input.measurement_precision === "household_unit") {
+      return { effective_source_type: source, evidence_class: "E2_reference_household", item_completeness: completeness };
+    }
+    return {
+      effective_source_type: source,
+      evidence_class: "E3_ai_confirmed",
+      item_completeness: completeness,
+    };
   }
 
-  if (input.claimed_source_type === "packaged_label_user" || foodId.startsWith("custom:")) {
+  const nonAiPrecision =
+    input.measurement_precision === "weighed_gram_ml" || input.measurement_precision === "household_unit";
+
+  if (input.claimed_source_type === "packaged_label_user") {
     return {
-      effective_source_type: input.claimed_source_type === "packaged_label_user" ? "packaged_label_user" : "user_manual",
-      evidence_class: completeness === "full_macros" ? "E2_reference_household" : "E3_ai_confirmed",
+      effective_source_type: "packaged_label_user",
+      evidence_class: completeness === "full_macros" && nonAiPrecision ? "E2_reference_household" : "E3_ai_confirmed",
+      item_completeness: completeness,
+    };
+  }
+
+  if (foodId.startsWith("custom:")) {
+    return {
+      effective_source_type: "user_manual",
+      evidence_class: "E3_ai_confirmed",
       item_completeness: completeness,
     };
   }

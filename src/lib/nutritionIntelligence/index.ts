@@ -136,16 +136,24 @@ export { lookupCatalog, catalogById, scaleCatalogNutrients, assertSameFood } fro
 export {
   ICBF_PROHIBITION_ES,
   ICBFAuthorizationError,
+  InvalidLicenseTagError,
   assertCatalogIngestAllowed,
   isIcbfAuthorized,
   looksLikeIcbf,
+  foldProvenance,
+  AUTHORIZED_INGESTION_LICENSES,
 } from "@/lib/nutritionIntelligence/license";
 export { REGIONAL_VOCABULARY, resolveRegionalTerm } from "@/lib/nutritionIntelligence/vocabulary";
 export { resolvePortion, parsePortionPhrase, pipelinePrecisionToMeal } from "@/lib/nutritionIntelligence/portions";
 export type { PipelinePrecision } from "@/lib/nutritionIntelligence/portions";
 export { groundMealScan, confirmGroundedItems, groundedToMealItems } from "@/lib/nutritionIntelligence/scanner";
 export type { GroundedScanResult, GroundedItem, AiCandidate } from "@/lib/nutritionIntelligence/scanner";
-export { MEAL_PHOTO_RETENTION, buildScanSessionMeta, assertNoPhotoBytesInLedger } from "@/lib/nutritionIntelligence/privacy";
+export {
+  MEAL_PHOTO_RETENTION,
+  buildScanSessionMeta,
+  assertNoPhotoBytesInLedger,
+  FORBIDDEN_PHOTO_KEYS,
+} from "@/lib/nutritionIntelligence/privacy";
 export { buildRepeatMealPayload, scaleMealMemoryItems, memoryStorageKey } from "@/lib/nutritionIntelligence/mealMemory";
 export type { MealMemoryTemplateV1, RepeatMealMemoryRequest } from "@/lib/nutritionIntelligence/mealMemory";
 export {

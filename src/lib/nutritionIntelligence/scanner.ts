@@ -223,7 +223,11 @@ export function groundMealScan(input: {
     for (const label of input.image_labels) sanitizeUntrustedText(label, SCANNER_MAX_NAME);
   }
   if (input.image_metadata != null) {
-    sanitizeUntrustedText(JSON.stringify(input.image_metadata).slice(0, 500), 500);
+    const rawMeta = JSON.stringify(input.image_metadata);
+    if (rawMeta.length > 2000) {
+      throw new UntrustedInputError("image_metadata exceeds 2000 characters");
+    }
+    sanitizeUntrustedText(rawMeta, 2000);
   }
 
   if (!Array.isArray(input.ai_candidates)) {

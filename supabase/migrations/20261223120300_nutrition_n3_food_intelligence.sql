@@ -66,6 +66,28 @@ $$;
 revoke all on function public.nutrition_icbf_authorized() from public, anon;
 grant execute on function public.nutrition_icbf_authorized() to authenticated, postgres, service_role;
 
+create or replace function public.nutrition_fold_provenance(p_text text)
+returns text
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select lower(trim(both from regexp_replace(
+    translate(
+      coalesce(p_text, ''),
+      E'ÁÉÍÓÚÜÑáéíóúüñÀÈÌÒÙàèìòùÄÖäöÂÊÎÔÛâêîôûÇç',
+      E'AEIOUUNaeiouunAEIOUaeiouAOaoAEIOUaeiouCc'
+    ),
+    '[^a-zA-Z0-9]+',
+    ' ',
+    'g'
+  )));
+$$;
+
+revoke all on function public.nutrition_fold_provenance(text) from public, anon;
+grant execute on function public.nutrition_fold_provenance(text) to authenticated, postgres, service_role;
+
 create or replace function public.nutrition_assert_icbf_blocked(p_food_id text, p_license text, p_source text)
 returns void
 language plpgsql
@@ -73,13 +95,18 @@ stable
 security invoker
 set search_path = ''
 as $$
+declare
+  v_blob text;
 begin
   if public.nutrition_icbf_authorized() then
     return;
   end if;
-  if coalesce(p_food_id, '') ilike 'icbf:%'
-     or coalesce(p_license, '') = 'icbf_authorized'
-     or coalesce(p_source, '') ilike '%icbf%' then
+  v_blob := public.nutrition_fold_provenance(
+    concat_ws(' ', p_food_id, p_license, p_source)
+  );
+  if v_blob like '%icbf%'
+     or v_blob like '%tcac%'
+     or v_blob like '%tabla de composicion%' then
     raise exception '403 icbf_unauthorized' using errcode = '42501';
   end if;
 end;
@@ -88,6 +115,36 @@ $$;
 revoke all on function public.nutrition_assert_icbf_blocked(text, text, text) from public, anon;
 grant execute on function public.nutrition_assert_icbf_blocked(text, text, text) to authenticated, postgres, service_role;
 
+create or replace function public.nutrition_assert_approved_license(p_tag text)
+returns void
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+declare
+  v_tag text := public.nutrition_fold_provenance(p_tag);
+begin
+  v_tag := replace(v_tag, ' ', '_');
+  if v_tag in (
+    'usda_cc0',
+    'public_domain_cc0',
+    'zync_recipe_cc0',
+    'zync_decomposed_cc0',
+    'user_transcribed_label'
+  ) then
+    return;
+  end if;
+  if v_tag like '%icbf%' or v_tag like '%tcac%' then
+    raise exception '403 icbf_unauthorized' using errcode = '42501';
+  end if;
+  raise exception '400 invalid_license_tag' using errcode = '22023';
+end;
+$$;
+
+revoke all on function public.nutrition_assert_approved_license(text) from public, anon;
+grant execute on function public.nutrition_assert_approved_license(text) to authenticated, postgres, service_role;
+
 create or replace function public.nutrition_catalog_license_guard()
 returns trigger
 language plpgsql
@@ -95,7 +152,18 @@ security invoker
 set search_path = ''
 as $$
 begin
-  perform public.nutrition_assert_icbf_blocked(new.food_id, new.license_tag, new.composition_source);
+  perform public.nutrition_assert_icbf_blocked(
+    new.food_id,
+    new.license_tag,
+    concat_ws(
+      ' ',
+      new.composition_source,
+      pg_catalog.to_jsonb(new)->>'source_id',
+      pg_catalog.to_jsonb(new)->>'source_version',
+      pg_catalog.to_jsonb(new)->>'source_ref_code'
+    )
+  );
+  perform public.nutrition_assert_approved_license(new.license_tag);
   return new;
 end;
 $$;
@@ -231,7 +299,13 @@ begin
   perform public.nutrition_assert_icbf_blocked(
     v_food,
     coalesce(p_item->>'license_tag', ''),
-    coalesce(p_item->>'composition_source', '')
+    concat_ws(
+      ' ',
+      coalesce(p_item->>'composition_source', ''),
+      coalesce(p_item->>'source_id', ''),
+      coalesce(p_item->>'source_version', ''),
+      coalesce(p_item->>'source_ref_code', '')
+    )
   );
   if v_kcal is null or v_kcal < 0 then
     raise exception '400 calories_required' using errcode = '22023';
@@ -274,7 +348,11 @@ begin
     if not found then
       raise exception '400 invalid_catalog_reference' using errcode = '22023';
     end if;
-    perform public.nutrition_assert_icbf_blocked(v_cat.food_id, v_cat.license_tag, v_cat.composition_source);
+    perform public.nutrition_assert_icbf_blocked(
+      v_cat.food_id,
+      v_cat.license_tag,
+      concat_ws(' ', v_cat.composition_source, v_cat.source_id, v_cat.source_version, v_cat.source_ref_code)
+    );
     if coalesce(p_item->>'catalog_version', v_cat.catalog_version) is distinct from v_cat.catalog_version then
       raise exception '400 invalid_catalog_reference' using errcode = '22023';
     end if;
@@ -320,19 +398,26 @@ begin
       v_class := 'E3_ai_confirmed';
     else
       v_source := case when v_food like 'zync:%' then 'zync_recipe' else 'nutrition_db' end;
-      if v_prec = 'weighed_gram_ml' then
+      if v_prec in ('ai_visual_estimate', 'visual_estimate', 'unknown') then
+        v_class := 'E3_ai_confirmed';
+      elsif v_prec = 'weighed_gram_ml' then
         v_class := 'E1_reference_weighed';
-      else
+      elsif v_prec = 'household_unit' then
         v_class := 'E2_reference_household';
+      else
+        v_class := 'E3_ai_confirmed';
       end if;
     end if;
-  elsif v_claim = 'packaged_label_user' or coalesce(v_food, '') like 'custom:%' then
-    v_source := case when v_claim = 'packaged_label_user' then 'packaged_label_user' else 'user_manual' end;
-    if v_complete = 'full_macros' then
+  elsif v_claim = 'packaged_label_user' then
+    v_source := 'packaged_label_user';
+    if v_complete = 'full_macros' and v_prec in ('weighed_gram_ml', 'household_unit') then
       v_class := 'E2_reference_household';
     else
       v_class := 'E3_ai_confirmed';
     end if;
+  elsif coalesce(v_food, '') like 'custom:%' then
+    v_source := 'user_manual';
+    v_class := 'E3_ai_confirmed';
   else
     v_source := 'user_manual';
     v_class := 'E3_ai_confirmed';
@@ -349,7 +434,65 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 5. log_meal_event: increment Meal Memory use_count without mutating items
+-- 5. Reject photo bytes / data URIs in ledger payloads (recursive, case-insensitive)
+-- ---------------------------------------------------------------------------
+create or replace function public.nutrition_assert_no_photo_bytes(p jsonb)
+returns void
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+declare
+  v_key text;
+  v_val jsonb;
+  v_elem jsonb;
+  v_forbidden text[] := array[
+    'raw_photo_bytes',
+    'photo_bytes',
+    'photo_base64',
+    'image_base64',
+    'image_bytes',
+    'raw_jpeg'
+  ];
+begin
+  if p is null then
+    return;
+  end if;
+  if pg_catalog.jsonb_typeof(p) = 'null' then
+    return;
+  end if;
+  if pg_catalog.jsonb_typeof(p) = 'string' then
+    if (p #>> '{}') ilike '%data:image/%' then
+      raise exception '400 photo_bytes_forbidden' using errcode = '22023';
+    end if;
+    return;
+  end if;
+  if pg_catalog.jsonb_typeof(p) = 'array' then
+    for v_elem in select value from pg_catalog.jsonb_array_elements(p)
+    loop
+      perform public.nutrition_assert_no_photo_bytes(v_elem);
+    end loop;
+    return;
+  end if;
+  if pg_catalog.jsonb_typeof(p) = 'object' then
+    for v_key, v_val in select key, value from pg_catalog.jsonb_each(p)
+    loop
+      if lower(v_key) = any (v_forbidden)
+         and pg_catalog.jsonb_typeof(v_val) is distinct from 'null' then
+        raise exception '400 photo_bytes_forbidden' using errcode = '22023';
+      end if;
+      perform public.nutrition_assert_no_photo_bytes(v_val);
+    end loop;
+  end if;
+end;
+$$;
+
+revoke all on function public.nutrition_assert_no_photo_bytes(jsonb) from public, anon;
+grant execute on function public.nutrition_assert_no_photo_bytes(jsonb) to authenticated, postgres, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 6. log_meal_event: increment Meal Memory use_count without mutating items
 -- ---------------------------------------------------------------------------
 create or replace function public.log_meal_event(p_payload jsonb)
 returns jsonb
@@ -374,6 +517,7 @@ declare
   v_mem uuid;
 begin
   perform pg_advisory_xact_lock(hashtext('nutrition:' || v_uid::text));
+  perform public.nutrition_assert_no_photo_bytes(p_payload);
   v_meal_id := (p_payload->>'meal_id')::uuid;
   v_key := p_payload->>'idempotency_key';
   v_tz := coalesce(p_payload->>'recorded_timezone', 'America/Bogota');
@@ -456,7 +600,119 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 6. repeat_meal_memory: independent meal_id, never mutates template items
+-- 7. correct_meal_event: same photo-byte rejection as log_meal_event
+-- ---------------------------------------------------------------------------
+create or replace function public.correct_meal_event(p_payload jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := public.nutrition_require_uid();
+  v_hash text;
+  v_existing public.nutrition_ledger_events%rowtype;
+  v_latest public.nutrition_ledger_events%rowtype;
+  v_meal_id uuid;
+  v_key text;
+  v_expected integer;
+  v_items jsonb;
+  v_scan uuid;
+  v_now timestamptz := timezone('utc', now());
+  v_seq bigint;
+  v_event_id uuid;
+  v_local date;
+  v_tz text;
+  v_canon jsonb;
+  v_rev integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('nutrition:' || v_uid::text));
+  perform public.nutrition_assert_no_photo_bytes(p_payload);
+  v_meal_id := (p_payload->>'meal_id')::uuid;
+  v_key := p_payload->>'idempotency_key';
+  v_expected := (p_payload->>'expected_revision')::integer;
+  v_tz := coalesce(p_payload->>'recorded_timezone', 'America/Bogota');
+  v_local := (p_payload->>'local_date')::date;
+  if v_meal_id is null or v_key is null or v_expected is null then
+    raise exception '400 invalid_payload' using errcode = '22023';
+  end if;
+  perform public.nutrition_validate_local_date(v_local, v_tz);
+  v_scan := nullif(p_payload #>> '{scan_provenance,scan_id}', '')::uuid;
+  v_items := public.nutrition_derive_items(p_payload->'items', v_uid, v_scan);
+  v_canon := jsonb_build_object(
+    'meal_id', v_meal_id,
+    'expected_revision', v_expected,
+    'local_date', v_local,
+    'recorded_timezone', v_tz,
+    'eaten_at', p_payload->'eaten_at',
+    'slot', p_payload->>'slot',
+    'items', v_items,
+    'scan_provenance', p_payload->'scan_provenance'
+  );
+  v_hash := public.nutrition_payload_hash(v_canon);
+
+  select * into v_existing
+    from public.nutrition_ledger_events
+   where user_id = v_uid and idempotency_key = v_key;
+  if found then
+    if v_existing.payload_hash is distinct from v_hash then
+      raise exception '409 idempotency_conflict' using errcode = 'P0409';
+    end if;
+    return jsonb_build_object(
+      'event_id', v_existing.event_id,
+      'meal_id', v_existing.meal_id,
+      'meal_revision', v_existing.meal_revision,
+      'recorded_at', v_existing.recorded_at,
+      'seq', v_existing.seq,
+      'idempotent_replay', true
+    );
+  end if;
+
+  v_latest := public.nutrition_latest_meal(v_uid, v_meal_id);
+  if v_latest.event_id is null or v_latest.user_id is distinct from v_uid then
+    raise exception '403 forbidden' using errcode = '42501';
+  end if;
+  if v_latest.event_type = 'meal_voided' then
+    raise exception '409 meal_voided' using errcode = 'P0409';
+  end if;
+  if v_latest.meal_revision is distinct from v_expected then
+    raise exception '409 revision_conflict' using errcode = 'P0409';
+  end if;
+
+  v_rev := v_latest.meal_revision + 1;
+  v_seq := public.nutrition_next_seq(v_uid);
+  v_event_id := gen_random_uuid();
+  insert into public.nutrition_ledger_events (
+    event_id, user_id, event_type, recorded_at, seq, idempotency_key,
+    local_date, timezone, source, nutrition_rule_set_version, payload,
+    payload_hash, meal_id, meal_revision
+  ) values (
+    v_event_id, v_uid, 'meal_corrected', v_now, v_seq, v_key,
+    v_local, v_tz, 'player_confirmed', 'nutrition-rules-1.1.0', v_canon,
+    v_hash, v_meal_id, v_rev
+  );
+  perform public.nutrition_invalidate_affirmed_day(v_uid, v_local, v_tz, 'subsequent_meal_correction');
+  if v_latest.local_date is distinct from v_local then
+    perform public.nutrition_invalidate_affirmed_day(
+      v_uid,
+      v_latest.local_date,
+      coalesce(v_latest.timezone, v_tz),
+      'subsequent_meal_correction'
+    );
+  end if;
+  return jsonb_build_object(
+    'event_id', v_event_id,
+    'meal_id', v_meal_id,
+    'meal_revision', v_rev,
+    'recorded_at', v_now,
+    'seq', v_seq,
+    'idempotent_replay', false
+  );
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 8. repeat_meal_memory: independent meal_id, never mutates template items
 -- ---------------------------------------------------------------------------
 create or replace function public.repeat_meal_memory(p_payload jsonb)
 returns jsonb
@@ -546,9 +802,17 @@ begin
   perform public.nutrition_assert_icbf_blocked(
     v_id,
     p_row->>'license_tag',
-    p_row->>'composition_source'
+    concat_ws(
+      ' ',
+      p_row->>'composition_source',
+      p_row->>'source_id',
+      p_row->>'source_version',
+      p_row->>'source_ref_code'
+    )
   );
-  if current_user in ('authenticated', 'anon') then
+  perform public.nutrition_assert_approved_license(p_row->>'license_tag');
+  if pg_catalog.current_setting('role', true) in ('authenticated', 'anon')
+     or session_user in ('authenticated', 'anon') then
     raise exception '403 forbidden' using errcode = '42501';
   end if;
   insert into public.food_catalog_items (
@@ -593,6 +857,8 @@ grant execute on function public.nutrition_ingest_catalog_item(jsonb) to postgre
 
 revoke all on function public.log_meal_event(jsonb) from public, anon;
 grant execute on function public.log_meal_event(jsonb) to authenticated, service_role;
+revoke all on function public.correct_meal_event(jsonb) from public, anon;
+grant execute on function public.correct_meal_event(jsonb) to authenticated, service_role;
 revoke all on function public.nutrition_derive_item(jsonb, uuid) from public, anon;
 grant execute on function public.nutrition_derive_item(jsonb, uuid) to postgres, service_role;
 

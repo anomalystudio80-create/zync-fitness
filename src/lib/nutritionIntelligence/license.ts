@@ -12,18 +12,13 @@ export const AUTHORIZED_INGESTION_LICENSES: readonly LicenseTag[] = [
   "user_transcribed_label",
 ];
 
-export const BLOCKED_COMPOSITION_SOURCES = [
-  "icbf_tcac_2018",
-  "icbf_tcac",
-  "tabla_icbf",
-] as const;
-
 export type CatalogIngestDraft = {
   food_id: string;
   license_tag: string;
   composition_source: string;
   source_id?: string | null;
   source_version?: string | null;
+  source_ref_code?: string | null;
 };
 
 export class ICBFAuthorizationError extends Error {
@@ -34,32 +29,70 @@ export class ICBFAuthorizationError extends Error {
   }
 }
 
+export class InvalidLicenseTagError extends Error {
+  readonly code = "400 invalid_license_tag" as const;
+  constructor(tag: string) {
+    super(`400 invalid_license_tag: ${tag}`);
+    this.name = "InvalidLicenseTagError";
+  }
+}
+
 export function isIcbfAuthorized(): boolean {
   return ICBF_TCAC_2018_AUTHORIZED;
 }
 
+/** Trim, lowercase, strip combining marks, collapse separators to spaces. */
+export function foldProvenance(value: string | null | undefined): string {
+  return (value ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function provenanceBlob(draft: CatalogIngestDraft): string {
+  return [
+    draft.food_id,
+    draft.license_tag,
+    draft.composition_source,
+    draft.source_id,
+    draft.source_version,
+    draft.source_ref_code,
+  ]
+    .map(foldProvenance)
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * Substring match on folded provenance: icbf, tcac, or
+ * "tabla de composicion" (accent-normalized).
+ */
 export function looksLikeIcbf(draft: CatalogIngestDraft): boolean {
-  const id = draft.food_id.toLowerCase();
-  const source = draft.composition_source.toLowerCase();
-  const tag = draft.license_tag.toLowerCase();
-  return (
-    id.startsWith("icbf:") ||
-    tag === "icbf_authorized" ||
-    source.includes("icbf") ||
-    BLOCKED_COMPOSITION_SOURCES.includes(source as (typeof BLOCKED_COMPOSITION_SOURCES)[number])
-  );
+  const blob = provenanceBlob(draft);
+  return blob.includes("icbf") || blob.includes("tcac") || blob.includes("tabla de composicion");
+}
+
+export function isApprovedIngestLicense(tag: string): boolean {
+  const folded = foldProvenance(tag).replace(/ /g, "_");
+  return (AUTHORIZED_INGESTION_LICENSES as readonly string[]).includes(folded);
 }
 
 /**
  * Hard NPD-2 gate. Written ICBF authorization is locked false in V1.
- * Rejects icbf_authorized / icbf:* / icbf_tcac_2018 drafts.
+ * Rejects ICBF/TCAC/tabla-de-composicion variants and unknown license tags.
  */
 export function assertCatalogIngestAllowed(draft: CatalogIngestDraft): void {
   if (looksLikeIcbf(draft) && !isIcbfAuthorized()) {
     throw new ICBFAuthorizationError();
   }
-  if (draft.license_tag === "icbf_authorized" && !isIcbfAuthorized()) {
-    throw new ICBFAuthorizationError();
+  if (!isApprovedIngestLicense(draft.license_tag)) {
+    if (looksLikeIcbf({ ...draft, food_id: "", composition_source: "", source_id: draft.license_tag })) {
+      throw new ICBFAuthorizationError();
+    }
+    throw new InvalidLicenseTagError(draft.license_tag);
   }
 }
 

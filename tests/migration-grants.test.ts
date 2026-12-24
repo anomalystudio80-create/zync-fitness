@@ -109,6 +109,11 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
     /revoke all on function public\.nutrition_ingest_catalog_item\(jsonb\) from public, anon, authenticated/,
   );
   assert.match(n3, /grant execute on function public\.nutrition_ingest_catalog_item\(jsonb\) to postgres, service_role/);
+  assert.match(n3, /current_setting\('role', true\)/);
+  assert.doesNotMatch(n3, /if current_user in \('authenticated', 'anon'\)/);
+  assert.match(n3, /400 photo_bytes_forbidden/);
+  assert.match(n3, /400 invalid_license_tag/);
+  assert.match(n3, /nutrition_assert_no_photo_bytes/);
   assert.doesNotMatch(n3, /icbf_tcac_2018['"]?\s*,\s*true/);
   assert.match(n1, /invalid_target_source/);
   assert.match(n1, /before insert or update on public\.users/i);
