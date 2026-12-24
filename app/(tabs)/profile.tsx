@@ -57,6 +57,8 @@ import {
   type SessionMinutes,
 } from "@/types/database";
 import { useI18n } from "@/i18n";
+import type { CalorieVisibilityMode } from "@/lib/nutritionIntelligence/types";
+import { readCalorieVisibility, writeCalorieVisibility } from "@/lib/nutritionIntelligence/prefs";
 import { openCustomRoutinePaywall } from "@/lib/routines/paywallNav";
 import { CreatorCodeSheet } from "@/components/referrals/CreatorCodeSheet";
 import { useSubscription } from "@/lib/subscription";
@@ -93,6 +95,7 @@ export default function ProfileScreen() {
     profile?.height_cm ?? null,
   );
   const [unit, setUnit] = useState<WeightUnit>("kg");
+  const [calorieMode, setCalorieMode] = useState<CalorieVisibilityMode>("standard");
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [replaying, setReplaying] = useState(false);
@@ -105,6 +108,7 @@ export default function ProfileScreen() {
     void readLocalPrefs(session.userId).then((prefs) => {
       setUnit(prefs.weightUnit);
     });
+    void readCalorieVisibility(session.userId).then(setCalorieMode);
   }, [session?.userId]);
 
   useEffect(() => {
@@ -482,6 +486,22 @@ export default function ProfileScreen() {
               value={language}
               onChange={(option) => void setLanguage(option)}
             />
+
+            <SectionHeading label={t("nutrition.visibility")} style={{ marginTop: 26 }} />
+            <Segmented
+              accessibilityLabel={t("nutrition.visibility")}
+              options={[
+                { value: "standard", label: t("nutrition.visibilityStandard") },
+                { value: "macros_only", label: t("nutrition.visibilityMacros") },
+                { value: "qualitative", label: t("nutrition.visibilityQualitative") },
+              ]}
+              value={calorieMode}
+              onChange={(option) => {
+                setCalorieMode(option);
+                if (session) void writeCalorieVisibility(session.userId, option);
+              }}
+            />
+            <Body style={{ marginTop: 8, fontSize: 13, color: ZYNC.ghost }}>{t("nutrition.visibilityHint")}</Body>
 
             {error || protocolError ? (
               <InlineError message={(error ?? protocolError) as string} style={{ marginTop: 16 }} />

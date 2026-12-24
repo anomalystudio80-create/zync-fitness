@@ -1,5 +1,5 @@
 import { FOOD_CATALOG_SEED, type FoodCatalogSeedRow } from "@/lib/nutritionIntelligence/catalogSeed";
-import { looksLikeIcbf } from "@/lib/nutritionIntelligence/license";
+import { compactProvenance, looksLikeIcbf } from "@/lib/nutritionIntelligence/license";
 import { round1 } from "@/lib/nutritionIntelligence/math";
 import { foldFoodText } from "@/lib/fuel/foods";
 import { NUTRITION_CATALOG_VERSION } from "@/lib/nutritionIntelligence/versions";
@@ -68,7 +68,8 @@ export function lookupCatalog(input: {
   const catalog = input.catalog ?? FOOD_CATALOG_SEED;
   const folded = foldFoodText(input.query);
   if (!folded) return { status: "unresolved", hits: [], reason: "no_match" };
-  if (folded.startsWith("icbf:") || folded.includes("icbf")) {
+  const compactQuery = compactProvenance(input.query);
+  if (folded.startsWith("icbf:") || folded.includes("icbf") || compactQuery.includes("icbf") || compactQuery.includes("tcac")) {
     return { status: "unresolved", hits: [], reason: "icbf_blocked" };
   }
 

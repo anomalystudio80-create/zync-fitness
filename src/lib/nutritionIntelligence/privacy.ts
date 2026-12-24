@@ -7,6 +7,9 @@ export const MEAL_PHOTO_RETENTION = {
   default_ttl_hours: 24,
   user_controlled_deletion: true,
   storage_bucket: null,
+  log_raw_bytes: false,
+  telemetry_allows_data_uri: false,
+  error_reporting_allows_photo_bytes: false,
 } as const;
 
 export type MealPhotoRetentionPolicy = typeof MEAL_PHOTO_RETENTION;
@@ -55,7 +58,8 @@ export function buildScanSessionMeta(input: {
 }
 
 function isForbiddenPhotoKey(key: string): boolean {
-  return (FORBIDDEN_PHOTO_KEYS as readonly string[]).includes(key.trim().toLowerCase());
+  const folded = key.trim().toLowerCase();
+  return (FORBIDDEN_PHOTO_KEYS as readonly string[]).includes(folded);
 }
 
 function walkPhotoBytes(value: unknown): void {
@@ -84,6 +88,28 @@ function walkPhotoBytes(value: unknown): void {
  */
 export function assertNoPhotoBytesInLedger(payload: unknown): void {
   walkPhotoBytes(payload ?? {});
+}
+
+/** Logs, telemetry, and error reports must never carry raw bytes or data URIs. */
+export function redactPhotoLog(payload: unknown): Record<string, unknown> {
+  assertNoPhotoBytesInLedger(payload);
+  if (payload == null || typeof payload !== "object" || Array.isArray(payload)) {
+    return { kind: "ephemeral_metadata", raw_photo_bytes: null };
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(payload as Record<string, unknown>)) {
+    if (isForbiddenPhotoKey(key)) {
+      out[key] = null;
+      continue;
+    }
+    if (typeof child === "string" && child.toLowerCase().includes("data:image/")) {
+      throw new Error("400 photo_bytes_forbidden");
+    }
+    out[key] = child;
+  }
+  out.raw_photo_bytes = null;
+  out.payload_kind = "ephemeral_metadata";
+  return out;
 }
 
 export function scanSessionExpired(meta: ScanSessionMeta, now: Date = new Date()): boolean {

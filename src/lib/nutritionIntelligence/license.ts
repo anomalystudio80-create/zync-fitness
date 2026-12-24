@@ -41,38 +41,52 @@ export function isIcbfAuthorized(): boolean {
   return ICBF_TCAC_2018_AUTHORIZED;
 }
 
-/** Trim, lowercase, strip combining marks, collapse separators to spaces. */
+/** Format / zero-width / bidi / variation-selector characters stripped before ICBF checks. */
+const FORMAT_CHARS =
+  /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\uFE00-\uFE0F\p{Cf}]/gu;
+
+/**
+ * NFKC (fullwidth → ASCII), strip invisible/format chars, drop combining
+ * marks, lowercase, collapse non-alphanumerics to spaces.
+ */
 export function foldProvenance(value: string | null | undefined): string {
   return (value ?? "")
-    .trim()
-    .toLowerCase()
+    .normalize("NFKC")
+    .replace(FORMAT_CHARS, "")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
+    .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
 
+/** Same fold with separators removed so `I C B F` and `ic\u200bbf` match `icbf`. */
+export function compactProvenance(value: string | null | undefined): string {
+  return foldProvenance(value).replace(/[^a-z0-9]/g, "");
+}
+
 function provenanceBlob(draft: CatalogIngestDraft): string {
-  return [
-    draft.food_id,
-    draft.license_tag,
-    draft.composition_source,
-    draft.source_id,
-    draft.source_version,
-    draft.source_ref_code,
-  ]
-    .map(foldProvenance)
-    .filter(Boolean)
-    .join(" ");
+  return compactProvenance(
+    [
+      draft.food_id,
+      draft.license_tag,
+      draft.composition_source,
+      draft.source_id,
+      draft.source_version,
+      draft.source_ref_code,
+    ]
+      .filter((part) => part != null && String(part).length > 0)
+      .join(" "),
+  );
 }
 
 /**
- * Substring match on folded provenance: icbf, tcac, or
- * "tabla de composicion" (accent-normalized).
+ * Substring match on compacted provenance: icbf, tcac, or
+ * tabladecomposicion (accent-normalized, separators stripped).
  */
 export function looksLikeIcbf(draft: CatalogIngestDraft): boolean {
   const blob = provenanceBlob(draft);
-  return blob.includes("icbf") || blob.includes("tcac") || blob.includes("tabla de composicion");
+  return blob.includes("icbf") || blob.includes("tcac") || blob.includes("tabladecomposicion");
 }
 
 export function isApprovedIngestLicense(tag: string): boolean {

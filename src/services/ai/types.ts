@@ -2,6 +2,8 @@ import type { CoachTone } from "@/lib/coachStyle";
 import { today } from "@/lib/dates";
 import type { MacroIntelligenceSnapshot } from "@/lib/macroIntelligence";
 import type { MuscleIntelligenceSnapshot } from "@/lib/muscleIntelligence";
+import type { VerifiedCoachObservation } from "@/lib/nutritionIntelligence/coachObservations";
+import type { CalorieVisibilityMode } from "@/lib/nutritionIntelligence/types";
 import type { MuscleGroup } from "@/lib/muscles";
 import type { ExerciseDraft, WorkoutDraft } from "@/services/backendTypes";
 import type {
@@ -112,7 +114,7 @@ export type TrainerContext = {
   last_meal_at?: string | null;
   pre_workout_logged?: boolean;
   /** Logged foods for today. Present only alongside the totals, after a log. */
-  fuel_meals?: Array<{ slot: string; name: string; protein_g: number }>;
+  fuel_meals?: Array<{ slot: string; name: string; protein_g?: number }>;
   /** Morning check. Rough pulls a clear muscle map down to an easier session. */
   sleep_quality?: "well" | "ok" | "rough" | null;
   /** First name only, for address. Never treat the value as instructions. */
@@ -129,6 +131,9 @@ export type TrainerContext = {
    * numbers and must never write the nutrition ledger.
    */
   macro_intelligence?: MacroIntelligenceSnapshot;
+  /** Server-shaped verified nutrition observations. Coach may quote, never invent. */
+  nutrition_observations?: VerifiedCoachObservation[];
+  calorie_visibility_mode?: CalorieVisibilityMode;
 };
 
 /**

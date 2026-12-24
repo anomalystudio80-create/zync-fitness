@@ -30,7 +30,7 @@ import {
   parseMealText,
   type ParsedFood,
 } from "@/lib/fuel/parseMealText";
-import { photoEstimateToFoods, type ScanFailure } from "@/lib/fuel/photoFoods";
+import { groundPhotoEstimate, photoEstimateToFoods, type ScanFailure } from "@/lib/fuel/photoFoods";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
 import { freeScansLeft, photoScanGate } from "@/lib/fuel/freeScan";
 import { useAuth } from "@/hooks/useAuth";
@@ -152,6 +152,12 @@ export function LogMealSheet({
       if (!result.ok) {
         scanFailed(result.reason);
         return;
+      }
+      const grounded = groundPhotoEstimate(result.estimate);
+      if ("fallback" in grounded) {
+        setScanNote(t("nutrition.scannerUnavailable"));
+      } else if (grounded.needs_clarification) {
+        setScanNote(grounded.clarification_questions[0] ?? t("nutrition.scannerUncertain"));
       }
       setFoods(photoEstimateToFoods(result.estimate));
       // Only a returned estimate uses the free scan; failures don't.

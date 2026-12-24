@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -5,6 +6,7 @@ import { Text } from "@/components/ui/ScaledText";
 
 import { LogMealSheet } from "@/components/fuel/LogMealSheet";
 import { MacrosCompleteModal } from "@/components/fuel/MacrosCompleteModal";
+import { NutritionDashboard } from "@/components/nutrition/NutritionDashboard";
 import { markDailyFlag, readDailyFlag } from "@/lib/dailyFlags";
 import { macroRings, macrosComplete, shouldShowMacroComplete, type MacroRing } from "@/lib/fuel/macroComplete";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -14,12 +16,12 @@ import { EmptyState, ErrorState, InlineError } from "@/components/ui/StateViews"
 import { GradientButton } from "@/components/ui/GradientButton";
 import { PageHeader } from "@/components/ui/SectionHeading";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { Body, Heading, Label } from "@/components/ui/Typography";
+import { Body, Label } from "@/components/ui/Typography";
 import { useAuth } from "@/hooks/useAuth";
 import { useSplitTheme } from "@/hooks/SplitThemeProvider";
 import { useTodayBoard } from "@/hooks/TodayBoardProvider";
 import { useUserProfile } from "@/hooks/UserProfileProvider";
-import { formatHudDate, today } from "@/lib/dates";
+import { addDays, formatHudDate, today } from "@/lib/dates";
 import { TYPE } from "@/lib/fonts";
 import {
   mealReadyToSave,
@@ -29,13 +31,20 @@ import { fuelDraftsFromFoods } from "@/lib/fuel/saveMeal";
 import { sumFuelDay } from "@/lib/fuel/totals";
 import { afterSessionFoods, beforeSessionFoods } from "@/lib/fuel/suggestions";
 import { foodDisplayName } from "@/lib/fuel/displayName";
+import { createId } from "@/lib/id";
 import { computeFuelTarget, type ComputedFuelTarget } from "@/lib/fuel/targets";
 import { describeReadiness } from "@/lib/readiness";
 import { ZYNC } from "@/lib/theme";
+import { hidesCalories, hidesMacros } from "@/lib/nutritionIntelligence/calorieVisibility";
+import { buildNutritionDashboard } from "@/lib/nutritionIntelligence/dashboard";
+import { n1EventsFromFuel } from "@/lib/nutritionIntelligence/fromFuel";
+import { buildRepeatMealPayload, memoryStorageKey, type MealMemoryTemplateV1 } from "@/lib/nutritionIntelligence/mealMemory";
+import { readCalorieVisibility } from "@/lib/nutritionIntelligence/prefs";
 import {
   addFuelEntries,
   deleteFuelEntry,
   fetchFuelEntries,
+  fetchFuelEntriesInRange,
   fetchFuelTarget,
 } from "@/services/database";
 import type { FuelEntry, FuelSlot, FuelSource, FuelTarget } from "@/types/database";
@@ -67,6 +76,10 @@ export default function FuelScreen() {
   } = useTodayBoard();
   const [savedTarget, setSavedTarget] = useState<FuelTarget | null>(null);
   const [entries, setEntries] = useState<FuelEntry[]>([]);
+  const [weekEntries, setWeekEntries] = useState<FuelEntry[]>([]);
+  const [calorieMode, setCalorieMode] = useState<"standard" | "macros_only" | "qualitative">("standard");
+  const [memories, setMemories] = useState<MealMemoryTemplateV1[]>([]);
+  const [repeatingId, setRepeatingId] = useState<string | null>(null);
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [logSlot, setLogSlot] = useState<FuelSlot | null>(null);
   const [preset, setPreset] = useState<ParsedFood[] | null>(null);
@@ -80,12 +93,23 @@ export default function FuelScreen() {
       return;
     }
     try {
-      const [target, rows] = await Promise.all([
+      const day = today();
+      const [target, rows, week, modeRaw] = await Promise.all([
         fetchFuelTarget(session.userId),
-        fetchFuelEntries(session.userId, today()),
+        fetchFuelEntries(session.userId, day),
+        fetchFuelEntriesInRange(session.userId, addDays(day, -6), day),
+        readCalorieVisibility(session.userId),
       ]);
       setSavedTarget(target);
       setEntries(rows);
+      setWeekEntries(week);
+      setCalorieMode(modeRaw);
+      try {
+        const raw = await AsyncStorage.getItem(memoryStorageKey(session.userId));
+        setMemories(raw ? (JSON.parse(raw) as MealMemoryTemplateV1[]) : []);
+      } catch {
+        setMemories([]);
+      }
       setSchemaMissing(false);
     } catch (error) {
       if (isMissingFuelTable(error)) setSchemaMissing(true);
@@ -121,11 +145,12 @@ export default function FuelScreen() {
   useEffect(() => {
     if (!session || !target || macroShownOn === undefined || logSlot || macroReward) return;
     const day = today();
+    if (hidesCalories(calorieMode)) return;
     if (!shouldShowMacroComplete({ complete: macrosComplete(eaten, target), today: day, shownOn: macroShownOn })) return;
     setMacroShownOn(day);
     setMacroReward(macroRings(eaten, target));
     void markDailyFlag(session.userId, "macros-complete", day);
-  }, [eaten, logSlot, macroReward, macroShownOn, session, target]);
+  }, [calorieMode, eaten, logSlot, macroReward, macroShownOn, session, target]);
   const readiness = useMemo(
     () =>
       describeReadiness({
@@ -208,6 +233,58 @@ export default function FuelScreen() {
     }
   };
 
+  const hideKcal = hidesCalories(calorieMode);
+  const hideMacro = hidesMacros(calorieMode);
+  const dashboard = useMemo(() => {
+    if (!session) return null;
+    return buildNutritionDashboard({
+      userId: session.userId,
+      events: n1EventsFromFuel({
+        userId: session.userId,
+        entries: weekEntries,
+        target: savedTarget,
+      }),
+      localDate: today(),
+      mode: calorieMode,
+      objective: profile?.objective,
+    });
+  }, [calorieMode, profile?.objective, savedTarget, session, weekEntries]);
+
+  const repeatMemory = async (memory: MealMemoryTemplateV1) => {
+    if (!session || repeatingId) return;
+    setRepeatingId(memory.meal_memory_id);
+    try {
+      const mealId = createId();
+      const payload = buildRepeatMealPayload(memory, {
+        meal_memory_id: memory.meal_memory_id,
+        meal_id: mealId,
+        local_date: today(),
+        recorded_timezone: "America/Bogota",
+        eaten_at: new Date().toISOString(),
+        slot: memory.default_slot ?? "lunch",
+        scale: 1,
+        idempotency_key: `meal_logged:${mealId}`,
+      });
+      await addFuelEntries(
+        session.userId,
+        payload.items.map((row) => ({
+          date: payload.local_date,
+          slot: payload.slot,
+          name: row.name,
+          calories: row.calories,
+          protein_g: row.protein_g ?? 0,
+          carbs_g: row.carbs_g ?? 0,
+          fat_g: row.fat_g ?? 0,
+          grams: row.grams,
+          source: "template" as const,
+        })),
+      );
+      await load();
+    } finally {
+      setRepeatingId(null);
+    }
+  };
+
   return (
     <Screen edges={{ bottom: false }} glow="data">
       <ScrollView
@@ -230,6 +307,16 @@ export default function FuelScreen() {
                 <InlineError message={saveError} />
               </View>
             ) : null}
+            {dashboard ? (
+              <View className="mt-4 px-5">
+                <NutritionDashboard
+                  model={dashboard}
+                  memories={memories}
+                  onRepeatMemory={(memory) => void repeatMemory(memory)}
+                  repeatingId={repeatingId}
+                />
+              </View>
+            ) : null}
             <View className="mt-4 px-5">
               <SurfaceCard className="px-4 py-4">
                 {!target ? (
@@ -246,19 +333,28 @@ export default function FuelScreen() {
                       <ProgressRing
                         size={84}
                         stroke={9}
-                        progress={target.calories > 0 ? Math.min(1, eaten.calories / target.calories) : 0}
-                        glow={overBy <= 0 && eaten.calories >= target.calories * 0.95}
+                        progress={hideKcal ? 0 : target.calories > 0 ? Math.min(1, eaten.calories / target.calories) : 0}
+                        glow={!hideKcal && overBy <= 0 && eaten.calories >= target.calories * 0.95}
                         colors={[theme.a, theme.b]}
                         glowColor={theme.a}
                       >
-                        <MaterialCommunityIcons name="fire" size={24} color={overBy > 0 ? ZYNC.ember : theme.hi} />
+                        <MaterialCommunityIcons name="fire" size={24} color={overBy > 0 && !hideKcal ? ZYNC.ember : theme.hi} />
                       </ProgressRing>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.hero}>
-                      {overBy > 0 ? t("fuel.overBy", { n: overBy }) : t("fuel.left", { n: Math.max(0, target.calories - eaten.calories) })}
+                    <Text
+                      style={styles.hero}
+                      accessibilityLabel={hideKcal ? t("nutrition.a11yHidden") : undefined}
+                    >
+                      {hideKcal
+                        ? t("nutrition.energyHidden")
+                        : overBy > 0
+                          ? t("fuel.overBy", { n: overBy })
+                          : t("fuel.left", { n: Math.max(0, target.calories - eaten.calories) })}
                     </Text>
                     <Body style={styles.note}>
-                      {overBy > 0
+                      {hideKcal
+                        ? t("nutrition.visibilityHint")
+                        : overBy > 0
                           ? t("fuel.overNote")
                           : approximate
                             ? t("fuel.approxNote")
@@ -273,6 +369,7 @@ export default function FuelScreen() {
                     ) : null}
                       </View>
                     </View>
+                    {hideMacro ? null : (
                     <View className="mt-4 gap-2.5">
                       <MacroBar
                         label={t("fuel.protein")}
@@ -293,7 +390,8 @@ export default function FuelScreen() {
                         tint={ZYNC.ghost}
                       />
                     </View>
-                    {proteinShort ? (
+                    )}
+                    {proteinShort && !hideMacro ? (
                       <Body style={styles.note}>
                         {t("fuel.proteinShort", { day: selectedProtocolDay })}
                       </Body>
@@ -318,6 +416,7 @@ export default function FuelScreen() {
                 <SuggestCard
                   title={t("fuel.slot.pre_workout")}
                   foods={beforeFoods}
+                  hideKcal={hideKcal}
                   onLog={() => openLog("pre_workout", beforeFoods)}
                 />
               </View>
@@ -328,6 +427,7 @@ export default function FuelScreen() {
                 <SuggestCard
                   title={t("fuel.slot.post_workout")}
                   foods={afterFoods}
+                  hideKcal={hideKcal}
                   onLog={() => openLog("post_workout", afterFoods)}
                 />
               </View>
@@ -339,6 +439,7 @@ export default function FuelScreen() {
                   key={slot}
                   slot={slot}
                   entries={entries.filter((entry) => entry.slot === slot)}
+                  hideKcal={hideKcal}
                   onAdd={() => openLog(slot)}
                   onRemove={(id) => void remove(id)}
                 />
@@ -353,6 +454,7 @@ export default function FuelScreen() {
                     (entry) =>
                       entry.slot === "pre_workout" || entry.slot === "post_workout",
                   )}
+                  hideKcal={hideKcal}
                   onRemove={(id) => void remove(id)}
                 />
               ) : null}
@@ -386,10 +488,12 @@ function SuggestCard({
   title,
   foods,
   onLog,
+  hideKcal = false,
 }: {
   title: string;
   foods: ParsedFood[];
   onLog: () => void;
+  hideKcal?: boolean;
 }) {
   return (
     <SurfaceCard className="px-4 py-4">
@@ -399,9 +503,11 @@ function SuggestCard({
           <Body key={food.name} style={{ fontSize: 13 }}>
             {foodDisplayName(food.name)}
             <Text style={{ color: ZYNC.ghost }}>
-              {food.calories == null
-                ? `  ${t("fuel.kcalUnknown")}`
-                : `  ${food.calories} kcal`}
+              {hideKcal
+                ? `  ${t("nutrition.energyHidden")}`
+                : food.calories == null
+                  ? `  ${t("fuel.kcalUnknown")}`
+                  : `  ${food.calories} kcal`}
             </Text>
           </Body>
         ))}
@@ -423,12 +529,14 @@ function MealSection({
   entries,
   onAdd,
   onRemove,
+  hideKcal = false,
 }: {
   slot: FuelSlot;
   title?: string;
   entries: FuelEntry[];
   onAdd?: () => void;
   onRemove: (id: string) => void;
+  hideKcal?: boolean;
 }) {
   return (
     <SurfaceCard className="px-4 py-3">
@@ -449,12 +557,14 @@ function MealSection({
               {foodDisplayName(entry.name)}
             </Body>
             <Body style={{ fontSize: 12, color: ZYNC.ghost }}>
-              {entry.source === "manual" &&
-              entry.protein_g === 0 &&
-              entry.carbs_g === 0 &&
-              entry.fat_g === 0
-                ? `${entry.calories} kcal · ${t("fuel.macrosAwaiting")}`
-                : `${entry.calories} kcal`}
+              {hideKcal
+                ? t("nutrition.energyHidden")
+                : entry.source === "manual" &&
+                    entry.protein_g === 0 &&
+                    entry.carbs_g === 0 &&
+                    entry.fat_g === 0
+                  ? `${entry.calories} kcal · ${t("fuel.macrosAwaiting")}`
+                  : `${entry.calories} kcal`}
             </Body>
             <Pressable accessibilityRole="button" onPress={() => onRemove(entry.id)} hitSlop={6}>
               <Text style={styles.remove}>{t("fuel.remove")}</Text>

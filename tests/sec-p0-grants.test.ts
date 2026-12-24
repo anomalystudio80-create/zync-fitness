@@ -15,8 +15,8 @@ import {
   USER_B,
 } from "./pgHarness.ts";
 
-const P0 = path.join(ROOT, "supabase/migrations/20261223120000_sec_p0_privilege_remediation.sql");
-const ROLLBACK = path.join(ROOT, "supabase/rollbacks/20261223120000_sec_p0_privilege_remediation_rollback.sql");
+const P0 = path.join(ROOT, "supabase/migrations/20261224042630_sec_p0_privilege_remediation.sql");
+const ROLLBACK = path.join(ROOT, "supabase/rollbacks/20261224042630_sec_p0_privilege_remediation_rollback.sql");
 
 const db = createTestDb("zync_secp0");
 after(() => dropTestDb(db));

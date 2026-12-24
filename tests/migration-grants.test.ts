@@ -54,11 +54,11 @@ test("premium entitlements migration is service-role only and not marked applied
 
 test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_rd_approved false", () => {
   const p0 = readFileSync(
-    path.join(root, "supabase/migrations/20261223120000_sec_p0_privilege_remediation.sql"),
+    path.join(root, "supabase/migrations/20261224042630_sec_p0_privilege_remediation.sql"),
     "utf8",
   );
   const n1 = readFileSync(
-    path.join(root, "supabase/migrations/20261223120100_nutrition_n1_infrastructure.sql"),
+    path.join(root, "supabase/migrations/20261224050100_nutrition_n1_infrastructure.sql"),
     "utf8",
   );
   assert.match(p0, /NOT APPLIED LIVE/);
@@ -74,7 +74,7 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.match(n1, /create or replace function public\.set_nutrition_safety_attestation/);
   assert.doesNotMatch(n1, /restrictive_targets_rd_approved\s*=\s*true/);
   const n2 = readFileSync(
-    path.join(root, "supabase/migrations/20261223120200_nutrition_n2_intelligence_engine.sql"),
+    path.join(root, "supabase/migrations/20261224050200_nutrition_n2_intelligence.sql"),
     "utf8",
   );
   assert.match(n2, /NOT APPLIED LIVE/);
@@ -89,7 +89,7 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.doesNotMatch(n2, /restrictive_targets_rd_approved\s*=\s*true/);
   assert.match(n2, /revoke all on table public\.nutrition_safety_write_tickets from public, anon, authenticated/);
   const n3 = readFileSync(
-    path.join(root, "supabase/migrations/20261223120300_nutrition_n3_food_intelligence.sql"),
+    path.join(root, "supabase/migrations/20261224050300_nutrition_n3_food_intelligence.sql"),
     "utf8",
   );
   assert.match(n3, /NOT APPLIED LIVE/);
@@ -115,10 +115,25 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.match(n3, /400 invalid_license_tag/);
   assert.match(n3, /nutrition_assert_no_photo_bytes/);
   assert.doesNotMatch(n3, /icbf_tcac_2018['"]?\s*,\s*true/);
+  const n4 = readFileSync(
+    path.join(root, "supabase/migrations/20261224050400_nutrition_n4_hardening.sql"),
+    "utf8",
+  );
+  assert.match(n4, /NOT APPLIED LIVE/);
+  assert.match(n4, /nutrition_compact_provenance/);
+  assert.match(n4, /nutrition_strip_format_chars/);
+  assert.match(n4, /normalize\(coalesce\(p_text, ''\), NFKC\)/);
+  assert.match(n4, /tabladecomposicion/);
+  assert.match(n4, /nutrition_flatten_jsonb_text/);
+  assert.match(n4, /nutrition_assert_untrusted_json/);
+  assert.match(n4, /set search_path = ''/);
+  assert.match(n4, /revoke all on function public\.nutrition_compact_provenance\(text\) from public, anon/);
+  assert.doesNotMatch(n4, /restrictive_targets_rd_approved\s*=\s*true/);
+  assert.doesNotMatch(n4, /icbf_tcac_2018['"]?\s*,\s*true/);
   assert.match(n1, /invalid_target_source/);
   assert.match(n1, /before insert or update on public\.users/i);
   const rollback = readFileSync(
-    path.join(root, "supabase/rollbacks/20261223120000_sec_p0_privilege_remediation_rollback.sql"),
+    path.join(root, "supabase/rollbacks/20261224042630_sec_p0_privilege_remediation_rollback.sql"),
     "utf8",
   );
   assert.doesNotMatch(

@@ -29,6 +29,10 @@ import { intelligenceFromFuelLogs } from "@/lib/macroIntelligence";
 import { intelligenceFromLogs } from "@/lib/muscleIntelligence";
 import { hasCheckedInOn } from "@/lib/streaks";
 import { loadFuelPrompt } from "@/lib/fuel/summary";
+import { verifiedObservationsForCoach } from "@/lib/nutritionIntelligence/coachObservations";
+import { n1EventsFromFuel } from "@/lib/nutritionIntelligence/fromFuel";
+import { computeNutritionInsights } from "@/lib/nutritionIntelligence/insights";
+import { readCalorieVisibility } from "@/lib/nutritionIntelligence/prefs";
 import { readSleepCheck } from "@/lib/sleepCheck";
 import {
   buildTrainerContext,
@@ -192,7 +196,7 @@ export function useCheckInChat(
       try {
         const recent = await fetchRecentWorkouts(profile.id, SESSION_HISTORY_LIMIT);
         const fuelFrom = addDays(today(), -20);
-        const [fuel, night, setRows, fuelEntries, fuelTarget, persistedEvents] =
+        const [fuel, night, setRows, fuelEntries, fuelTarget, persistedEvents, calorieMode] =
           await Promise.all([
             loadFuelPrompt(profile),
             readSleepCheck(profile.id),
@@ -200,6 +204,7 @@ export function useCheckInChat(
             fetchFuelEntriesInRange(profile.id, fuelFrom, today()),
             fetchFuelTarget(profile.id),
             fetchMuscleIntelligenceEvents(profile.id).catch(() => []),
+            readCalorieVisibility(profile.id),
           ]);
         const outgoing: TrainerTurn[] = [...history.current];
         if (spoken) {
@@ -240,6 +245,21 @@ export function useCheckInChat(
               weight_kg: profile.weight_kg,
             },
           }),
+          verifiedObservationsForCoach({
+            insights: computeNutritionInsights({
+              userId: profile.id,
+              events: n1EventsFromFuel({
+                userId: profile.id,
+                entries: fuelEntries,
+                target: fuelTarget,
+              }),
+              localDate: today(),
+              objective: profile.objective,
+              calorieVisibilityMode: calorieMode,
+            }),
+            mode: calorieMode,
+          }),
+          calorieMode,
         );
         const request: TrainerRequest = {
           context,

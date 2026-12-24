@@ -16,6 +16,9 @@ import type { FuelPrompt } from "@/lib/fuel/summary";
 import type { SleepNight } from "@/lib/sleepCheck";
 import type { MacroIntelligenceSnapshot } from "@/lib/macroIntelligence";
 import type { MuscleIntelligenceSnapshot } from "@/lib/muscleIntelligence";
+import { hidesCalories, hidesMacros, stripCalorieFields } from "@/lib/nutritionIntelligence/calorieVisibility";
+import type { VerifiedCoachObservation } from "@/lib/nutritionIntelligence/coachObservations";
+import type { CalorieVisibilityMode } from "@/lib/nutritionIntelligence/types";
 import type {
   TodayPlan,
   TrainerContext,
@@ -46,9 +49,13 @@ export function buildTrainerContext(
   customPlan: CustomPlanDay | null = null,
   muscleIntelligence: MuscleIntelligenceSnapshot | null = null,
   macroIntelligence: MacroIntelligenceSnapshot | null = null,
+  nutritionObservations: VerifiedCoachObservation[] | null = null,
+  calorieVisibilityMode: CalorieVisibilityMode = "standard",
 ): TrainerContext {
   const plan = toTodayPlan(recent, protocol, selectedProtocolDay, customPlan);
-  return {
+  const hideKcal = hidesCalories(calorieVisibilityMode);
+  const hideMacros = hidesMacros(calorieVisibilityMode);
+  const ctx: TrainerContext = {
     objective: profile.objective,
     ai_brief: [OBJECTIVE_META[profile.objective].aiBrief, prefsBrief(profile)]
       .filter(Boolean)
@@ -76,19 +83,35 @@ export function buildTrainerContext(
     ...(isCoachTone(coachTone) ? { coach_tone: coachTone } : {}),
     ...(fuel
       ? {
-          fuel_calories_eaten: fuel.caloriesEaten,
-          fuel_calories_target: fuel.caloriesTarget,
-          fuel_protein_eaten_g: fuel.proteinEaten,
-          fuel_protein_target_g: fuel.proteinTarget,
+          ...(hideKcal
+            ? {}
+            : {
+                fuel_calories_eaten: fuel.caloriesEaten,
+                fuel_calories_target: fuel.caloriesTarget,
+              }),
+          ...(hideMacros
+            ? {}
+            : {
+                fuel_protein_eaten_g: fuel.proteinEaten,
+                fuel_protein_target_g: fuel.proteinTarget,
+                fuel_meals: fuel.meals,
+              }),
           last_meal_at: fuel.lastMealAt,
           pre_workout_logged: fuel.preWorkoutLogged,
-          fuel_meals: fuel.meals,
+          ...(hideMacros
+            ? {
+                fuel_meals: fuel.meals.map((meal) => ({ slot: meal.slot, name: meal.name })),
+              }
+            : {}),
         }
       : {}),
     ...(sleep ? { sleep_quality: sleep } : {}),
     ...(muscleIntelligence ? { muscle_intelligence: muscleIntelligence } : {}),
     ...(macroIntelligence ? { macro_intelligence: macroIntelligence } : {}),
+    ...(nutritionObservations ? { nutrition_observations: nutritionObservations } : {}),
+    calorie_visibility_mode: calorieVisibilityMode,
   };
+  return hideKcal ? stripCalorieFields(ctx, calorieVisibilityMode) : ctx;
 }
 
 

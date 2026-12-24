@@ -141,6 +141,7 @@ export {
   isIcbfAuthorized,
   looksLikeIcbf,
   foldProvenance,
+  compactProvenance,
   AUTHORIZED_INGESTION_LICENSES,
 } from "@/lib/nutritionIntelligence/license";
 export { REGIONAL_VOCABULARY, resolveRegionalTerm } from "@/lib/nutritionIntelligence/vocabulary";
@@ -152,6 +153,7 @@ export {
   MEAL_PHOTO_RETENTION,
   buildScanSessionMeta,
   assertNoPhotoBytesInLedger,
+  redactPhotoLog,
   FORBIDDEN_PHOTO_KEYS,
 } from "@/lib/nutritionIntelligence/privacy";
 export { buildRepeatMealPayload, scaleMealMemoryItems, memoryStorageKey } from "@/lib/nutritionIntelligence/mealMemory";
@@ -166,3 +168,25 @@ export {
 } from "@/lib/nutritionIntelligence/offlineQueue";
 export type { OfflineQueueOp, OfflineKv } from "@/lib/nutritionIntelligence/offlineQueue";
 export { applyConfirmationDecisions, payloadForLog } from "@/lib/nutritionIntelligence/confirmation";
+export {
+  flattenUntrustedText,
+  assertUntrustedPayload,
+  assertNoForbiddenModelKeys,
+  containsInjectionMarker,
+  FORBIDDEN_MODEL_KEYS,
+  UntrustedInputError,
+} from "@/lib/nutritionIntelligence/untrusted";
+export { validateScannerModelOutput, validateCoachObservationOutput } from "@/lib/nutritionIntelligence/modelOutput";
+export {
+  verifiedObservationsForCoach,
+  coachContextFromObservations,
+  NUTRITION_COACH_PERMISSIONS,
+} from "@/lib/nutritionIntelligence/coachObservations";
+export type { VerifiedCoachObservation } from "@/lib/nutritionIntelligence/coachObservations";
+export { buildNutritionDashboard, completenessCopyKey } from "@/lib/nutritionIntelligence/dashboard";
+export type { NutritionDashboardModel, LedgerHonesty } from "@/lib/nutritionIntelligence/dashboard";
+export { n1EventsFromFuel } from "@/lib/nutritionIntelligence/fromFuel";
+export { hidesCalories, hidesMacros, assertNoCalorieLeak } from "@/lib/nutritionIntelligence/calorieVisibility";
+export { readCalorieVisibility, writeCalorieVisibility, isCalorieVisibilityMode } from "@/lib/nutritionIntelligence/prefs";
+export { userScopedKey, assertSameUser, calorieVisibilityKey } from "@/lib/nutritionIntelligence/isolation";
+export { nutritionNotificationBody } from "@/lib/nutritionIntelligence/notify";

@@ -4,7 +4,7 @@
 -- Does NOT enable restrictive_targets_rd_approved (must remain false).
 -- Does NOT enable adaptive TDEE or AI calorie prescriptions (NPD-1).
 --
--- Depends on SEC-P0 (20261223120000) having locked default privileges so
+-- Depends on SEC-P0 (20261224042630) having locked default privileges so
 -- new tables/functions do not inherit anon ALL / PUBLIC EXECUTE.
 
 -- NOT APPLIED LIVE

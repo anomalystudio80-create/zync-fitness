@@ -56,10 +56,10 @@ import {
   USER_B,
 } from "./pgHarness.ts";
 
-const P0 = path.join(ROOT, "supabase/migrations/20261223120000_sec_p0_privilege_remediation.sql");
-const N1 = path.join(ROOT, "supabase/migrations/20261223120100_nutrition_n1_infrastructure.sql");
-const N2 = path.join(ROOT, "supabase/migrations/20261223120200_nutrition_n2_intelligence_engine.sql");
-const N3 = path.join(ROOT, "supabase/migrations/20261223120300_nutrition_n3_food_intelligence.sql");
+const P0 = path.join(ROOT, "supabase/migrations/20261224042630_sec_p0_privilege_remediation.sql");
+const N1 = path.join(ROOT, "supabase/migrations/20261224050100_nutrition_n1_infrastructure.sql");
+const N2 = path.join(ROOT, "supabase/migrations/20261224050200_nutrition_n2_intelligence.sql");
+const N3 = path.join(ROOT, "supabase/migrations/20261224050300_nutrition_n3_food_intelligence.sql");
 
 const db = createTestDb("zync_n3");
 after(() => dropTestDb(db));
