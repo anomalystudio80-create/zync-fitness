@@ -67,7 +67,8 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.match(p0, /alter default privileges[\s\S]*revoke execute on functions from public, anon/i);
   assert.match(p0, /pg_has_role\(current_user, 'supabase_admin', 'MEMBER'\)/);
   assert.match(n1, /restrictive_targets_rd_approved boolean not null default false/);
-  assert.match(n1, /security definer\s+set search_path = public, pg_temp/);
+  assert.match(n1, /security definer\s+set search_path = ''/);
+  assert.doesNotMatch(n1, /\bdigest\s*\(/);
   assert.match(n1, /revoke all on function public\.log_meal_event\(jsonb\) from public, anon/i);
   assert.match(n1, /grant execute on function public\.log_meal_event\(jsonb\) to authenticated, service_role/i);
   assert.match(n1, /create or replace function public\.set_nutrition_safety_attestation/);
@@ -80,6 +81,8 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.match(n2, /nutrition_safety_write_tickets/);
   assert.match(n2, /set search_path = ''/);
   assert.match(n2, /alter function %s set search_path = ''''/);
+  assert.match(n2, /pg_catalog\.sha256/);
+  assert.doesNotMatch(n2, /\bdigest\s*\(/);
   // Comments may name the retired GUC; operational SQL must not read or set it.
   assert.doesNotMatch(n2, /set_config\s*\(\s*'zync\.allow_safety_attestation_write'/i);
   assert.doesNotMatch(n2, /current_setting\s*\(\s*'zync\.allow_safety_attestation_write'/i);

@@ -51,6 +51,7 @@ export type WeeklyNutritionSummary = {
     weekday_avg_protein_g: number | null;
     pattern: "insufficient_data" | "weekend_higher" | "weekday_higher" | "similar";
   };
+  fasted_affirmed_count: number;
   evidence_quality: {
     mean_e1_share: number | null;
     mean_e2_share: number | null;
@@ -132,11 +133,18 @@ export function weeklyNutritionSummary(
   const weekendKcal = mean(weekend.map((d) => d.recorded_kcal));
   const weekdayKcal = mean(weekday.map((d) => d.recorded_kcal));
   let weekendPattern: WeeklyNutritionSummary["weekend_vs_weekday"]["pattern"] = "insufficient_data";
-  if (weekend.length > 0 && weekday.length > 0 && weekendKcal != null && weekdayKcal != null) {
+  if (
+    coverage_status === "affirmed_coverage_met" &&
+    weekend.length > 0 &&
+    weekday.length > 0 &&
+    weekendKcal != null &&
+    weekdayKcal != null
+  ) {
     const delta = weekendKcal - weekdayKcal;
     if (Math.abs(delta) < 75) weekendPattern = "similar";
     else weekendPattern = delta > 0 ? "weekend_higher" : "weekday_higher";
   }
+  const fastedAffirmedCount = days.filter((d) => d.completeness === "fasted_affirmed").length;
 
   const proteinHit =
     proteinDays.length === 0
@@ -186,6 +194,7 @@ export function weeklyNutritionSummary(
       weekday_avg_protein_g: mean(weekday.filter((d) => d.protein.complete).map((d) => d.protein.recorded_complete!)),
       pattern: weekendPattern,
     },
+    fasted_affirmed_count: fastedAffirmedCount,
     evidence_quality: {
       mean_e1_share: affirmed.length === 0 ? null : round2(mean(affirmed.map((d) => d.evidence_shares.e1)) ?? 0),
       mean_e2_share: affirmed.length === 0 ? null : round2(mean(affirmed.map((d) => d.evidence_shares.e2)) ?? 0),

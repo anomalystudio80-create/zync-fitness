@@ -7,7 +7,6 @@ import type { NutritionLedgerEventV1 } from "@/lib/nutritionIntelligence/ledger"
 import { MIN_WEEKLY_AFFIRMED_DAYS, NUTRITION_RULE_SET_VERSION_V1_1 } from "@/lib/nutritionIntelligence/versions";
 import { weeklyNutritionSummary } from "@/lib/nutritionIntelligence/weekly";
 import type { CalorieVisibilityMode } from "@/lib/nutritionIntelligence/types";
-import { maxSeq } from "@/lib/nutritionIntelligence/ledger";
 
 /**
  * Read-only Muscle Intelligence projection. Never writes muscle tables,
@@ -67,7 +66,6 @@ export function computeCrossDomainInsights(input: {
   const now = input.now ?? new Date();
   const week = weeklyNutritionSummary(input.events, input.localDate, input.asOf ?? now);
   const hideCalories = (input.calorieVisibilityMode ?? "standard") !== "standard";
-  const seq = maxSeq(input.events, input.asOf ?? now);
   const proteinDays = week.protein_consistency.days_with_complete_protein;
   const nutritionGate = week.affirmed_days.length >= MIN_WEEKLY_AFFIRMED_DAYS;
   const proteinGate = proteinDays >= MIN_WEEKLY_AFFIRMED_DAYS;
@@ -149,7 +147,7 @@ export function computeCrossDomainInsights(input: {
       },
       recommendation_outcome_ref: null,
     };
-    const evidence_fingerprint = fingerprintForInsight(draft, week.days, seq);
+    const evidence_fingerprint = fingerprintForInsight(draft, week.days);
     return hydrateAcknowledgement(
       {
         ...draft,

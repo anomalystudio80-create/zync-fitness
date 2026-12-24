@@ -5,7 +5,7 @@ import {
 } from "@/lib/intelligence/insights";
 import { addDays } from "@/lib/calendar";
 import { fingerprintForInsight } from "@/lib/nutritionIntelligence/fingerprint";
-import { maxSeq, type NutritionLedgerEventV1 } from "@/lib/nutritionIntelligence/ledger";
+import type { NutritionLedgerEventV1 } from "@/lib/nutritionIntelligence/ledger";
 import { MIN_WEEKLY_AFFIRMED_DAYS, NUTRITION_RULE_SET_VERSION_V1_1 } from "@/lib/nutritionIntelligence/versions";
 import { weeklyNutritionSummary, type WeeklyNutritionSummary } from "@/lib/nutritionIntelligence/weekly";
 import type { CalorieVisibilityMode } from "@/lib/nutritionIntelligence/types";
@@ -25,7 +25,7 @@ function expiresEndOfDay(endLocalDate: string): string {
 export function hydrateAcknowledgement(
   insight: ZyncIntelligenceInsight,
   ack: StoredInsightAcknowledgement | null,
-  _now: Date = new Date(),
+  now: Date = new Date(),
 ): ZyncIntelligenceInsight {
   const fingerprint = insight.user_ack_or_dismissal.evidence_fingerprint;
   if (!ack || ack.insight_id !== insight.insight_id) {
@@ -40,12 +40,15 @@ export function hydrateAcknowledgement(
     };
   }
   const match = ack.evidence_fingerprint === fingerprint;
+  const snoozedUntilMs = ack.snoozed_until ? Date.parse(ack.snoozed_until) : Number.NaN;
+  const snoozeExpired = Number.isFinite(snoozedUntilMs) && snoozedUntilMs <= now.getTime();
+  const suppressed = match && !snoozeExpired;
   return {
     ...insight,
     user_ack_or_dismissal: {
-      status: match ? ack.status : "unread",
+      status: suppressed ? ack.status : "unread",
       evidence_fingerprint: fingerprint,
-      suppressed_by_prior_ack: match,
+      suppressed_by_prior_ack: suppressed,
       updated_at: ack.updated_at,
     },
   };
@@ -59,7 +62,6 @@ function baseInsight(input: {
   createdAt: string;
   objective: string;
   hideCalories: boolean;
-  maxSeq: number;
   metrics: ZyncIntelligenceInsight["supporting_metric_refs"];
   coverageObserved: number;
   coverageExpected: number;
@@ -124,7 +126,7 @@ function baseInsight(input: {
     },
     recommendation_outcome_ref: null,
   };
-  const evidence_fingerprint = fingerprintForInsight(draft, input.week.days, input.maxSeq);
+  const evidence_fingerprint = fingerprintForInsight(draft, input.week.days);
   return {
     ...draft,
     user_ack_or_dismissal: {
@@ -149,7 +151,6 @@ export function computeNutritionInsights(input: {
   const now = input.now ?? (input.asOf instanceof Date ? input.asOf : new Date());
   const createdAt = now.toISOString();
   const week = weeklyNutritionSummary(input.events, input.localDate, input.asOf ?? now);
-  const seq = maxSeq(input.events, input.asOf ?? now);
   const hideCalories = (input.calorieVisibilityMode ?? "standard") !== "standard";
   const objective = input.objective ?? "General Health";
   const acks = input.acknowledgements ?? [];
@@ -172,7 +173,6 @@ export function computeNutritionInsights(input: {
     createdAt,
     objective,
     hideCalories,
-    maxSeq: seq,
     coverageObserved: week.affirmed_days.length,
     coverageExpected: 7,
     meetsGate: week.coverage_status === "affirmed_coverage_met",
@@ -215,7 +215,6 @@ export function computeNutritionInsights(input: {
       createdAt,
       objective,
       hideCalories,
-      maxSeq: seq,
       coverageObserved: week.protein_consistency.days_with_complete_protein,
       coverageExpected: 7,
       meetsGate: true,
@@ -250,7 +249,10 @@ export function computeNutritionInsights(input: {
     insights.push(hydrateAcknowledgement(proteinInsight, ackFor(proteinInsight.insight_id), now));
   }
 
-  if (week.weekend_vs_weekday.pattern !== "insufficient_data") {
+  if (
+    week.coverage_status === "affirmed_coverage_met" &&
+    week.weekend_vs_weekday.pattern !== "insufficient_data"
+  ) {
     const patternInsight = baseInsight({
       userId: input.userId,
       insightType: "nutrition.weekend_weekday_pattern",
@@ -259,7 +261,6 @@ export function computeNutritionInsights(input: {
       createdAt,
       objective,
       hideCalories,
-      maxSeq: seq,
       coverageObserved: week.affirmed_days.length,
       coverageExpected: 7,
       meetsGate: week.coverage_status === "affirmed_coverage_met",
@@ -302,7 +303,6 @@ export function computeNutritionInsights(input: {
     createdAt,
     objective,
     hideCalories,
-    maxSeq: seq,
     coverageObserved: week.affirmed_days.length,
     coverageExpected: 7,
     meetsGate: week.affirmed_days.length > 0,

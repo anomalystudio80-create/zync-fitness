@@ -11,10 +11,10 @@
 -- only when current_user is the owner of public.set_nutrition_safety_attestation
 -- and is neither authenticated nor anon. set_config cannot forge current_user.
 --
--- SECURITY DEFINER Nutrition RPCs: SET search_path = '' (empty). Call sites
--- already use public.* / auth.* qualification; pg_catalog builtins remain
--- visible per PostgreSQL search_path rules. Helpers keep their own
--- search_path so pgcrypto digest() continues to resolve.
+-- SECURITY DEFINER Nutrition RPCs and INVOKER helpers: SET search_path = ''
+-- (empty). Call sites use public.* / auth.* qualification; pg_catalog
+-- builtins remain visible. Payload hashes use pg_catalog.sha256 and do not
+-- call pgcrypto (hosted Supabase keeps that extension in schema extensions).
 
 -- NOT APPLIED LIVE
 
@@ -177,7 +177,7 @@ revoke all on function public.set_nutrition_safety_attestation(boolean, text) fr
 grant execute on function public.set_nutrition_safety_attestation(boolean, text) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- 2. Empty search_path on every Nutrition SECURITY DEFINER function
+-- 2. Empty search_path on Nutrition SECURITY DEFINER RPCs and INVOKER helpers
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -188,7 +188,6 @@ begin
       from pg_catalog.pg_proc p
       join pg_catalog.pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
-       and p.prosecdef
        and p.proname in (
          'log_meal_event',
          'correct_meal_event',
@@ -200,7 +199,22 @@ begin
          'upsert_meal_memory',
          'archive_meal_memory',
          'upsert_insight_acknowledgement',
-         'set_nutrition_safety_attestation'
+         'set_nutrition_safety_attestation',
+         'nutrition_ledger_immutable',
+         'protect_nutrition_safety_columns',
+         'nutrition_maintenance_ref_kcal',
+         'guard_legacy_fuel_targets',
+         'nutrition_require_uid',
+         'nutrition_payload_hash',
+         'nutrition_next_seq',
+         'nutrition_validate_timezone',
+         'nutrition_validate_local_date',
+         'nutrition_derive_item',
+         'nutrition_derive_items',
+         'nutrition_latest_meal',
+         'nutrition_invalidate_affirmed_day',
+         'nutrition_day_has_blocking_quality',
+         'nutrition_safety_writer_is_authorized'
        )
   loop
     execute format('alter function %s set search_path = ''''', r.sig);
@@ -233,7 +247,7 @@ immutable
 set search_path = ''
 as $$
   select pg_catalog.encode(
-    public.digest(pg_catalog.convert_to(coalesce(p, '{}'::jsonb)::text, 'UTF8'), 'sha256'),
+    pg_catalog.sha256(pg_catalog.convert_to(coalesce(p, '{}'::jsonb)::text, 'UTF8')),
     'hex'
   );
 $$;

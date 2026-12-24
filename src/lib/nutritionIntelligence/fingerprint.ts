@@ -54,7 +54,6 @@ export function evidenceFingerprint(input: {
   period: { start_local_date: string; end_local_date: string; window_kind: string };
   supporting_metrics: Array<{ metric_key: string; value: number | string | boolean | null }>;
   days: readonly DailyNutritionRow[];
-  max_seq: number;
 }): string {
   const bucketed = input.supporting_metrics.map((m) => ({
     metric_key: m.metric_key,
@@ -66,7 +65,6 @@ export function evidenceFingerprint(input: {
       period: input.period,
       supporting_metrics: bucketed,
       completeness_bitmap: completenessBitmap(input.days),
-      max_seq: input.max_seq,
     }),
   );
 }
@@ -74,7 +72,6 @@ export function evidenceFingerprint(input: {
 export function fingerprintForInsight(
   insight: Pick<ZyncIntelligenceInsight, "rule_set_version" | "observation_period" | "supporting_metric_refs">,
   days: readonly DailyNutritionRow[],
-  maxSeq: number,
 ): string {
   return evidenceFingerprint({
     rule_set_version: insight.rule_set_version,
@@ -88,6 +85,5 @@ export function fingerprintForInsight(
       value: m.value,
     })),
     days,
-    max_seq: maxSeq,
   });
 }

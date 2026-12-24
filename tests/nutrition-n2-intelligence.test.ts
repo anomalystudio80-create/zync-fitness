@@ -16,7 +16,6 @@ import {
   computeNutritionInsights,
   dailyNutritionForDate,
   evidenceFingerprint,
-  maxSeq,
   filterCoachOutput,
   fingerprintForInsight,
   hydrateAcknowledgement,
@@ -330,6 +329,37 @@ test("Nutrition SECURITY DEFINER RPCs: prosecdef, empty search_path, no PUBLIC/a
     `select restrictive_targets_rd_approved::text from public.nutrition_rule_sets where version = 'nutrition-rules-1.1.0'`,
   );
   assert.equal(isPgTrue(rd), false);
+
+  const helpers = psql(
+    db,
+    `
+    select p.proname || ':' || coalesce(p.proconfig::text, '{}')
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname in (
+         'nutrition_payload_hash',
+         'nutrition_require_uid',
+         'nutrition_next_seq',
+         'nutrition_derive_item',
+         'nutrition_derive_items',
+         'nutrition_latest_meal',
+         'nutrition_invalidate_affirmed_day',
+         'nutrition_day_has_blocking_quality',
+         'nutrition_maintenance_ref_kcal',
+         'guard_legacy_fuel_targets',
+         'nutrition_ledger_immutable'
+       )
+     order by p.proname;
+    `,
+  );
+  for (const line of helpers.split("\n").filter(Boolean)) {
+    assert.match(line, /search_path=/);
+    assert.doesNotMatch(line, /search_path=public/);
+  }
+  const hashDef = psql(db, `select pg_get_functiondef('public.nutrition_payload_hash(jsonb)'::regprocedure)`);
+  assert.match(hashDef, /pg_catalog\.sha256/);
+  assert.doesNotMatch(hashDef, /\bdigest\s*\(/);
 });
 
 test("N2 RPCs still log meals after empty search_path hardening", () => {
@@ -415,6 +445,8 @@ test("affirmed_complete never wins with unresolved E4 or missing nutrients treat
     pendingUnconfirmedKcal: 500,
     effectiveStatus: "complete_confirmed",
     targetCalories: 2500,
+    e4ItemCount: 1,
+    macrosComplete: true,
   });
   assert.equal(classified.completeness, "incomplete");
 });
@@ -679,14 +711,12 @@ test("17-field insight registry + revision-aware acknowledgement invalidation", 
     period: { start_local_date: "2026-12-20", end_local_date: "2026-12-26", window_kind: "week_sun_sat" },
     supporting_metrics: [{ metric_key: "weekly_avg_protein_g", value: 140 }],
     days: [],
-    max_seq: 1,
   });
   const sameBucket2 = evidenceFingerprint({
     rule_set_version: "nutrition-rules-1.1.0",
     period: { start_local_date: "2026-12-20", end_local_date: "2026-12-26", window_kind: "week_sun_sat" },
     supporting_metrics: [{ metric_key: "weekly_avg_protein_g", value: 142 }],
     days: [],
-    max_seq: 1,
   });
   assert.equal(sameBucket, sameBucket2);
 });
@@ -833,7 +863,368 @@ test("fingerprintForInsight is stable for identical evidence", () => {
     b[0]!.user_ack_or_dismissal.evidence_fingerprint,
   );
   assert.equal(
-    fingerprintForInsight(a[0]!, weeklyNutritionSummary(events, "2026-12-20").days, maxSeq(events)),
+    fingerprintForInsight(a[0]!, weeklyNutritionSummary(events, "2026-12-20").days),
     a[0]!.user_ack_or_dismissal.evidence_fingerprint,
   );
 });
+
+test("B-1: N1+N2 apply and RPCs work when pgcrypto lives in extensions, not public", () => {
+  const isolated = createTestDb("zync_n2_ext");
+  try {
+    psql(
+      isolated,
+      `
+      create schema if not exists extensions;
+      drop extension if exists pgcrypto;
+      create extension pgcrypto schema extensions;
+      `,
+    );
+    const digestPublic = psql(
+      isolated,
+      `
+      select count(*)::text
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where p.proname = 'digest' and n.nspname = 'public'
+      `,
+    );
+    assert.equal(digestPublic, "0");
+    bootstrap(isolated);
+    seedUsers(isolated);
+    applyAsMigrator(isolated, P0);
+    applyAsMigrator(isolated, N1);
+    applyAsMigrator(isolated, N2);
+    const stillPublic = psql(
+      isolated,
+      `
+      select count(*)::text
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where p.proname = 'digest' and n.nspname = 'public'
+      `,
+    );
+    assert.equal(stillPublic, "0");
+    const hashDef = psql(
+      isolated,
+      `select pg_get_functiondef('public.nutrition_payload_hash(jsonb)'::regprocedure)`,
+    );
+    assert.match(hashDef, /pg_catalog\.sha256/);
+    assert.doesNotMatch(hashDef, /\bdigest\s*\(/);
+
+    const asAuth = (sql: string) =>
+      psql(
+        isolated,
+        `
+        set request.jwt.claim.sub = '${USER_A}';
+        set role authenticated;
+        ${sql}
+        `,
+      );
+    const meal = JSON.parse(
+      asAuth(
+        `select public.log_meal_event('${JSON.stringify({
+          meal_id: "aaaaaaaa-aaaa-4aaa-8aaa-cccccccccc99",
+          local_date: "2026-12-23",
+          recorded_timezone: "America/Bogota",
+          eaten_at: "2026-12-23T18:00:00Z",
+          slot: "lunch",
+          items: [mealItem()],
+          idempotency_key: "meal_logged:ext-pgcrypto",
+        }).replaceAll("'", "''")}'::jsonb)::text;`,
+      ),
+    );
+    assert.equal(meal.idempotent_replay, false);
+    const marked = JSON.parse(
+      asAuth(
+        `select public.mark_day_nutrition_status('2026-12-24'::date, 'fasted', 'day_status_marked:2026-12-24:ext')::text;`,
+      ),
+    );
+    assert.equal(marked.idempotent_replay, false);
+    const target = JSON.parse(
+      asAuth(
+        `select public.set_nutrition_target('${JSON.stringify({
+          calories: 2500,
+          protein_g: 150,
+          carbs_g: 318,
+          fat_g: 70,
+          target_source: "user_custom",
+          effective_local_date: "2026-12-23",
+          local_date: "2026-12-23",
+          recorded_timezone: "America/Bogota",
+          idempotency_key: "target:ext-pgcrypto",
+        }).replaceAll("'", "''")}'::jsonb)::text;`,
+      ),
+    );
+    assert.equal(target.idempotent_replay, false);
+  } finally {
+    dropTestDb(isolated);
+  }
+});
+
+test("B-2: unrelated weigh-in keeps fingerprint; snoozed_until expiry resurfaces", () => {
+  const events: NutritionLedgerEventV1[] = [];
+  let seq = 1;
+  for (let i = 0; i < 5; i++) {
+    const date = `2026-12-2${i}`;
+    events.push(
+      mealEvents({
+        mealId: `b2${i}`,
+        date,
+        seq: seq++,
+        items: [mealItem({ calories: 2300, protein_g: 140, carbs_g: 240, fat_g: 70 })],
+      }),
+      event({
+        event_type: "day_status_marked",
+        seq: seq++,
+        local_date: date,
+        payload: { status: "complete_confirmed", local_date: date },
+      }),
+    );
+  }
+  events.unshift(
+    event({
+      event_type: "macro_target_set",
+      seq: 0,
+      local_date: "2026-12-01",
+      recorded_at: "2026-12-01T00:00:00.000Z",
+      payload: {
+        calories: 2500,
+        protein_g: 160,
+        carbs_g: 250,
+        fat_g: 70,
+        target_source: "user_custom",
+        effective_local_date: "2026-12-01",
+      },
+    }),
+  );
+  const now = new Date("2026-12-23T18:00:00.000Z");
+  const first = computeNutritionInsights({
+    userId: USER_A,
+    events,
+    localDate: "2026-12-23",
+    now,
+  });
+  const protein = first.find((i) => i.insight_type === "nutrition.protein_consistency");
+  assert.ok(protein);
+  const fp = protein!.user_ack_or_dismissal.evidence_fingerprint;
+  const withWeighIn: NutritionLedgerEventV1[] = [
+    ...events,
+    event({
+      event_type: "weigh_in_logged",
+      seq: 99,
+      local_date: "2026-12-23",
+      payload: { weight_kg: 80.4, local_date: "2026-12-23" },
+    }),
+  ];
+  const afterWeighIn = computeNutritionInsights({
+    userId: USER_A,
+    events: withWeighIn,
+    localDate: "2026-12-23",
+    acknowledgements: [
+      {
+        insight_id: protein!.insight_id,
+        evidence_fingerprint: fp,
+        status: "dismissed",
+        updated_at: "2026-12-23T19:00:00.000Z",
+      },
+    ],
+    now: new Date("2026-12-23T20:00:00.000Z"),
+  });
+  const protein2 = afterWeighIn.find((i) => i.insight_type === "nutrition.protein_consistency");
+  assert.ok(protein2);
+  assert.equal(protein2!.user_ack_or_dismissal.evidence_fingerprint, fp);
+  assert.equal(protein2!.user_ack_or_dismissal.suppressed_by_prior_ack, true);
+
+  const expired = hydrateAcknowledgement(
+    protein!,
+    {
+      insight_id: protein!.insight_id,
+      evidence_fingerprint: fp,
+      status: "dismissed",
+      snoozed_until: "2026-12-23T10:00:00.000Z",
+      updated_at: "2026-12-23T10:00:00.000Z",
+    },
+    new Date("2026-12-23T23:00:00.000Z"),
+  );
+  assert.equal(expired.user_ack_or_dismissal.status, "unread");
+  assert.equal(expired.user_ack_or_dismissal.suppressed_by_prior_ack, false);
+
+  const active = hydrateAcknowledgement(
+    protein!,
+    {
+      insight_id: protein!.insight_id,
+      evidence_fingerprint: fp,
+      status: "dismissed",
+      snoozed_until: "2026-12-24T10:00:00.000Z",
+      updated_at: "2026-12-23T10:00:00.000Z",
+    },
+    new Date("2026-12-23T23:00:00.000Z"),
+  );
+  assert.equal(active.user_ack_or_dismissal.status, "dismissed");
+  assert.equal(active.user_ack_or_dismissal.suppressed_by_prior_ack, true);
+});
+
+test("B-3: affirmed_complete requires zero E4 and complete macros; fasted+E4 is not conflict-free", () => {
+  const missingMacros = classifyCompleteness({
+    confirmedMealCount: 1,
+    recordedKcal: 1500,
+    pendingUnconfirmedKcal: 300,
+    effectiveStatus: "complete_confirmed",
+    targetCalories: 2500,
+    e4ItemCount: 1,
+    macrosComplete: false,
+  });
+  assert.equal(missingMacros.completeness, "incomplete");
+
+  const lowE4Share = classifyCompleteness({
+    confirmedMealCount: 1,
+    recordedKcal: 1500,
+    pendingUnconfirmedKcal: 300,
+    effectiveStatus: "complete_confirmed",
+    targetCalories: 2500,
+    e4ItemCount: 1,
+    macrosComplete: true,
+  });
+  assert.equal(lowE4Share.completeness, "incomplete");
+
+  const fastedE4 = classifyCompleteness({
+    confirmedMealCount: 0,
+    recordedKcal: 0,
+    pendingUnconfirmedKcal: 500,
+    effectiveStatus: "fasted",
+    targetCalories: null,
+    e4ItemCount: 1,
+    macrosComplete: false,
+  });
+  assert.equal(fastedE4.completeness, "incomplete");
+  assert.equal(fastedE4.day_status_conflict, "fasted_overridden_by_logged_meals");
+
+  const e4Meal = mealItem({
+    item_id: "e4b3",
+    calories: 300,
+    protein_g: 20,
+    carbs_g: 20,
+    fat_g: 10,
+    confirmation_state: "unconfirmed",
+    evidence_class: "E4_unconfirmed_estimate",
+    source_type: "ai_photo",
+  });
+  const projected = [
+    mealEvents({
+      mealId: "b3-conf",
+      date: "2026-12-21",
+      seq: 1,
+      items: [mealItem({ calories: 1500, protein_g: null, carbs_g: 180, fat_g: 40 })],
+    }),
+    mealEvents({ mealId: "b3-e4", date: "2026-12-21", seq: 2, items: [e4Meal] }),
+    event({
+      event_type: "day_status_marked",
+      seq: 3,
+      local_date: "2026-12-21",
+      payload: { status: "complete_confirmed", local_date: "2026-12-21" },
+    }),
+  ];
+  const day = dailyNutritionForDate("2026-12-21", projectActiveMeals(projected), projected);
+  assert.equal(day.macros_complete, false);
+  assert.ok(day.e4_item_count >= 1);
+  assert.equal(day.completeness, "incomplete");
+
+  const fastedEvents = [
+    mealEvents({ mealId: "b3-fast-e4", date: "2026-12-22", seq: 1, items: [e4Meal] }),
+    event({
+      event_type: "day_status_marked",
+      seq: 2,
+      local_date: "2026-12-22",
+      payload: { status: "fasted", local_date: "2026-12-22" },
+    }),
+  ];
+  const fastedDay = dailyNutritionForDate("2026-12-22", projectActiveMeals(fastedEvents), fastedEvents);
+  assert.notEqual(fastedDay.completeness, "fasted_affirmed");
+  assert.equal(fastedDay.day_status_conflict, "fasted_overridden_by_logged_meals");
+});
+
+test("B-4: weekend_vs_weekday pattern and insight require affirmed coverage", () => {
+  const events: NutritionLedgerEventV1[] = [
+    event({
+      event_type: "macro_target_set",
+      seq: 0,
+      local_date: "2026-12-01",
+      recorded_at: "2026-12-01T00:00:00.000Z",
+      payload: {
+        calories: 2500,
+        protein_g: 160,
+        carbs_g: 250,
+        fat_g: 70,
+        target_source: "user_custom",
+        effective_local_date: "2026-12-01",
+      },
+    }),
+    mealEvents({
+      mealId: "sun",
+      date: "2026-12-20",
+      seq: 1,
+      items: [mealItem({ calories: 2500, protein_g: 150, carbs_g: 250, fat_g: 70 })],
+    }),
+    event({
+      event_type: "day_status_marked",
+      seq: 2,
+      local_date: "2026-12-20",
+      payload: { status: "complete_confirmed", local_date: "2026-12-20" },
+    }),
+    mealEvents({
+      mealId: "mon",
+      date: "2026-12-21",
+      seq: 3,
+      items: [mealItem({ calories: 1800, protein_g: 120, carbs_g: 180, fat_g: 50 })],
+    }),
+    event({
+      event_type: "day_status_marked",
+      seq: 4,
+      local_date: "2026-12-21",
+      payload: { status: "complete_confirmed", local_date: "2026-12-21" },
+    }),
+    event({
+      event_type: "day_status_marked",
+      seq: 5,
+      local_date: "2026-12-22",
+      payload: { status: "fasted", local_date: "2026-12-22" },
+    }),
+  ];
+  const week = weeklyNutritionSummary(events, "2026-12-23");
+  assert.equal(week.coverage_status, "low_coverage");
+  assert.equal(week.weekend_vs_weekday.pattern, "insufficient_data");
+  assert.equal(week.fasted_affirmed_count, 1);
+  const insights = computeNutritionInsights({
+    userId: USER_A,
+    events,
+    localDate: "2026-12-23",
+    now: new Date("2026-12-23T18:00:00.000Z"),
+  });
+  assert.equal(
+    insights.some((i) => i.insight_type === "nutrition.weekend_weekday_pattern"),
+    false,
+  );
+});
+
+test("B-5: calorie visibility strips atwater.delta and label-first / kilocalorías text", () => {
+  const row = {
+    recorded_kcal: 2100,
+    atwater: { consistent: true, expected_kcal: 2040, recorded_kcal: 2100, delta: 60 },
+    note: "calorías: 2100 y kcal: 1850",
+  };
+  const hidden = stripCalorieFields(row, "macros_only");
+  assert.equal("atwater" in hidden, false);
+  assert.equal("recorded_kcal" in hidden, false);
+  assert.doesNotMatch(String(hidden.note), /2100|1850/);
+  const coachPayload = {
+    atwater: { delta: 60, consistent: true },
+    blurb: "Consumiste 2100 kilocalorías hoy",
+  };
+  const strippedPayload = stripCalorieFields(coachPayload, "macros_only");
+  assert.equal("atwater" in strippedPayload, false);
+  assert.doesNotMatch(String(strippedPayload.blurb), /2100/);
+  assert.doesNotMatch(filterCoachOutput("calorías: 2100 y kcal: 1850", "macros_only"), /2100|1850/);
+  assert.doesNotMatch(filterCoachOutput("Consumiste 2100 kilocalorías hoy", "macros_only"), /2100/);
+  assert.doesNotMatch(filterCoachOutput("calories: 2100", "macros_only"), /2100/);
+});
+

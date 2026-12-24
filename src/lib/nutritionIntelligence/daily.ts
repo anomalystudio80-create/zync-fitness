@@ -105,22 +105,38 @@ export function classifyCompleteness(input: {
   pendingUnconfirmedKcal: number;
   effectiveStatus: "complete_confirmed" | "incomplete_marked" | "fasted" | null;
   targetCalories: number | null;
+  e4ItemCount: number;
+  macrosComplete: boolean;
 }): { completeness: DayCompleteness; day_status_conflict: DailyNutritionRow["day_status_conflict"] } {
-  const { confirmedMealCount, recordedKcal, pendingUnconfirmedKcal, effectiveStatus, targetCalories } = input;
+  const {
+    confirmedMealCount,
+    recordedKcal,
+    pendingUnconfirmedKcal,
+    effectiveStatus,
+    targetCalories,
+    e4ItemCount,
+    macrosComplete,
+  } = input;
   const totalLogged = recordedKcal + pendingUnconfirmedKcal;
   const e4Share = pendingUnconfirmedKcal / Math.max(1, totalLogged);
   let conflict: DailyNutritionRow["day_status_conflict"] = null;
+  const hasLoggedItems = confirmedMealCount > 0 || e4ItemCount > 0;
 
-  if (confirmedMealCount === 0 && effectiveStatus === "fasted") {
-    return { completeness: "fasted_affirmed", day_status_conflict: null };
-  }
-  if (confirmedMealCount === 0) {
-    return { completeness: "empty", day_status_conflict: null };
-  }
-  if (effectiveStatus === "fasted") {
+  if (effectiveStatus === "fasted" && hasLoggedItems) {
     conflict = "fasted_overridden_by_logged_meals";
   }
-  if (effectiveStatus === "complete_confirmed" && e4Share < E4_AFFIRM_BLOCK_SHARE) {
+  if (!hasLoggedItems) {
+    if (effectiveStatus === "fasted") {
+      return { completeness: "fasted_affirmed", day_status_conflict: null };
+    }
+    return { completeness: "empty", day_status_conflict: null };
+  }
+  if (
+    effectiveStatus === "complete_confirmed" &&
+    e4Share < E4_AFFIRM_BLOCK_SHARE &&
+    e4ItemCount === 0 &&
+    macrosComplete
+  ) {
     return { completeness: "affirmed_complete", day_status_conflict: conflict };
   }
   const heuristicFloor =
@@ -197,6 +213,8 @@ export function dailyNutritionForDate(
     pendingUnconfirmedKcal: pendingKcal,
     effectiveStatus: status,
     targetCalories: target?.calories ?? null,
+    e4ItemCount: e4Items.length,
+    macrosComplete,
   });
 
   let atwater: DailyNutritionRow["atwater"] = {
