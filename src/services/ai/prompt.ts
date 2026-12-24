@@ -83,9 +83,13 @@ export function buildSystemPrompt(
     "",
     formatMuscleIntelligence(context.muscle_intelligence),
     "",
-    formatMacroIntelligence(context.macro_intelligence),
+    (context.calorie_visibility_mode ?? "standard") !== "standard"
+      ? "MACRO INTELLIGENCE omitted. Calorie figures are hidden. Do not invent kcal, TDEE, remaining energy, % of daily, or energy density. Do not write the nutrition ledger."
+      : formatMacroIntelligence(context.macro_intelligence),
     "",
-    formatCombinedIntelligence(context.muscle_intelligence, context.macro_intelligence),
+    (context.calorie_visibility_mode ?? "standard") !== "standard"
+      ? "Combined muscle–nutrition numbers omitted while calories are hidden. Association only. Do not calculate exercise calories from lifting volume."
+      : formatCombinedIntelligence(context.muscle_intelligence, context.macro_intelligence),
     "",
     "USER TARGETS TODAY",
     "The athlete tapped these groups on the Today avatar. You CAN see them — they are injected below. Never say you cannot see the avatar or visual information.",
@@ -207,6 +211,22 @@ function sleepLine(context: TrainerContext): string {
 }
 
 function fuelLine(context: TrainerContext): string {
+  const hidden = (context.calorie_visibility_mode ?? "standard") !== "standard";
+  if (hidden) {
+    const names = (context.fuel_meals ?? []).map((meal) => `${meal.slot}: ${meal.name}`).join("; ");
+    if (!names && context.last_meal_at == null) {
+      return "Calorie figures are hidden. Do not invent kcal, remaining energy, % of daily, or energy density. Quote food names only if listed.";
+    }
+    return [
+      "Calorie figures are hidden. Do not mention kcal, remaining energy, % of daily, or energy density.",
+      names ? `Foods: ${names}. Quote these names. Do not invent others.` : "Food is logged; names may be omitted.",
+      context.nutrition_observations?.length
+        ? "Use only nutrition_observations. Do not invent findings."
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
   if (context.fuel_calories_target == null || context.fuel_calories_eaten == null) {
     return "No food logged today. Do not invent a meal log.";
   }
@@ -224,6 +244,9 @@ function fuelLine(context: TrainerContext): string {
       ? `Over by ${Math.abs(left)} kcal. Do not shame. Tomorrow they eat the target.`
       : `${left} kcal still open.`,
     formatFuelMeals(context.fuel_meals),
+    context.nutrition_observations?.length
+      ? "Quote nutrition_observations only. Do not invent findings or evidence classes."
+      : "",
   ]
     .filter(Boolean)
     .join(" ");

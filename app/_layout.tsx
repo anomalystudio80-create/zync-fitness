@@ -93,6 +93,7 @@ function RootNavigator() {
       <Stack.Screen name="today-hero-preview" />
       <Stack.Screen name="routines-preview" />
       <Stack.Screen name="theme-rollout-preview" />
+      <Stack.Screen name="nutrition-n4-preview" />
     </Stack>
   );
 }

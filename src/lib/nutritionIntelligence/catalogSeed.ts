@@ -114,7 +114,7 @@ function zync(
  * Unknown nutrients stay `null` (never coerced to 0).
  */
 export const FOOD_CATALOG_SEED: readonly FoodCatalogSeedRow[] = [
-  // Existing N1 rows — values must stay bit-compatible with 20261223120100.
+  // Existing N1 rows — values must stay bit-compatible with 20261224050100.
   usda(
     "171077",
     "Chicken, broiler, breast, meat only, cooked, roasted",

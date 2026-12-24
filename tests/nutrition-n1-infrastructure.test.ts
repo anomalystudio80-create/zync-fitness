@@ -25,8 +25,8 @@ import {
   macrosReconcile,
 } from "../src/lib/nutritionIntelligence/index.ts";
 
-const P0 = path.join(ROOT, "supabase/migrations/20261223120000_sec_p0_privilege_remediation.sql");
-const N1 = path.join(ROOT, "supabase/migrations/20261223120100_nutrition_n1_infrastructure.sql");
+const P0 = path.join(ROOT, "supabase/migrations/20261224042630_sec_p0_privilege_remediation.sql");
+const N1 = path.join(ROOT, "supabase/migrations/20261224050100_nutrition_n1_infrastructure.sql");
 
 const db = createTestDb("zync_n1");
 after(() => dropTestDb(db));

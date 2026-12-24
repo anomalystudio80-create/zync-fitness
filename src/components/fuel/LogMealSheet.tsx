@@ -30,7 +30,7 @@ import {
   parseMealText,
   type ParsedFood,
 } from "@/lib/fuel/parseMealText";
-import { photoEstimateToFoods, type ScanFailure } from "@/lib/fuel/photoFoods";
+import { groundPhotoEstimate, photoEstimateToFoods, type ScanFailure } from "@/lib/fuel/photoFoods";
 import { trackPaywallEvent } from "@/lib/paywallEvents";
 import { freeScansLeft, photoScanGate } from "@/lib/fuel/freeScan";
 import { useAuth } from "@/hooks/useAuth";
@@ -57,12 +57,14 @@ export function LogMealSheet({
   preset,
   onClose,
   onSave,
+  hideKcal = false,
 }: {
   open: boolean;
   slot: FuelSlot;
   preset: ParsedFood[] | null;
   onClose: () => void;
   onSave: (foods: ParsedFood[]) => void;
+  hideKcal?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState("");
@@ -152,6 +154,12 @@ export function LogMealSheet({
       if (!result.ok) {
         scanFailed(result.reason);
         return;
+      }
+      const grounded = groundPhotoEstimate(result.estimate);
+      if ("fallback" in grounded) {
+        setScanNote(t("nutrition.scannerUnavailable"));
+      } else if (grounded.needs_clarification) {
+        setScanNote(grounded.clarification_questions[0] ?? t("nutrition.scannerUncertain"));
       }
       setFoods(photoEstimateToFoods(result.estimate));
       // Only a returned estimate uses the free scan; failures don't.
@@ -316,28 +324,34 @@ export function LogMealSheet({
                   <Body style={[styles.macros, { marginTop: 2 }]}>{t(food.noteKey)}</Body>
                 ) : null}
               </View>
-              <TextInput
-                value={formatFoodCalories(food)}
-                placeholder={t("fuel.enterKcal")}
-                placeholderTextColor={ZYNC.ghost}
-                keyboardType="number-pad"
-                onChangeText={(value) => {
-                  const digits = value.replace(/[^\d]/g, "");
-                  const calories =
-                    digits.length === 0 ? null : Number.parseInt(digits, 10);
-                  setFoods((current) =>
-                    current.map((item, itemIndex) =>
-                      itemIndex === index
-                        ? applyCalorieCorrection(
-                            item,
-                            calories != null && Number.isFinite(calories) ? calories : null,
-                          )
-                        : item,
-                    ),
-                  );
-                }}
-                style={styles.kcal}
-              />
+              {hideKcal ? (
+                <Body accessibilityLabel={t("nutrition.a11yHidden")} style={styles.macros}>
+                  {t("nutrition.energyHidden")}
+                </Body>
+              ) : (
+                <TextInput
+                  value={formatFoodCalories(food)}
+                  placeholder={t("fuel.enterKcal")}
+                  placeholderTextColor={ZYNC.ghost}
+                  keyboardType="number-pad"
+                  onChangeText={(value) => {
+                    const digits = value.replace(/[^\d]/g, "");
+                    const calories =
+                      digits.length === 0 ? null : Number.parseInt(digits, 10);
+                    setFoods((current) =>
+                      current.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? applyCalorieCorrection(
+                              item,
+                              calories != null && Number.isFinite(calories) ? calories : null,
+                            )
+                          : item,
+                      ),
+                    );
+                  }}
+                  style={styles.kcal}
+                />
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("fuel.removeFood")}
@@ -353,7 +367,9 @@ export function LogMealSheet({
         {foods.length > 1 && totalKcal !== null ? (
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>{t("scanUi.total")}</Text>
-            <Text style={styles.totalValue}>{t("scanUi.kcal", { kcal: totalKcal })}</Text>
+            <Text style={styles.totalValue}>
+              {hideKcal ? t("nutrition.energyHidden") : t("scanUi.kcal", { kcal: totalKcal })}
+            </Text>
           </View>
         ) : null}
 

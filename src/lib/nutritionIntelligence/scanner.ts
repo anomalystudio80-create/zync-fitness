@@ -17,6 +17,7 @@ import {
   UntrustedInputError,
   assertFiniteNonNegative,
   assertObject,
+  assertUntrustedPayload,
   sanitizeUntrustedText,
 } from "@/lib/nutritionIntelligence/untrusted";
 import { resolveRegionalTerm } from "@/lib/nutritionIntelligence/vocabulary";
@@ -227,8 +228,9 @@ export function groundMealScan(input: {
     if (rawMeta.length > 2000) {
       throw new UntrustedInputError("image_metadata exceeds 2000 characters");
     }
-    sanitizeUntrustedText(rawMeta, 2000);
+    assertUntrustedPayload(input.image_metadata, "image_metadata");
   }
+  assertUntrustedPayload(input.ai_candidates, "ai_candidates");
 
   if (!Array.isArray(input.ai_candidates)) {
     throw new UntrustedInputError("ai_candidates must be an array");
