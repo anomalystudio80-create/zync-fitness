@@ -24,4 +24,36 @@ export const KCAL_MACRO_RECONCILE_TOLERANCE = 5 as const;
 export const CATALOG_KCAL_ABS_TOLERANCE = 15 as const;
 export const CATALOG_MACRO_REL_TOLERANCE = 0.1 as const;
 
+/**
+ * Unvalidated internal heuristic weights (NAS-07). Ordinal reliability
+ * tiers, NOT empirically calibrated variance estimators.
+ */
+export const EVIDENCE_HEURISTIC_WEIGHTS = {
+  E1_reference_weighed: 1.0,
+  E2_reference_household: 0.85,
+  E3_ai_confirmed: 0.6,
+  E4_unconfirmed_estimate: 0.0,
+} as const;
+
+export const AI_ESTIMATED_SHARE_BADGE = 0.3 as const;
+export const E4_AFFIRM_BLOCK_SHARE = 0.5 as const;
+export const HEURISTIC_MIN_CONFIRMED_MEALS = 2 as const;
+export const HEURISTIC_KCAL_FLOOR_WITHOUT_TARGET = 800 as const;
+export const HEURISTIC_TARGET_KCAL_FRACTION = 0.5 as const;
+export const MIN_WEEKLY_AFFIRMED_DAYS = 4 as const;
+export const ADHERENCE_PROTEIN_WEIGHT_V11 = 0.6 as const;
+export const ADHERENCE_CALORIE_WEIGHT_V11 = 0.4 as const;
+export const ADHERENCE_PROTEIN_HIT = 0.9 as const;
+export const ADHERENCE_KCAL_HIT_BAND = 0.1 as const;
+export const ADHERENCE_KCAL_MISS_SPAN = 0.4 as const;
+
+/** Fingerprint quantization (N-1) pinned on nutrition-rules-1.1.0. */
+export const FINGERPRINT_KCAL_BUCKET = 50 as const;
+export const FINGERPRINT_GRAM_BUCKET = 5 as const;
+export const FINGERPRINT_RATIO_BUCKET = 0.05 as const;
+
+/** V1 invariant: adaptive TDEE and autonomous calorie prescriptions stay off. */
+export const ADAPTIVE_TDEE_ENABLED = false as const;
+export const AUTONOMOUS_CALORIE_PRESCRIPTION_ENABLED = false as const;
+
 export type NutritionRuleSetVersionV11 = typeof NUTRITION_RULE_SET_VERSION_V1_1;

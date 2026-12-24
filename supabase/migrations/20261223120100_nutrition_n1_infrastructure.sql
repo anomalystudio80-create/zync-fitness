@@ -81,7 +81,7 @@ alter table public.nutrition_ledger_events
   add column if not exists meal_revision integer;
 
 update public.nutrition_ledger_events
-   set payload_hash = coalesce(payload_hash, encode(digest(convert_to(payload::text, 'UTF8'), 'sha256'), 'hex'))
+   set payload_hash = coalesce(payload_hash, pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(payload::text, 'UTF8')), 'hex'))
  where payload_hash is null;
 
 alter table public.nutrition_ledger_events
@@ -103,7 +103,7 @@ create or replace function public.nutrition_ledger_immutable()
 returns trigger
 language plpgsql
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   if tg_op = 'UPDATE' then
@@ -295,7 +295,7 @@ create or replace function public.protect_nutrition_safety_columns()
 returns trigger
 language plpgsql
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   if current_setting('zync.allow_safety_attestation_write', true) = 'true' then
@@ -334,7 +334,7 @@ returns integer
 language plpgsql
 stable
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_u public.users%rowtype;
@@ -365,7 +365,7 @@ create or replace function public.guard_legacy_fuel_targets()
 returns trigger
 language plpgsql
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_u public.users%rowtype;
@@ -431,7 +431,7 @@ returns uuid
 language plpgsql
 stable
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
@@ -447,16 +447,19 @@ create or replace function public.nutrition_payload_hash(p jsonb)
 returns text
 language sql
 immutable
-set search_path = public, pg_temp
+set search_path = ''
 as $$
-  select encode(digest(convert_to(coalesce(p, '{}'::jsonb)::text, 'UTF8'), 'sha256'), 'hex');
+  select pg_catalog.encode(
+    pg_catalog.sha256(pg_catalog.convert_to(coalesce(p, '{}'::jsonb)::text, 'UTF8')),
+    'hex'
+  );
 $$;
 
 create or replace function public.nutrition_next_seq(p_user_id uuid)
 returns bigint
 language sql
 stable
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select coalesce(max(seq), 0) + 1
   from public.nutrition_ledger_events
@@ -467,7 +470,7 @@ create or replace function public.nutrition_validate_timezone(p_tz text)
 returns void
 language plpgsql
 stable
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   perform now() at time zone p_tz;
@@ -481,7 +484,7 @@ create or replace function public.nutrition_validate_local_date(p_date date, p_t
 returns void
 language plpgsql
 stable
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_today date;
@@ -499,7 +502,7 @@ returns jsonb
 language plpgsql
 stable
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_claim text := coalesce(p_item->>'source_type', 'user_manual');
@@ -623,7 +626,7 @@ returns jsonb
 language plpgsql
 stable
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_item jsonb;
@@ -642,7 +645,7 @@ create or replace function public.nutrition_latest_meal(p_user_id uuid, p_meal_i
 returns public.nutrition_ledger_events
 language sql
 stable
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select e.*
   from public.nutrition_ledger_events e
@@ -660,7 +663,7 @@ create or replace function public.nutrition_invalidate_affirmed_day(
 returns void
 language plpgsql
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_latest public.nutrition_ledger_events%rowtype;
@@ -708,7 +711,7 @@ create or replace function public.nutrition_day_has_blocking_quality(
 returns boolean
 language plpgsql
 stable
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_row record;
@@ -789,7 +792,7 @@ create or replace function public.log_meal_event(p_payload jsonb)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -883,7 +886,7 @@ create or replace function public.correct_meal_event(p_payload jsonb)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -996,7 +999,7 @@ create or replace function public.void_meal_event(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1091,7 +1094,7 @@ create or replace function public.restore_meal_event(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1189,7 +1192,7 @@ create or replace function public.set_nutrition_target(p_payload jsonb)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1353,7 +1356,7 @@ create or replace function public.log_bodyweight(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1425,7 +1428,7 @@ create or replace function public.mark_day_nutrition_status(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1510,7 +1513,7 @@ create or replace function public.upsert_meal_memory(p_payload jsonb)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1542,7 +1545,7 @@ create or replace function public.archive_meal_memory(p_meal_memory_id uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1566,7 +1569,7 @@ create or replace function public.upsert_insight_acknowledgement(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
@@ -1595,7 +1598,7 @@ create or replace function public.set_nutrition_safety_attestation(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_uid uuid := public.nutrition_require_uid();
