@@ -12,6 +12,7 @@ export const LOG_BODYWEIGHT_RPC = "log_bodyweight" as const;
 export const MARK_DAY_NUTRITION_STATUS_RPC = "mark_day_nutrition_status" as const;
 export const UPSERT_MEAL_MEMORY_RPC = "upsert_meal_memory" as const;
 export const ARCHIVE_MEAL_MEMORY_RPC = "archive_meal_memory" as const;
+export const REPEAT_MEAL_MEMORY_RPC = "repeat_meal_memory" as const;
 export const UPSERT_INSIGHT_ACK_RPC = "upsert_insight_acknowledgement" as const;
 export const SET_NUTRITION_SAFETY_ATTESTATION_RPC = "set_nutrition_safety_attestation" as const;
 
@@ -27,6 +28,11 @@ export const N1_WRITE_RPCS = [
   ARCHIVE_MEAL_MEMORY_RPC,
   UPSERT_INSIGHT_ACK_RPC,
   SET_NUTRITION_SAFETY_ATTESTATION_RPC,
+] as const;
+
+export const N3_WRITE_RPCS = [
+  ...N1_WRITE_RPCS,
+  REPEAT_MEAL_MEMORY_RPC,
 ] as const;
 
 export function mealLoggedKey(mealId: string): string {

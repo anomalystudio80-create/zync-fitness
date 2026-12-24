@@ -41,6 +41,18 @@ export const HEURISTIC_MIN_CONFIRMED_MEALS = 2 as const;
 export const HEURISTIC_KCAL_FLOOR_WITHOUT_TARGET = 800 as const;
 export const HEURISTIC_TARGET_KCAL_FRACTION = 0.5 as const;
 export const MIN_WEEKLY_AFFIRMED_DAYS = 4 as const;
+/**
+ * Weekend vs weekday pattern floor (N3).
+ * v1.0-rc3 gates weekly claims on `|S(W)| >= 4` affirmed_complete days
+ * but does not name a per-subgroup weekend/weekday minimum. Without one,
+ * 4 weekdays vs 0 weekend days would still compare. N3 requires at least
+ * 2 affirmed weekdays AND 2 affirmed weekend days before emitting a
+ * weekend_vs_weekday pattern.
+ */
+export const MIN_WEEKDAY_AFFIRMED_DAYS = 2 as const;
+export const MIN_WEEKEND_AFFIRMED_DAYS = 2 as const;
+/** ICBF TCAC 2018 written-authorization gate. MUST remain false (NPD-2). */
+export const ICBF_TCAC_2018_AUTHORIZED = false as const;
 export const ADHERENCE_PROTEIN_WEIGHT_V11 = 0.6 as const;
 export const ADHERENCE_CALORIE_WEIGHT_V11 = 0.4 as const;
 export const ADHERENCE_PROTEIN_HIT = 0.9 as const;

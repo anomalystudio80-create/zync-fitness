@@ -14,6 +14,9 @@ export {
   ADAPTIVE_TDEE_ENABLED,
   AUTONOMOUS_CALORIE_PRESCRIPTION_ENABLED,
   MIN_WEEKLY_AFFIRMED_DAYS,
+  MIN_WEEKDAY_AFFIRMED_DAYS,
+  MIN_WEEKEND_AFFIRMED_DAYS,
+  ICBF_TCAC_2018_AUTHORIZED,
   FINGERPRINT_KCAL_BUCKET,
   FINGERPRINT_GRAM_BUCKET,
   FINGERPRINT_RATIO_BUCKET,
@@ -70,9 +73,11 @@ export {
   MARK_DAY_NUTRITION_STATUS_RPC,
   UPSERT_MEAL_MEMORY_RPC,
   ARCHIVE_MEAL_MEMORY_RPC,
+  REPEAT_MEAL_MEMORY_RPC,
   UPSERT_INSIGHT_ACK_RPC,
   SET_NUTRITION_SAFETY_ATTESTATION_RPC,
   N1_WRITE_RPCS,
+  N3_WRITE_RPCS,
   mealLoggedKey,
   mealCorrectedKey,
   mealVoidedKey,
@@ -124,3 +129,32 @@ export {
 export type { MuscleReadModel } from "@/lib/nutritionIntelligence/muscleBridge";
 export { buildNutritionIntelligence } from "@/lib/nutritionIntelligence/snapshot";
 export type { NutritionIntelligenceSnapshotV11 } from "@/lib/nutritionIntelligence/snapshot";
+
+export { FOOD_CATALOG_SEED, CATALOG_SEED_FOOD_IDS } from "@/lib/nutritionIntelligence/catalogSeed";
+export type { FoodCatalogSeedRow, HouseholdUnitV1 } from "@/lib/nutritionIntelligence/catalogSeed";
+export { lookupCatalog, catalogById, scaleCatalogNutrients, assertSameFood } from "@/lib/nutritionIntelligence/catalog";
+export {
+  ICBF_PROHIBITION_ES,
+  ICBFAuthorizationError,
+  assertCatalogIngestAllowed,
+  isIcbfAuthorized,
+  looksLikeIcbf,
+} from "@/lib/nutritionIntelligence/license";
+export { REGIONAL_VOCABULARY, resolveRegionalTerm } from "@/lib/nutritionIntelligence/vocabulary";
+export { resolvePortion, parsePortionPhrase, pipelinePrecisionToMeal } from "@/lib/nutritionIntelligence/portions";
+export type { PipelinePrecision } from "@/lib/nutritionIntelligence/portions";
+export { groundMealScan, confirmGroundedItems, groundedToMealItems } from "@/lib/nutritionIntelligence/scanner";
+export type { GroundedScanResult, GroundedItem, AiCandidate } from "@/lib/nutritionIntelligence/scanner";
+export { MEAL_PHOTO_RETENTION, buildScanSessionMeta, assertNoPhotoBytesInLedger } from "@/lib/nutritionIntelligence/privacy";
+export { buildRepeatMealPayload, scaleMealMemoryItems, memoryStorageKey } from "@/lib/nutritionIntelligence/mealMemory";
+export type { MealMemoryTemplateV1, RepeatMealMemoryRequest } from "@/lib/nutritionIntelligence/mealMemory";
+export {
+  enqueueOfflineOp,
+  pendingOfflineOps,
+  replayOfflineOp,
+  memoryKv,
+  outboxKey,
+  NUTRITION_OUTBOX_PREFIX,
+} from "@/lib/nutritionIntelligence/offlineQueue";
+export type { OfflineQueueOp, OfflineKv } from "@/lib/nutritionIntelligence/offlineQueue";
+export { applyConfirmationDecisions, payloadForLog } from "@/lib/nutritionIntelligence/confirmation";

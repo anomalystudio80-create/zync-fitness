@@ -88,6 +88,28 @@ test("SEC-P0 and N1 migrations revoke PUBLIC/anon and keep restrictive_targets_r
   assert.doesNotMatch(n2, /current_setting\s*\(\s*'zync\.allow_safety_attestation_write'/i);
   assert.doesNotMatch(n2, /restrictive_targets_rd_approved\s*=\s*true/);
   assert.match(n2, /revoke all on table public\.nutrition_safety_write_tickets from public, anon, authenticated/);
+  const n3 = readFileSync(
+    path.join(root, "supabase/migrations/20261223120300_nutrition_n3_food_intelligence.sql"),
+    "utf8",
+  );
+  assert.match(n3, /NOT APPLIED LIVE/);
+  assert.match(n3, /security definer\s+set search_path = ''/);
+  assert.match(n3, /pg_catalog\.sha256/);
+  assert.doesNotMatch(n3, /\bdigest\s*\(/);
+  assert.doesNotMatch(n3, /restrictive_targets_rd_approved\s*=\s*true/);
+  assert.match(n3, /restrictive_targets_rd_approved = false/);
+  assert.match(n3, /403 icbf_unauthorized/);
+  assert.match(n3, /nutrition_icbf_authorized/);
+  assert.match(n3, /select false/);
+  assert.match(n3, /repeat_meal_memory/);
+  assert.match(n3, /revoke all on function public\.repeat_meal_memory\(jsonb\) from public, anon/);
+  assert.match(n3, /grant execute on function public\.repeat_meal_memory\(jsonb\) to authenticated, service_role/);
+  assert.match(
+    n3,
+    /revoke all on function public\.nutrition_ingest_catalog_item\(jsonb\) from public, anon, authenticated/,
+  );
+  assert.match(n3, /grant execute on function public\.nutrition_ingest_catalog_item\(jsonb\) to postgres, service_role/);
+  assert.doesNotMatch(n3, /icbf_tcac_2018['"]?\s*,\s*true/);
   assert.match(n1, /invalid_target_source/);
   assert.match(n1, /before insert or update on public\.users/i);
   const rollback = readFileSync(

@@ -251,6 +251,7 @@ export function computeNutritionInsights(input: {
 
   if (
     week.coverage_status === "affirmed_coverage_met" &&
+    week.weekend_vs_weekday.subgroup_coverage_met &&
     week.weekend_vs_weekday.pattern !== "insufficient_data"
   ) {
     const patternInsight = baseInsight({

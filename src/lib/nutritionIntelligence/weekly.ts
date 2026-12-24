@@ -14,6 +14,8 @@ import {
   ADHERENCE_KCAL_MISS_SPAN,
   ADHERENCE_PROTEIN_HIT,
   ADHERENCE_PROTEIN_WEIGHT_V11,
+  MIN_WEEKDAY_AFFIRMED_DAYS,
+  MIN_WEEKEND_AFFIRMED_DAYS,
   MIN_WEEKLY_AFFIRMED_DAYS,
 } from "@/lib/nutritionIntelligence/versions";
 
@@ -49,6 +51,9 @@ export type WeeklyNutritionSummary = {
     weekday_avg_kcal: number | null;
     weekend_avg_protein_g: number | null;
     weekday_avg_protein_g: number | null;
+    weekend_affirmed_days: number;
+    weekday_affirmed_days: number;
+    subgroup_coverage_met: boolean;
     pattern: "insufficient_data" | "weekend_higher" | "weekday_higher" | "similar";
   };
   fasted_affirmed_count: number;
@@ -132,11 +137,12 @@ export function weeklyNutritionSummary(
   const weekday = affirmed.filter((d) => !isWeekend(d.local_date));
   const weekendKcal = mean(weekend.map((d) => d.recorded_kcal));
   const weekdayKcal = mean(weekday.map((d) => d.recorded_kcal));
+  const subgroupCoverageMet =
+    weekday.length >= MIN_WEEKDAY_AFFIRMED_DAYS && weekend.length >= MIN_WEEKEND_AFFIRMED_DAYS;
   let weekendPattern: WeeklyNutritionSummary["weekend_vs_weekday"]["pattern"] = "insufficient_data";
   if (
     coverage_status === "affirmed_coverage_met" &&
-    weekend.length > 0 &&
-    weekday.length > 0 &&
+    subgroupCoverageMet &&
     weekendKcal != null &&
     weekdayKcal != null
   ) {
@@ -192,6 +198,9 @@ export function weeklyNutritionSummary(
       weekday_avg_kcal: weekdayKcal == null ? null : round1(weekdayKcal),
       weekend_avg_protein_g: mean(weekend.filter((d) => d.protein.complete).map((d) => d.protein.recorded_complete!)),
       weekday_avg_protein_g: mean(weekday.filter((d) => d.protein.complete).map((d) => d.protein.recorded_complete!)),
+      weekend_affirmed_days: weekend.length,
+      weekday_affirmed_days: weekday.length,
+      subgroup_coverage_met: subgroupCoverageMet,
       pattern: weekendPattern,
     },
     fasted_affirmed_count: fastedAffirmedCount,
